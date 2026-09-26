@@ -57,7 +57,27 @@ stunden.meine-kita.de {
 }
 ```
 
-Läuft Caddy selbst als Container, `ports:` beim Dienst `web` entfernen, das externe Caddy-Netzwerk in `docker-compose.yml` einkommentieren und `reverse_proxy web:8000` verwenden.
+### Caddy als Container
+
+Läuft Caddy selbst als Container in einem bestehenden Docker-Netz, liegen die Anpassungen in einer eigenen Datei. Sie ist nicht eingecheckt und bleibt daher bei `git pull` erhalten:
+
+```bash
+cp docker-compose.override.yml.example docker-compose.override.yml
+# in .env den Netzwerknamen setzen, z.B.: CADDY_NETWORK=caddy_net
+docker network inspect caddy_net >/dev/null   # prüfen, ob das Netz existiert
+docker compose up -d --force-recreate web
+```
+
+Die Override-Datei entfernt die Port-Freigabe (benötigt Docker Compose ≥ 2.24.4) und hängt `web` mit dem Alias `elternstunden` ins Caddy-Netz. Im Caddyfile:
+
+```
+stunden.meine-kita.de {
+	encode gzip zstd
+	reverse_proxy elternstunden:8000
+}
+```
+
+`db` und `scheduler` bleiben absichtlich außerhalb des Caddy-Netzes.
 
 **Wichtig:** `PUBLIC_BASE_URL` muss die öffentliche HTTPS-Adresse sein, denn diese URL steht in den QR-Codes und Mail-Links.
 

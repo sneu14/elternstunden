@@ -28,7 +28,7 @@ services:
       db:
         condition: service_healthy
     # Nur lokal gebunden – Caddy auf dem Host proxyt hierhin.
-    # Läuft Caddy selbst als Container, stattdessen das Netzwerk unten verwenden.
+    # Läuft Caddy selbst als Container: docker-compose.override.yml.example verwenden.
     ports:
       - "127.0.0.1:${WEB_PORT:-8000}:8000"
     healthcheck:
@@ -50,7 +50,6 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    # networks: [default, caddy]
 
   scheduler:
     image: elternstunden:latest
@@ -80,8 +79,3 @@ services:
 
 volumes:
   pgdata:
-
-# Falls Caddy in einem eigenen Container im Netzwerk "caddy" läuft:
-# networks:
-#   caddy:
-#     external: true

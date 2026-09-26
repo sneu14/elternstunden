@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+# lokale Compose-Anpassungen (Vorlage: docker-compose.override.yml.example)
+docker-compose.override.yml
 
 # Python
 __pycache__/

@@ -1,0 +1,25 @@
+# Lokale Anpassungen für den Betrieb hinter einem Caddy, der selbst als Container läuft.
+#
+#   cp docker-compose.override.yml.example docker-compose.override.yml
+#
+# Docker Compose liest docker-compose.override.yml automatisch zusätzlich zu docker-compose.yml.
+# Die Datei ist in .gitignore eingetragen – eigene Anpassungen gehen bei "git pull" nicht verloren.
+#
+# Name des externen Caddy-Netzes in .env setzen, z.B.:  CADDY_NETWORK=caddy_net
+# Im Caddyfile dann:  reverse_proxy elternstunden:8000
+
+services:
+  web:
+    # Port nicht auf dem Host veröffentlichen – Caddy erreicht die App über das Docker-Netz.
+    # (!reset benötigt Docker Compose >= 2.24.4)
+    ports: !reset []
+    networks:
+      default:            # Verbindung zur Datenbank
+      proxy:
+        aliases:
+          - elternstunden # eindeutiger Name im Caddy-Netz
+
+networks:
+  proxy:
+    external: true
+    name: ${CADDY_NETWORK:-caddy}
