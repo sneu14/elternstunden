@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Sebastian Neu
+#
+# Wird vom caddy-Container aus docker-compose.yml verwendet.
+# Die Domain kommt aus DOMAIN in .env; das Zertifikat holt Caddy automatisch.
+
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:8000
+	header -Server
+}

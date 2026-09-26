@@ -1,6 +1,6 @@
 # Elternstunden – Verwaltung der Elternarbeitsstunden
 
-Python/Flask-Anwendung mit PostgreSQL, betrieben per Docker Compose hinter einem vorhandenen Caddy (TLS via Let's Encrypt).
+Python/Flask-Anwendung mit PostgreSQL. Läuft komplett per Docker Compose inklusive Caddy als HTTPS-Proxy mit automatischem Let's-Encrypt-Zertifikat.
 
 ## Funktionen
 
@@ -44,31 +44,47 @@ Der Bereich zwischen der Grenze für grün und der für gelb wird als eigene Stu
 
 ## Installation
 
+**Voraussetzungen:** ein Server mit Docker (Compose ≥ 2.24), ein DNS-Eintrag (A/AAAA) der gewünschten Domain auf diesen Server und freie Ports 80 und 443.
+
 ```bash
-cp .env.example .env         # SECRET_KEY (openssl rand -hex 32), POSTGRES_PASSWORD, ADMIN_PASSWORD, PUBLIC_BASE_URL, SMTP_* setzen
+git clone https://codeberg.org/sneu/elternstunden.git
+cd elternstunden
+echo "DOMAIN=stunden.meine-kita.de" > .env
+docker compose up -d --build
+docker compose logs init          # zeigt Benutzername und Passwort des ersten Admins
+```
+
+Danach ist die App unter `https://stunden.meine-kita.de/admin` erreichbar. Mehr ist nicht nötig:
+
+* **Caddy** holt und erneuert das HTTPS-Zertifikat automatisch (Konfiguration in `Caddyfile`).
+* **Geheimnisse** (`SECRET_KEY`, Datenbank-Passwort, erstes Admin-Passwort) erzeugt der Container `init` beim ersten Start und legt sie im Volume `secrets` ab. Sie bleiben bei Updates erhalten.
+* Die Links in QR-Codes und Mails werden aus `DOMAIN` gebildet.
+* Für die monatlichen **Status-Mails** in `.env` noch die `SMTP_*`-Werte eintragen (siehe `.env.example`) und `docker compose up -d` ausführen.
+
+Admin-Passwort später erneut anzeigen (solange es nicht geändert wurde):
+
+```bash
+docker compose run --rm init cat /secrets/admin_password
+```
+
+**Update:**
+
+```bash
+git pull
 docker compose up -d --build
 ```
 
-Die App lauscht auf `127.0.0.1:8000`. Die Caddy-Konfiguration steht in `Caddyfile.example`:
+### Bereits vorhandener Reverse-Proxy
 
-```
-stunden.meine-kita.de {
-	reverse_proxy 127.0.0.1:8000
-}
-```
-
-### Caddy als Container
-
-Läuft Caddy selbst als Container in einem bestehenden Docker-Netz, liegen die Anpassungen in einer eigenen Datei. Sie ist nicht eingecheckt und bleibt daher bei `git pull` erhalten:
+Läuft auf dem Server schon ein Caddy oder ein anderer Proxy auf den Ports 80/443, wird der mitgelieferte Caddy abgeschaltet. Das geschieht in einer lokalen Datei, die nicht eingecheckt ist und bei `git pull` erhalten bleibt:
 
 ```bash
 cp docker-compose.override.yml.example docker-compose.override.yml
-# in .env den Netzwerknamen setzen, z.B.: CADDY_NETWORK=caddy_net
-docker network inspect caddy_net >/dev/null   # prüfen, ob das Netz existiert
-docker compose up -d --force-recreate web
+echo "CADDY_NETWORK=caddy_net" >> .env        # Name des Docker-Netzes des vorhandenen Caddy
+docker compose up -d --build
 ```
 
-Die Override-Datei entfernt die Port-Freigabe (benötigt Docker Compose ≥ 2.24.4) und hängt `web` mit dem Alias `elternstunden` ins Caddy-Netz. Im Caddyfile:
+Im Caddyfile des vorhandenen Caddy (siehe auch `Caddyfile.example`):
 
 ```
 stunden.meine-kita.de {
@@ -77,12 +93,14 @@ stunden.meine-kita.de {
 }
 ```
 
-`db` und `scheduler` bleiben absichtlich außerhalb des Caddy-Netzes.
+Läuft der vorhandene Caddy direkt auf dem Host statt in einem Container, steht die Alternative (Port `127.0.0.1:8000`) als „Variante B“ in der Override-Vorlage. `db` und `scheduler` hängen absichtlich nie im Proxy-Netz.
 
-**Wichtig:** `PUBLIC_BASE_URL` muss die öffentliche HTTPS-Adresse sein, denn diese URL steht in den QR-Codes und Mail-Links.
+### Umstieg einer bestehenden Installation
+
+Stehen `SECRET_KEY`, `POSTGRES_PASSWORD` und `ADMIN_PASSWORD` bereits in `.env`, übernimmt der `init`-Container diese Werte. Die vorhandene Datenbank läuft unverändert weiter. Zusätzlich `DOMAIN` in `.env` eintragen; `PUBLIC_BASE_URL` wird dann nicht mehr benötigt.
 
 ### Erste Schritte
-1. Unter `https://…/admin` mit `ADMIN_USERNAME` / `ADMIN_PASSWORD` anmelden.
+1. Unter `https://…/admin` mit den Zugangsdaten aus `docker compose logs init` anmelden und unter **Admins** ein eigenes Passwort setzen.
 2. Unter **Kitas** das Kontingent, den Start des Kita-Jahres und den Betrag pro fehlender Stunde einstellen. Unter **Einstellungen** bei Bedarf die Farbgrenzen anpassen.
 3. Familien anlegen, danach **Familien → QR-Codes drucken**.
 4. Unter **E-Mail** eine Testmail senden, um die SMTP-Einstellungen zu prüfen.
@@ -124,12 +142,12 @@ Passend dazu:
 | Eltern-App | max. 20 Einreichungen pro Stunde, max. 50 offene Einträge, max. 24 h pro Tag, max. 12 h pro Eintrag |
 | Allgemein | 240 Anfragen pro Minute und IP (pro Worker), Uploads max. 2 MB, CSRF-Schutz für alle Formulare, CSP, HSTS, `no-store` für persönliche Seiten, Schutz vor Open Redirects |
 | Mail | max. 10 manuelle Mail-Aktionen pro Admin in 10 Minuten, pro Monat nur ein automatischer Versand je Familie |
-| Start | verweigert, wenn `SECRET_KEY` fehlt oder kürzer als 32 Zeichen ist, `PUBLIC_BASE_URL` nicht mit HTTPS beginnt oder das erste Admin-Passwort unsicher ist |
+| Start | Geheimnisse werden automatisch zufällig erzeugt. Der Start wird verweigert, wenn ein eigener `SECRET_KEY` kürzer als 32 Zeichen ist, die öffentliche URL nicht HTTPS verwendet oder ein eigenes Admin-Passwort unsicher ist |
 | Container | schreibgeschütztes Dateisystem, `no-new-privileges`, keine Capabilities, Speicher- und Prozesslimits, Datenbank nur intern erreichbar |
 
 Alle Limits sind in `.env` anpassbar (siehe `.env.example`). Nutzen viele Familien dasselbe Netz, etwa das WLAN der Kita, teilen sie sich eine IP. Dann bei Bedarf `TOKEN_FAILS_PER_IP` bzw. `RATE_LIMIT_PER_MINUTE` erhöhen.
 
-**Wichtig:** Der Web-Container darf nur über Caddy erreichbar sein (Standard: `127.0.0.1:8000`), da die App der Client-IP aus `X-Forwarded-For` vertraut.
+**Wichtig:** Der Web-Container darf nur über Caddy erreichbar sein (Standard: keine Port-Freigabe, nur das interne Docker-Netz), da die App der Client-IP aus `X-Forwarded-For` vertraut.
 
 ## Hinweise
 * Tabellen werden beim Start angelegt (`db.create_all()`). Für spätere Änderungen am Schema empfiehlt sich Alembic/Flask-Migrate.

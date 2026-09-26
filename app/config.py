@@ -2,22 +2,55 @@
 # Copyright (C) 2026 Sebastian Neu
 import os
 from datetime import timedelta
+from urllib.parse import quote
 
 
 def _float(name, default):
     return float(os.environ.get(name, default))
 
 
+SECRETS_DIR = os.environ.get("SECRETS_DIR", "/secrets")
+
+
+def _secret(env, filename, default=""):
+    """Wert aus der Umgebung, sonst aus der vom init-Container erzeugten Datei in /secrets."""
+    value = os.environ.get(env, "")
+    if value and value != "bitte-aendern":
+        return value
+    try:
+        with open(os.path.join(SECRETS_DIR, filename), encoding="utf-8") as fh:
+            return fh.read().strip() or default
+    except OSError:
+        return default
+
+
+def _database_url():
+    if os.environ.get("DATABASE_URL"):
+        return os.environ["DATABASE_URL"]
+    user = quote(os.environ.get("POSTGRES_USER", "kita"), safe="")
+    pw = quote(_secret("POSTGRES_PASSWORD", "db_password", "kita"), safe="")
+    host = os.environ.get("POSTGRES_HOST", "db")
+    name = os.environ.get("POSTGRES_DB", "kita")
+    return f"postgresql+psycopg2://{user}:{pw}@{host}:5432/{name}"
+
+
+def _public_base_url():
+    if os.environ.get("PUBLIC_BASE_URL"):
+        return os.environ["PUBLIC_BASE_URL"].rstrip("/")
+    domain = os.environ.get("DOMAIN", "").strip().rstrip("/")
+    if domain:
+        return domain if domain.startswith(("http://", "https://")) else f"https://{domain}"
+    return "http://localhost:8000"
+
+
 class Config:
-    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-change-me")
-    SQLALCHEMY_DATABASE_URI = os.environ.get(
-        "DATABASE_URL", "postgresql+psycopg2://kita:kita@db:5432/kita"
-    )
+    SECRET_KEY = _secret("SECRET_KEY", "secret_key", "dev-change-me")
+    SQLALCHEMY_DATABASE_URI = _database_url()
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
     MAX_CONTENT_LENGTH = 2 * 1024 * 1024  # Uploads (Logo) max. 2 MB
 
-    # Öffentliche Basis-URL (für QR-Codes und Links in E-Mails)
-    PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "http://localhost:8000").rstrip("/")
+    # Öffentliche Basis-URL (für QR-Codes und Links in E-Mails) – normalerweise aus DOMAIN abgeleitet
+    PUBLIC_BASE_URL = _public_base_url()
 
     # Session / Cookies (hinter Caddy -> HTTPS)
     SESSION_COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "1") == "1"
@@ -28,7 +61,7 @@ class Config:
 
     # Erstes Admin-Konto (wird nur angelegt, wenn noch kein Admin existiert)
     ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
-    ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+    ADMIN_PASSWORD = _secret("ADMIN_PASSWORD", "admin_password")
 
     # Mail
     SMTP_HOST = os.environ.get("SMTP_HOST", "")

@@ -1,13 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 Sebastian Neu
-# Caddy auf dem Host (App lauscht auf 127.0.0.1:8000):
+# Nur für einen bereits VORHANDENEN Caddy (siehe docker-compose.override.yml.example).
+# Der mitgelieferte Caddy verwendet die Datei "Caddyfile".
+#
+# Caddy auf dem Host (Variante B, App lauscht auf 127.0.0.1:8000):
 stunden.meine-kita.de {
 	encode gzip zstd
 	reverse_proxy 127.0.0.1:8000
 }
 
-# Caddy als Container im selben Docker-Netzwerk "caddy":
+# Caddy als Container im Caddy-Netz (Variante A):
 # stunden.meine-kita.de {
 # 	encode gzip zstd
-# 	reverse_proxy web:8000
+# 	reverse_proxy elternstunden:8000
 # }

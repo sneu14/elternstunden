@@ -10,6 +10,9 @@ case "$1" in
   scheduler)
     exec python -m app.scheduler
     ;;
+  init-secrets)
+    exec python -m app.bootstrap
+    ;;
   *)
     exec "$@"
     ;;

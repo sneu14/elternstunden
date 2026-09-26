@@ -1,15 +1,62 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 Sebastian Neu
+#
+# Schnellstart:
+#   echo "DOMAIN=stunden.meine-kita.de" > .env
+#   docker compose up -d
+#   docker compose logs init        # zeigt das erste Admin-Passwort
+#
+# Voraussetzung: DNS-Eintrag der Domain zeigt auf diesen Server, Ports 80 und 443 sind frei.
+# Alle Geheimnisse werden beim ersten Start automatisch erzeugt (Volume "secrets").
+
+x-app: &app
+  build: .
+  image: elternstunden:latest
+  restart: unless-stopped
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    DOMAIN: ${DOMAIN:?Bitte DOMAIN in .env setzen, z.B. DOMAIN=stunden.meine-kita.de}
+  volumes:
+    - secrets:/secrets:ro
+  # Härtung: schreibgeschütztes Dateisystem, keine Rechteausweitung, keine Linux-Capabilities
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  pids_limit: 200
+  # Protokolle begrenzen und fortlaufend überschreiben (Datenschutz, Speicherplatz)
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
 services:
+  # Erzeugt beim ersten Start SECRET_KEY, DB- und Admin-Passwort (läuft einmal und beendet sich)
+  init:
+    <<: *app
+    restart: "no"
+    command: init-secrets
+    volumes:
+      - secrets:/secrets
+
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-kita}
       POSTGRES_USER: ${POSTGRES_USER:-kita}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt}
+      POSTGRES_PASSWORD_FILE: /secrets/db_password
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - secrets:/secrets:ro
+    depends_on:
+      init:
+        condition: service_completed_successfully
     security_opt:
       - no-new-privileges:true
     # Datenbank ist nur im internen Docker-Netz erreichbar (kein "ports:")
@@ -19,60 +66,48 @@ services:
       retries: 20
 
   web:
-    build: .
-    image: elternstunden:latest
-    restart: unless-stopped
+    <<: *app
     command: web
-    env_file: .env
-    environment:
-      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-kita}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-kita}
     depends_on:
+      init:
+        condition: service_completed_successfully
       db:
         condition: service_healthy
-    # Nur lokal gebunden – Caddy auf dem Host proxyt hierhin.
-    # Läuft Caddy selbst als Container: docker-compose.override.yml.example verwenden.
-    ports:
-      - "127.0.0.1:${WEB_PORT:-8000}:8000"
+    # kein "ports:" – erreichbar nur über Caddy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
       interval: 30s
       timeout: 5s
-    # Härtung: schreibgeschütztes Dateisystem, keine Rechteausweitung, keine Linux-Capabilities
-    read_only: true
-    tmpfs:
-      - /tmp
-    security_opt:
-      - no-new-privileges:true
-    cap_drop: [ALL]
-    pids_limit: 200
+      start_period: 30s
     mem_limit: 512m
-    # Protokolle begrenzen und fortlaufend überschreiben (Datenschutz, Speicherplatz)
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
 
   scheduler:
-    image: elternstunden:latest
-    restart: unless-stopped
+    <<: *app
     command: scheduler
-    env_file: .env
-    environment:
-      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-kita}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-kita}
     depends_on:
       web:
         condition: service_healthy
-    # Härtung: schreibgeschütztes Dateisystem, keine Rechteausweitung, keine Linux-Capabilities
-    read_only: true
-    tmpfs:
-      - /tmp
+    mem_limit: 256m
+
+  # HTTPS-Reverse-Proxy mit automatischem Let's-Encrypt-Zertifikat
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Bitte DOMAIN in .env setzen, z.B. DOMAIN=stunden.meine-kita.de}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
     security_opt:
       - no-new-privileges:true
-    cap_drop: [ALL]
-    pids_limit: 200
-    mem_limit: 256m
-    # Protokolle begrenzen und fortlaufend überschreiben (Datenschutz, Speicherplatz)
     logging:
       driver: json-file
       options:
@@ -81,3 +116,6 @@ services:
 
 volumes:
   pgdata:
+  secrets:
+  caddy_data:     # Zertifikate – bitte nicht löschen (Let's-Encrypt-Limits)
+  caddy_config:

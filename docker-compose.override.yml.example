@@ -1,25 +1,35 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 Sebastian Neu
-# Lokale Anpassungen für den Betrieb hinter einem Caddy, der selbst als Container läuft.
+#
+# NUR NÖTIG, wenn auf dem Server bereits ein Caddy (oder anderer Reverse-Proxy) läuft.
+# Standardmäßig bringt docker-compose.yml einen eigenen Caddy mit – dann diese Datei NICHT verwenden.
 #
 #   cp docker-compose.override.yml.example docker-compose.override.yml
 #
 # Docker Compose liest docker-compose.override.yml automatisch zusätzlich zu docker-compose.yml.
 # Die Datei ist in .gitignore eingetragen – eigene Anpassungen gehen bei "git pull" nicht verloren.
-#
-# Name des externen Caddy-Netzes in .env setzen, z.B.:  CADDY_NETWORK=caddy_net
-# Im Caddyfile dann:  reverse_proxy elternstunden:8000
 
 services:
+  # Mitgelieferten Caddy nicht starten (Ports 80/443 sind bereits belegt)
+  caddy:
+    profiles: ["eigener-caddy"]
+
+  # ---- Variante A: bestehender Caddy läuft als Container ----
+  # Name des Caddy-Netzes in .env setzen, z.B.: CADDY_NETWORK=caddy_net
+  # Im Caddyfile des bestehenden Caddy:  reverse_proxy elternstunden:8000
   web:
-    # Port nicht auf dem Host veröffentlichen – Caddy erreicht die App über das Docker-Netz.
-    # (!reset benötigt Docker Compose >= 2.24.4)
-    ports: !reset []
     networks:
       default:            # Verbindung zur Datenbank
       proxy:
         aliases:
           - elternstunden # eindeutiger Name im Caddy-Netz
+
+  # ---- Variante B: bestehender Caddy läuft direkt auf dem Host ----
+  # Statt "networks:" oben den Port nur lokal freigeben und im Caddyfile
+  # "reverse_proxy 127.0.0.1:8000" verwenden (dann auch den Block "networks:" unten entfernen):
+  # web:
+  #   ports:
+  #     - "127.0.0.1:8000:8000"
 
 networks:
   proxy:
