@@ -1,0 +1,118 @@
+# Elternstunden – Verwaltung der Elternarbeitsstunden
+
+Python/Flask-Anwendung mit PostgreSQL, betrieben per Docker Compose hinter einem vorhandenen Caddy (TLS via Let's Encrypt).
+
+## Funktionen
+
+| Bereich | Inhalt |
+|---|---|
+| **Admin** `/admin` | Übersicht mit Diagrammen (Soll/Ist kumuliert, Stunden pro Monat, Statusverteilung), farbige Familienliste, Stunden erfassen, Freigaben, Kitas, E-Mail-Versand, Admin-Konten, CSV-Export |
+| **Eltern-App** `/app` | Für Smartphones: Stand ansehen, Stunden einreichen, eigene Einträge sehen, noch offene Einträge zurückziehen |
+| **Login Eltern** | QR-Code mit persönlichem Token → Cookie (≈ 13 Monate). Der Code lässt sich im Admin neu setzen, dann ist der alte sofort ungültig. Einzeln oder gesammelt druckbar (A4, 2 Karten pro Zeile) |
+| **Monats-Mail** | Container `scheduler`, standardmäßig am 1. des Monats um 07:00. Pro Monat höchstens eine Mail je Familie. Text- und HTML-Version mit Stand und Hinweis „vor/hinter dem Soll“ |
+
+### Berechnung
+* Kontingent pro **Kita** (Standard) und optional **pro Familie** individuell.
+* **Kita-Jahr:** Standard ist der 1. des Startmonats der Kita (z. B. 1. September). Unter **Kitas → Kita-Jahre** kann pro Kita-Jahr ein abweichender Beginn gesetzt werden, z. B. der 15.08.2025 für 2025/26. Ein Kita-Jahr endet immer am Tag vor dem Beginn des nächsten, sodass keine Lücken entstehen. Der Beginn muss im jeweiligen Kalenderjahr liegen, und ein Kita-Jahr darf zwischen etwa 6 und 18 Monaten lang sein.
+* **Soll bis heute** = Jahreskontingent / Anzahl Kita-Monate × *abgeschlossene* Kita-Monate. Die Kita-Monate zählen ab dem Starttag (Beginn am 15.08. bedeutet 15.08.–14.09., 15.09.–14.10. usw.). Normal sind es 12; ist ein Kita-Jahr länger, zählt der verkürzte letzte Monat mit. Bei Beginn am 1.9. enthält die Mail am 1. Oktober also das Soll für September.
+* Beginnt oder endet die Mitgliedschaft im laufenden Jahr, wird das Soll anteilig pro Kita-Monat berechnet (Stichtag ist der 15. Tag des Kita-Monats).
+* **Auswahl des Kita-Jahres:** Übersicht, Familienliste, CSV-Export und Familienansicht haben eine Jahresauswahl. In vergangenen Jahren erscheinen auch inzwischen ausgeschiedene (inaktive) Familien, sofern sie damals Mitglied waren oder Stunden hatten.
+* **Ist** = nur **freigegebene** Stunden. Von Eltern eingereichte Stunden sind zunächst „offen“. Vom Admin erfasste Stunden gelten sofort als freigegeben.
+
+### Logo und Farben
+Unter **Admin → Einstellungen**:
+* **Logo** (PNG, JPEG, GIF, WebP oder SVG, max. 1 MB). Es wird in der Datenbank gespeichert und ist damit im DB-Backup enthalten. Angezeigt wird es in der Kopfzeile des Admins, in der Eltern-App (auch als App-Symbol), auf den QR-Karten, den Anmelde- und Fehlerseiten und in der Monats-Mail. In der Mail wird es direkt eingebettet (nur PNG, JPEG und GIF, weil viele Mailprogramme SVG und WebP nicht anzeigen).
+* **Farben**: Hauptfarbe, Kopfzeile, Hintergrund, Schrift und die vier Statusfarben. Hellere Hintergründe und Hover-Farben werden automatisch abgeleitet. Die Farben gelten auch für die Diagramme und die Monats-Mail.
+
+### Betrag für fehlende Stunden
+* Unter **Kitas** wird je Kita und **Kita-Jahr** ein Betrag pro fehlender Stunde festgelegt. Ist für ein Jahr nichts eingetragen, gilt der Betrag des letzten Vorjahres.
+* **Betrag nach bisherigem Stand** = (Soll bis heute − freigegebene Stunden) × Betrag. Er bezieht sich also nur auf die bereits abgeschlossenen Monate des Kita-Jahres. Am Jahresende entspricht er dem endgültig fälligen Betrag.
+* Angezeigt wird der Betrag in der Eltern-App, in der Monats-Mail, in der Familienliste, in der Familienansicht, im Dashboard (Summe) und im CSV-Export. Ist das Kita-Jahr vorbei, heißt er „fälliger Betrag“.
+* Sind noch eingereichte Stunden offen, wird zusätzlich der Betrag nach deren Freigabe angezeigt.
+
+### Ampel (Rückstand = Soll bis heute − Ist)
+Die Grenzen werden im Admin unter **Einstellungen** festgelegt. Die Werte in `.env` gelten nur, solange dort nichts gespeichert wurde.
+
+| Farbe | Bedingung (Standard) | Variable |
+|---|---|---|
+| grün | Rückstand < 2 h (auch alle, die vor dem Soll liegen) | `THRESHOLD_GREEN` |
+| grau | 2 h bis 5 h | – |
+| gelb | > 5 h | `THRESHOLD_YELLOW` |
+| rot | > 7,5 h | `THRESHOLD_RED` |
+
+Der Bereich zwischen der Grenze für grün und der für gelb wird als eigene Stufe „grau / leicht im Rückstand“ angezeigt. Wer das nicht möchte, setzt beide Grenzen auf denselben Wert.
+
+## Installation
+
+```bash
+cp .env.example .env         # SECRET_KEY (openssl rand -hex 32), POSTGRES_PASSWORD, ADMIN_PASSWORD, PUBLIC_BASE_URL, SMTP_* setzen
+docker compose up -d --build
+```
+
+Die App lauscht auf `127.0.0.1:8000`. Die Caddy-Konfiguration steht in `Caddyfile.example`:
+
+```
+stunden.meine-kita.de {
+	reverse_proxy 127.0.0.1:8000
+}
+```
+
+Läuft Caddy selbst als Container, `ports:` beim Dienst `web` entfernen, das externe Caddy-Netzwerk in `docker-compose.yml` einkommentieren und `reverse_proxy web:8000` verwenden.
+
+**Wichtig:** `PUBLIC_BASE_URL` muss die öffentliche HTTPS-Adresse sein, denn diese URL steht in den QR-Codes und Mail-Links.
+
+### Erste Schritte
+1. Unter `https://…/admin` mit `ADMIN_USERNAME` / `ADMIN_PASSWORD` anmelden.
+2. Unter **Kitas** das Kontingent, den Start des Kita-Jahres und den Betrag pro fehlender Stunde einstellen. Unter **Einstellungen** bei Bedarf die Farbgrenzen anpassen.
+3. Familien anlegen, danach **Familien → QR-Codes drucken**.
+4. Unter **E-Mail** eine Testmail senden, um die SMTP-Einstellungen zu prüfen.
+
+## Nützliche Befehle
+
+```bash
+docker compose exec web flask --app wsgi create-admin NAME        # Admin anlegen / Passwort zurücksetzen
+docker compose exec web flask --app wsgi send-monthly [--force]    # Monatsmail manuell auslösen
+docker compose logs -f scheduler
+
+# Backup / Restore
+docker compose exec -T db pg_dump -U kita kita | gzip > backup_$(date +%F).sql.gz
+gunzip -c backup.sql.gz | docker compose exec -T db psql -U kita kita
+```
+
+## Datenschutz
+
+Die öffentliche Seite **`/datenschutz`** ist in der Eltern-App, auf der Anmeldeseite, im Admin, auf den QR-Karten und in jeder Monats-Mail verlinkt. Sie erklärt:
+* dass die Daten **ausschließlich zur Verwaltung der Elternarbeitsstunden** verwendet und **nie an Dritte weitergegeben** werden,
+* **welche Daten zu welchem Zweck** gespeichert werden und wie lange (Tabelle),
+* Rechtsgrundlage, Cookies, Rechte der Betroffenen.
+
+Unter **Admin → Einstellungen → Datenschutzhinweise** werden die eigenen Angaben ergänzt: verantwortliche Stelle (Pflichtangabe), Kontakt, ggf. Datenschutzbeauftragte/r, Speicherdauer, Aufsichtsbehörde und zusätzliche Hinweise. Die Vorlage ersetzt keine Rechtsberatung.
+
+Passend dazu:
+* Beim Löschen einer Familie wird auch deren Versandprotokoll (E-Mail-Adressen) gelöscht.
+* Gespeicherte IP-Adressen für Rate-Limits werden nach 24 Stunden automatisch gelöscht.
+* Die Container-Logs sind auf 3 × 10 MB begrenzt und werden fortlaufend überschrieben.
+* Es werden keine externen Dienste eingebunden (kein CDN, keine externen Schriften, kein Tracking).
+
+## Sicherheit
+
+| Bereich | Schutz |
+|---|---|
+| Admin-Login | Sperre nach 10 Fehlversuchen pro IP (15 min) und 20 pro Benutzername (1 h), zählt über alle Worker hinweg (PostgreSQL). Gleiche Laufzeit bei unbekanntem Benutzer (keine Ermittlung von Benutzernamen). |
+| Admin-Session | `__Host-`-Cookie (Secure, HttpOnly, SameSite=Lax), 12 h gültig. An das Passwort gebunden: Nach Passwortänderung oder Löschen eines Admins sind alle anderen Sessions ungültig. |
+| QR-Login | 256-Bit-Token. Nach 20 ungültigen Tokens pro IP und Stunde wird gesperrt. Ungültige Cookies (z. B. nach „QR-Code neu setzen“) werden gelöscht und als Fehlversuch gezählt. Tokens werden im Zugriffslog geschwärzt. |
+| Eltern-App | max. 20 Einreichungen pro Stunde, max. 50 offene Einträge, max. 24 h pro Tag, max. 12 h pro Eintrag |
+| Allgemein | 240 Anfragen pro Minute und IP (pro Worker), Uploads max. 2 MB, CSRF-Schutz für alle Formulare, CSP, HSTS, `no-store` für persönliche Seiten, Schutz vor Open Redirects |
+| Mail | max. 10 manuelle Mail-Aktionen pro Admin in 10 Minuten, pro Monat nur ein automatischer Versand je Familie |
+| Start | verweigert, wenn `SECRET_KEY` fehlt oder kürzer als 32 Zeichen ist, `PUBLIC_BASE_URL` nicht mit HTTPS beginnt oder das erste Admin-Passwort unsicher ist |
+| Container | schreibgeschütztes Dateisystem, `no-new-privileges`, keine Capabilities, Speicher- und Prozesslimits, Datenbank nur intern erreichbar |
+
+Alle Limits sind in `.env` anpassbar (siehe `.env.example`). Nutzen viele Familien dasselbe Netz, etwa das WLAN der Kita, teilen sie sich eine IP. Dann bei Bedarf `TOKEN_FAILS_PER_IP` bzw. `RATE_LIMIT_PER_MINUTE` erhöhen.
+
+**Wichtig:** Der Web-Container darf nur über Caddy erreichbar sein (Standard: `127.0.0.1:8000`), da die App der Client-IP aus `X-Forwarded-For` vertraut.
+
+## Hinweise
+* Tabellen werden beim Start angelegt (`db.create_all()`). Für spätere Änderungen am Schema empfiehlt sich Alembic/Flask-Migrate.
+* Chart.js wird beim Image-Build heruntergeladen und lokal ausgeliefert, damit kein externes CDN nötig ist (Datenschutz).
+* Der QR-Token ist ein Zugangsschlüssel. Geht ein Code verloren, wird er im Admin unter „QR-Code neu setzen“ ersetzt.
+* Die Stunden aus Vorjahren sind in der Familienansicht über die Jahresauswahl einsehbar. Ein Übertrag ins neue Kita-Jahr findet nicht statt.

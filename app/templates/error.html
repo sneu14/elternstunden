@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · Elternstunden</title>
+  <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {{ theme_css() }}
+</head>
+<body>
+<main>
+  <div class="card" style="max-width:480px;margin:4rem auto;text-align:center">
+    {% if logo_url() %}<img class="logo-login" src="{{ logo_url() }}" alt="Logo">{% endif %}
+    <div class="muted small">Fehler {{ code }}</div>
+    <h1>{{ title }}</h1>
+    <p>{{ text }}</p>
+    <p><a class="btn" href="{{ back }}">Zurück zur Startseite</a></p>
+  </div>
+</main>
+</body>
+</html>

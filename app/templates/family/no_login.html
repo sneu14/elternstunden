@@ -1,0 +1,23 @@
+{% extends "family/base.html" %}
+{% block body %}
+<header class="app-head"><div class="inner{{ ' with-logo' if logo_url() }}">
+  {% if logo_url() %}<img class="logo-app" src="{{ logo_url() }}" alt="Logo">{% endif %}<h1>Elternstunden</h1>
+</div></header>
+<main>
+  <div class="card" style="text-align:center">
+    {% if blocked %}
+      <h2>Zu viele Versuche</h2>
+      <p>Von diesem Gerät bzw. Netzwerk wurden zu viele ungültige Anmeldeversuche erkannt.
+         Bitte versuchen Sie es in {{ blocked }} erneut.</p>
+    {% elif invalid %}
+      <h2>Dieser QR-Code ist nicht (mehr) gültig</h2>
+      <p>Möglicherweise wurde ein neuer Code für Ihre Familie erstellt. Bitte wenden Sie sich an die Kita-Leitung bzw. den Elternbeirat.</p>
+    {% else %}
+      <h2>Bitte anmelden</h2>
+      <p>Scannen Sie den QR-Code, den Sie von der Kita erhalten haben, mit der Kamera Ihres Smartphones.
+         Sie bleiben danach auf diesem Gerät angemeldet.</p>
+    {% endif %}
+  </div>
+  <p class="footer-links"><a href="{{ url_for('privacy_page') }}">Datenschutz</a></p>
+</main>
+{% endblock %}

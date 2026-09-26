@@ -1,0 +1,33 @@
+{% extends "admin/base.html" %}
+{% import "admin/_macros.html" as m with context %}
+{% block title %}Admins{% endblock %}
+{% block content %}
+<h1>Admin-Konten</h1>
+<div class="grid grid-2">
+  <div class="card">
+    <table>
+      {% for u in users %}
+      <tr><td><b>{{ u.username }}</b>{% if u.id == g.admin.id %} <span class="muted">(du)</span>{% endif %}</td>
+        <td class="right">{% if u.id != g.admin.id %}
+          <form class="inline" method="post" onsubmit="return confirm({{ ('Admin ' ~ u.username ~ ' löschen?')|tojson|forceescape }})">{{ m.csrf() }}
+            <input type="hidden" name="id" value="{{ u.id }}"><button class="danger sm" name="action" value="delete">Löschen</button></form>
+        {% endif %}</td></tr>
+      {% endfor %}
+    </table>
+    <h2 style="margin-top:1rem">Neuer Admin</h2>
+    <form method="post">{{ m.csrf() }}
+      <label>Benutzername</label><input type="text" name="username" required>
+      <label>Passwort (mind. 10 Zeichen)</label><input type="password" name="password" minlength="10" autocomplete="new-password" required>
+      <p><button name="action" value="create">Anlegen</button></p>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Eigenes Passwort ändern</h2>
+    <form method="post">{{ m.csrf() }}
+      <label>Aktuelles Passwort</label><input type="password" name="old_password" autocomplete="current-password" required>
+      <label>Neues Passwort</label><input type="password" name="password" minlength="10" autocomplete="new-password" required>
+      <p><button name="action" value="password">Ändern</button></p>
+    </form>
+  </div>
+</div>
+{% endblock %}

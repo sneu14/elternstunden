@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Admin{% endblock %} · Elternstunden</title>
+  <link rel="icon" href="{{ logo_url() or url_for('static', filename='icon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {{ theme_css() }}
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% if g.admin %}
+<header class="topbar"><div class="inner">
+  <a class="brand" href="{{ url_for('admin.dashboard') }}">{% if logo_url() %}<img src="{{ logo_url() }}" alt="">{% endif %}<span>Elternstunden · Admin</span></a>
+  {% set ep = request.endpoint %}
+  <nav>
+    <a href="{{ url_for('admin.dashboard') }}" class="{{ 'active' if ep == 'admin.dashboard' }}">Übersicht</a>
+    <a href="{{ url_for('admin.families') }}" class="{{ 'active' if ep.startswith('admin.famil') }}">Familien</a>
+    <a href="{{ url_for('admin.approvals') }}" class="{{ 'active' if ep == 'admin.approvals' }}">Freigaben
+      {% if pending_count %}<span class="badge">{{ pending_count }}</span>{% endif %}</a>
+    <a href="{{ url_for('admin.entry_new') }}" class="{{ 'active' if ep == 'admin.entry_new' }}">+ Stunden</a>
+    <a href="{{ url_for('admin.kitas') }}" class="{{ 'active' if ep == 'admin.kitas' }}">Kitas</a>
+    <a href="{{ url_for('admin.settings') }}" class="{{ 'active' if ep == 'admin.settings' }}">Einstellungen</a>
+    <a href="{{ url_for('admin.mail') }}" class="{{ 'active' if ep == 'admin.mail' }}">E-Mail</a>
+    <a href="{{ url_for('admin.users') }}" class="{{ 'active' if ep == 'admin.users' }}">Admins</a>
+  </nav>
+  <form class="inline" method="post" action="{{ url_for('admin.logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="sec sm" title="{{ g.admin.username }}">Abmelden</button>
+  </form>
+</div></header>
+{% endif %}
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+  <p class="footer-links no-print"><a href="{{ url_for('privacy_page', von='admin') }}">Datenschutz</a>
+    {% if g.admin %} · <a href="{{ url_for('admin.settings') }}#privacy">Datenschutz bearbeiten</a>{% endif %}</p>
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

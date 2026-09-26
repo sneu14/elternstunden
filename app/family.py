@@ -1,0 +1,173 @@
+"""Smartphone-Web-App für Familien (Login per QR-Code-Token)."""
+from datetime import date
+import re
+from functools import wraps
+
+from flask import (Blueprint, current_app, flash, g, jsonify, make_response, redirect, render_template,
+                   request, url_for)
+from sqlalchemy import func
+
+from .calc import compute_status
+from .settings import colors, logo_url
+from .models import Family, WorkEntry, db
+from .security import RateLimited, check_and_record, client_ip, is_limited, minutes, record
+from .utils import FormError, check_work_date, parse_date, parse_hours
+
+bp = Blueprint("family", __name__, url_prefix="/app")
+
+
+TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{20,64}$")
+TOKEN_WINDOW = 3600
+
+
+def _cookie_name():
+    return current_app.config["FAMILY_COOKIE_NAME"]
+
+
+def _token_blocked():
+    """Sekunden bis zur Freigabe, wenn diese IP zu viele ungültige Tokens probiert hat."""
+    return is_limited(f"token-ip:{client_ip()}", current_app.config["TOKEN_FAILS_PER_IP"], TOKEN_WINDOW)
+
+
+def _token_failed(token):
+    record(f"token-ip:{client_ip()}")
+    current_app.logger.warning("Ungültiger Familien-Token (IP %s, Token %s…)", client_ip(), (token or "")[:4])
+
+
+def _lookup(token):
+    if not token or not TOKEN_RE.match(token):
+        return None
+    return Family.query.filter_by(token=token, active=True).first()
+
+
+def _current_family():
+    token = request.cookies.get(_cookie_name())
+    if not token:
+        return None
+    f = _lookup(token)
+    if not f:
+        g.invalid_cookie = True
+    return f
+
+
+def _blocked_response(wait):
+    return render_template("family/no_login.html", blocked=minutes(wait)), 429
+
+
+def family_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        g.family = _current_family()
+        if not g.family:
+            if g.get("invalid_cookie"):
+                # Cookie mit ungültigem Token (z.B. QR-Code neu gesetzt) -> zählt als Fehlversuch, Cookie löschen
+                wait = _token_blocked()
+                if not wait:
+                    _token_failed(request.cookies.get(_cookie_name()))
+                resp = make_response(*(_blocked_response(wait) if wait else
+                                       (render_template("family/no_login.html", invalid=True), 401)))
+                resp.delete_cookie(_cookie_name(), path="/", secure=current_app.config["SESSION_COOKIE_SECURE"])
+                return resp
+            return render_template("family/no_login.html"), 401
+        return view(*args, **kwargs)
+    return wrapped
+
+
+@bp.get("/login/<token>")
+def login(token):
+    wait = _token_blocked()
+    if wait:
+        return _blocked_response(wait)
+    f = _lookup(token)
+    if not f:
+        _token_failed(token)
+        return render_template("family/no_login.html", invalid=True), 403
+    resp = redirect(url_for("family.home"))
+    resp.set_cookie(_cookie_name(), f.token, max_age=current_app.config["FAMILY_COOKIE_DAYS"] * 86400,
+                    path="/", httponly=True, secure=current_app.config["SESSION_COOKIE_SECURE"], samesite="Lax")
+    return resp
+
+
+@bp.post("/abmelden")
+def logout():
+    resp = redirect(url_for("family.home"))
+    resp.delete_cookie(_cookie_name(), path="/", secure=current_app.config["SESSION_COOKIE_SECURE"])
+    return resp
+
+
+@bp.route("/", methods=["GET", "POST"])
+@family_required
+def home():
+    f = g.family
+    form = {}
+    if request.method == "POST":
+        form = request.form
+        try:
+            e = WorkEntry(family_id=f.id, source="family", status=WorkEntry.PENDING)
+            e.work_date = check_work_date(parse_date(form.get("work_date")))
+            e.hours = parse_hours(form.get("hours"), max_value=12)
+            e.description = (form.get("description") or "").strip()[:500]
+            e.person = (form.get("person") or "").strip()[:120] or None
+            if not e.description:
+                raise FormError("Bitte kurz beschreiben, was gemacht wurde.")
+            cfg = current_app.config
+            pending = WorkEntry.query.filter_by(family_id=f.id, status=WorkEntry.PENDING).count()
+            if pending >= cfg["FAMILY_MAX_PENDING"]:
+                raise FormError(f"Es sind bereits {pending} Einträge offen. Bitte warten Sie, bis diese geprüft wurden.")
+            day_sum = (db.session.query(func.coalesce(func.sum(WorkEntry.hours), 0))
+                       .filter(WorkEntry.family_id == f.id, WorkEntry.work_date == e.work_date,
+                               WorkEntry.status != WorkEntry.REJECTED).scalar())
+            if float(day_sum) + float(e.hours) > 24:
+                raise FormError("Für diesen Tag wären es mehr als 24 Stunden. Bitte Angaben prüfen.")
+            try:
+                check_and_record(f"submit-family:{f.id}", cfg["FAMILY_SUBMITS_PER_HOUR"], 3600)
+            except RateLimited as rl:
+                raise FormError(f"Zu viele Einträge in kurzer Zeit. Bitte in {minutes(rl.retry_after)} erneut versuchen.")
+            db.session.add(e)
+            db.session.commit()
+            flash("Danke! Die Stunden wurden eingereicht und werden nach Freigabe angerechnet.", "ok")
+            return redirect(url_for("family.home"))
+        except FormError as ex:
+            db.session.rollback()
+            flash(str(ex), "error")
+    s = compute_status(f)
+    entries = (WorkEntry.query.filter(WorkEntry.family_id == f.id, WorkEntry.work_date >= s.period.start,
+                                      WorkEntry.work_date < s.period.end)
+               .order_by(WorkEntry.work_date.desc(), WorkEntry.id.desc()).all())
+    return render_template("family/home.html", f=f, s=s, entries=entries, form=form, today=date.today())
+
+
+@bp.post("/eintrag/<int:eid>/loeschen")
+@family_required
+def entry_delete(eid):
+    e = WorkEntry.query.filter_by(id=eid, family_id=g.family.id, status=WorkEntry.PENDING).first_or_404()
+    db.session.delete(e)
+    db.session.commit()
+    flash("Eintrag zurückgezogen.", "ok")
+    return redirect(url_for("family.home"))
+
+
+def _manifest_icon():
+    from .settings import logo_info
+    info = logo_info()
+    if info:
+        return {"src": logo_url(), "sizes": "any", "type": info[0]}
+    return {"src": url_for("static", filename="icon.svg"), "sizes": "any", "type": "image/svg+xml"}
+
+
+@bp.get("/manifest.webmanifest")
+def manifest():
+    # start_url enthält den Token, damit die App auch nach "Zum Home-Bildschirm" angemeldet ist
+    # (iOS teilt Cookies nicht zwischen Safari und Home-Screen-Apps).
+    f = _current_family()
+    start = url_for("family.login", token=f.token) if f else url_for("family.home")
+    return jsonify({
+        "name": "Elternstunden",
+        "short_name": "Elternstunden",
+        "start_url": start,
+        "scope": "/app/",
+        "display": "standalone",
+        "background_color": colors()["bg"],
+        "theme_color": colors()["primary"],
+        "icons": [_manifest_icon()],
+    })

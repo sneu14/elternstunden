@@ -1,0 +1,731 @@
+import csv
+import hmac
+import io
+import re
+from datetime import date, timedelta
+from functools import wraps
+
+from flask import (Blueprint, Response, abort, current_app, flash, g, redirect,
+                   render_template, request, session, url_for)
+
+from .calc import (STATUS, active_families, available_years, compute_status, compute_statuses, default_start,
+                   families_for_year, monthly_series, period_for, school_year_label, year_start)
+from .mailer import error_text, render_status_mail, send_monthly, send_status_mail, smtp_send
+from .models import AdminUser, Family, Kita, KitaPeriod, KitaYear, MailLog, WorkEntry, db, utcnow
+from .qr import login_url, qr_inline, qr_svg
+from .security import (RateLimited, check_and_record, clear, client_ip, dummy_password_check, is_limited, minutes,
+                       password_fingerprint, record, safe_admin_path)
+from .settings import (COLORS, HEX, LOGO_MAX_BYTES, PRIVACY_FIELDS, PRIVACY_MAX, privacy, save_privacy, LOGO_TYPES, colors, delete_logo, detect_image_type,
+                       logo_info, logo_url, mail_log_limit, reset_colors, save_mail_log_limit, save_colors, save_logo, save_thresholds, thresholds)
+from .utils import FormError, check_work_date, parse_date, parse_decimal, parse_hours
+
+bp = Blueprint("admin", __name__, url_prefix="/admin")
+
+
+# ---------------------------------------------------------------- Auth
+
+def login_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        uid = session.get("admin_id")
+        g.admin = db.session.get(AdminUser, uid) if uid else None
+        # Session ungültig, wenn Admin gelöscht oder Passwort inzwischen geändert wurde
+        if g.admin and not hmac.compare_digest(session.get("admin_fp", ""), password_fingerprint(g.admin)):
+            g.admin = None
+        if not g.admin:
+            session.clear()
+            nxt = safe_admin_path(request.full_path.rstrip("?"))
+            return redirect(url_for("admin.login", next=nxt) if nxt else url_for("admin.login"))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def _start_session(user):
+    session.clear()  # verhindert Session-Fixation
+    session.permanent = True
+    session["admin_id"] = user.id
+    session["admin_fp"] = password_fingerprint(user)
+
+
+@bp.context_processor
+def inject():
+    ctx = {"STATUS": STATUS}
+    if getattr(g, "admin", None):
+        ctx["pending_count"] = WorkEntry.query.filter_by(status=WorkEntry.PENDING).count()
+    return ctx
+
+
+@bp.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        cfg = current_app.config
+        username = (request.form.get("username") or "").strip()[:80]
+        password = (request.form.get("password") or "")[:1024]
+        ip_key, user_key = f"login-ip:{client_ip()}", f"login-user:{username.lower()}"
+        wait = max(is_limited(ip_key, cfg["LOGIN_FAILS_PER_IP"], 15 * 60),
+                   is_limited(user_key, cfg["LOGIN_FAILS_PER_USER"], 60 * 60))
+        if wait:
+            current_app.logger.warning("Admin-Login gesperrt: Benutzer %r, IP %s", username, client_ip())
+            flash(f"Zu viele fehlgeschlagene Anmeldeversuche. Bitte in {minutes(wait)} erneut versuchen.", "error")
+            return render_template("admin/login.html"), 429
+        u = AdminUser.query.filter_by(username=username).first() if username else None
+        if u:
+            ok = u.check_password(password)
+        else:
+            dummy_password_check(password)  # gleiche Laufzeit wie bei existierendem Benutzer
+            ok = False
+        if ok:
+            clear(user_key)
+            _start_session(u)
+            current_app.logger.info("Admin-Login: %s (IP %s)", u.username, client_ip())
+            return redirect(safe_admin_path(request.args.get("next")) or url_for("admin.dashboard"))
+        record(ip_key, commit=False)
+        record(user_key)
+        current_app.logger.warning("Admin-Login fehlgeschlagen: Benutzer %r, IP %s", username, client_ip())
+        flash("Benutzername oder Passwort falsch.", "error")
+    return render_template("admin/login.html")
+
+
+@bp.post("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("admin.login"))
+
+
+def _mail_allowed():
+    """Begrenzt manuelle Mail-Aktionen pro Admin (Schutz vor versehentlichem Massenversand/Spam)."""
+    try:
+        check_and_record(f"mail-admin:{g.admin.id}", current_app.config["MAIL_ACTIONS_PER_10MIN"], 600)
+        return True
+    except RateLimited as e:
+        flash(f"Zu viele Mail-Aktionen in kurzer Zeit. Bitte in {minutes(e.retry_after)} erneut versuchen.", "error")
+        return False
+
+
+# ---------------------------------------------------------------- Helfer
+
+def _kita_filter():
+    kid = request.args.get("kita", type=int)
+    return kid, (db.session.get(Kita, kid) if kid else None)
+
+
+def _year_filter(kita_id):
+    """Ausgewähltes Kita-Jahr (?jahr=2025) oder None für das aktuelle, plus Auswahlliste."""
+    years = available_years(kita_id)
+    year = request.args.get("jahr", type=int)
+    if year is not None and not 2000 <= year <= 2100:
+        year = None
+    if year is not None and year not in years:
+        years = sorted(set(years) | {year}, reverse=True)
+    return year, years
+
+
+def _entry_from_form(entry, form):
+    entry.work_date = check_work_date(parse_date(form.get("work_date")), allow_future_days=31)
+    entry.hours = parse_hours(form.get("hours"))
+    entry.description = (form.get("description") or "").strip()[:500]
+    entry.person = (form.get("person") or "").strip()[:120] or None
+    if not entry.description:
+        raise FormError("Bitte eine Beschreibung angeben.")
+
+
+def _back(default):
+    ref = safe_admin_path(request.form.get("back") or request.args.get("back"))
+    return redirect(ref or default)
+
+
+# ---------------------------------------------------------------- Dashboard
+
+@bp.get("/")
+@login_required
+def dashboard():
+    kita_id, kita = _kita_filter()
+    year, years = _year_filter(kita_id)
+    statuses = families_for_year(kita_id, year)
+    series = monthly_series(statuses)
+    counts = {k: 0 for k in STATUS}
+    for s in statuses:
+        counts[s.status] += 1
+    per_kita = {}
+    for s in statuses:
+        k = per_kita.setdefault(s.family.kita.name, {"soll": 0, "soll_bisher": 0, "ist": 0, "offen": 0, "n": 0})
+        k["soll"] += s.yearly_target
+        k["soll_bisher"] += s.target_to_date
+        k["ist"] += s.done
+        k["offen"] += s.pending
+        k["n"] += 1
+    totals = {
+        "soll": sum(s.yearly_target for s in statuses),
+        "soll_bisher": sum(s.target_to_date for s in statuses),
+        "ist": sum(s.done for s in statuses),
+        "offen": sum(s.pending for s in statuses),
+        "betrag": sum(s.amount_to_date for s in statuses),
+    }
+    worst = sorted([s for s in statuses if s.deficit > 0], key=lambda s: -s.deficit)[:10]
+    return render_template("admin/dashboard.html", statuses=statuses, series=series, counts=counts,
+                           per_kita=per_kita, totals=totals, worst=worst, kitas=Kita.query.order_by(Kita.name).all(),
+                           kita=kita, years=years, year=year, cur_year=_current_year(kita_id),
+                           periods=sorted({s.period.label for s in statuses}), school_year_label=school_year_label)
+
+
+def _current_year(kita_id=None):
+    kitas = [db.session.get(Kita, kita_id)] if kita_id else Kita.query.all()
+    return max((period_for(k).year for k in kitas if k), default=date.today().year)
+
+
+# ---------------------------------------------------------------- Familien
+
+@bp.get("/familien")
+@login_required
+def families():
+    kita_id, kita = _kita_filter()
+    year, years = _year_filter(kita_id)
+    show_inactive = request.args.get("inaktiv") == "1"
+    statuses = families_for_year(kita_id, year, include_inactive=show_inactive)
+    status_filter = request.args.get("status")
+    if status_filter in STATUS:
+        statuses = [s for s in statuses if s.status == status_filter]
+    sort = request.args.get("sort")
+    if sort == "rueckstand":
+        statuses.sort(key=lambda s: -s.deficit)
+    return render_template("admin/families.html", statuses=statuses, kitas=Kita.query.order_by(Kita.name).all(),
+                           kita=kita, show_inactive=show_inactive, status_filter=status_filter, sort=sort,
+                           years=years, year=year, cur_year=_current_year(kita_id), school_year_label=school_year_label)
+
+
+@bp.get("/familien/export.csv")
+@login_required
+def families_csv():
+    kita_id, _ = _kita_filter()
+    year, _years = _year_filter(kita_id)
+    buf = io.StringIO()
+    w = csv.writer(buf, delimiter=";")
+    w.writerow(["Kita-Jahr", "Kita", "Familie", "E-Mail", "Jahressoll", "Soll bisher", "Geleistet", "Offen (nicht freigegeben)",
+                "Differenz", "Satz €/h", "Betrag bisher €", "Status"])
+    for s in families_for_year(kita_id, year):
+        w.writerow([s.period.label, s.family.kita.name, s.family.name, s.family.email or "",
+                    *[f"{v:.2f}".replace(".", ",") for v in (s.yearly_target, s.target_to_date, s.done, s.pending, s.diff,
+                                                                  s.rate, s.amount_to_date)],
+                    s.status_label])
+    return Response("﻿" + buf.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=elternstunden_"
+                             f"{year if year else 'aktuell'}_{date.today()}.csv"})
+
+
+def _family_from_form(f, form):
+    f.name = (form.get("name") or "").strip()
+    if not f.name:
+        raise FormError("Name fehlt.")
+    f.parents = (form.get("parents") or "").strip() or None
+    f.children = (form.get("children") or "").strip() or None
+    f.email = (form.get("email") or "").strip() or None
+    kita = db.session.get(Kita, form.get("kita_id", type=int))
+    if not kita:
+        raise FormError("Bitte eine Kita auswählen.")
+    f.kita = kita
+    f.hours_override = parse_decimal(form.get("hours_override"))
+    f.entry_date = parse_date(form.get("entry_date"), required=False)
+    f.exit_date = parse_date(form.get("exit_date"), required=False)
+    f.active = form.get("active") == "1"
+    f.send_mail = form.get("send_mail") == "1"
+    f.note = (form.get("note") or "").strip() or None
+
+
+@bp.route("/familien/neu", methods=["GET", "POST"])
+@login_required
+def family_new():
+    kitas = Kita.query.order_by(Kita.name).all()
+    if not kitas:
+        flash("Bitte zuerst eine Kita anlegen.", "error")
+        return redirect(url_for("admin.kitas"))
+    f = Family(active=True, send_mail=True, kita_id=request.args.get("kita", type=int) or kitas[0].id)
+    if request.method == "POST":
+        try:
+            _family_from_form(f, request.form)
+            db.session.add(f)
+            db.session.commit()
+            flash(f"Familie {f.name} angelegt.", "ok")
+            return redirect(url_for("admin.family", fid=f.id))
+        except FormError as e:
+            db.session.rollback()
+            flash(str(e), "error")
+    return render_template("admin/family_form.html", f=f, kitas=kitas)
+
+
+@bp.route("/familien/<int:fid>/bearbeiten", methods=["GET", "POST"])
+@login_required
+def family_edit(fid):
+    f = db.get_or_404(Family, fid)
+    if request.method == "POST":
+        try:
+            _family_from_form(f, request.form)
+            db.session.commit()
+            flash("Gespeichert.", "ok")
+            return redirect(url_for("admin.family", fid=f.id))
+        except FormError as e:
+            db.session.rollback()
+            flash(str(e), "error")
+    return render_template("admin/family_form.html", f=f, kitas=Kita.query.order_by(Kita.name).all())
+
+
+@bp.post("/familien/<int:fid>/loeschen")
+@login_required
+def family_delete(fid):
+    f = db.get_or_404(Family, fid)
+    if request.form.get("confirm") != f.name:
+        flash("Zum Löschen bitte den Familiennamen exakt eingeben.", "error")
+        return redirect(url_for("admin.family_edit", fid=fid))
+    # Versandprotokoll enthält E-Mail-Adressen -> mitlöschen (Datenschutz)
+    MailLog.query.filter_by(family_id=f.id).delete(synchronize_session=False)
+    db.session.delete(f)
+    db.session.commit()
+    flash(f"Familie {f.name} inkl. aller Einträge und des Versandprotokolls gelöscht.", "ok")
+    return redirect(url_for("admin.families"))
+
+
+@bp.get("/familien/<int:fid>")
+@login_required
+def family(fid):
+    f = db.get_or_404(Family, fid)
+    start_year = request.args.get("jahr", type=int)
+    s = compute_status(f, start_year=start_year)
+    entries = (WorkEntry.query.filter(WorkEntry.family_id == f.id,
+                                      WorkEntry.work_date >= s.period.start,
+                                      WorkEntry.work_date < s.period.end)
+               .order_by(WorkEntry.work_date.desc(), WorkEntry.id.desc()).all())
+    years = available_years(f.kita_id)
+    if s.period.year not in years:
+        years = sorted(set(years) | {s.period.year}, reverse=True)
+    mails = MailLog.query.filter_by(family_id=f.id).order_by(MailLog.sent_at.desc()).limit(10).all()
+    return render_template("admin/family.html", f=f, s=s, entries=entries, years=years, mails=mails,
+                           qr=qr_inline(f), login_url=login_url(f))
+
+
+@bp.post("/familien/<int:fid>/token")
+@login_required
+def family_token(fid):
+    f = db.get_or_404(Family, fid)
+    f.regenerate_token()
+    db.session.commit()
+    flash("Neuer QR-Code erstellt. Der alte Code ist ab sofort ungültig.", "ok")
+    return redirect(url_for("admin.family", fid=fid))
+
+
+@bp.get("/familien/<int:fid>/qr.svg")
+@login_required
+def family_qr_svg(fid):
+    f = db.get_or_404(Family, fid)
+    return Response(qr_svg(login_url(f)), mimetype="image/svg+xml",
+                    headers={"Content-Disposition": f'inline; filename="qr_{f.id}.svg"'})
+
+
+@bp.get("/qr-druck")
+@login_required
+def qr_print():
+    ids = request.args.getlist("id", type=int)
+    kita_id, _ = _kita_filter()
+    if ids:
+        fams = Family.query.filter(Family.id.in_(ids)).order_by(Family.name).all()
+    else:
+        fams = active_families(kita_id)
+    cards = [(f, qr_inline(f), login_url(f)) for f in fams]
+    return render_template("admin/qr_print.html", cards=cards)
+
+
+@bp.get("/familien/<int:fid>/mail-vorschau")
+@login_required
+def family_mail_preview(fid):
+    f = db.get_or_404(Family, fid)
+    from .mailer import mail_logo
+    subject, text, html = render_status_mail(compute_status(f), logo_src=logo_url() if mail_logo() else None)
+    return render_template("admin/mail_preview.html", f=f, subject=subject, text=text, html=html)
+
+
+@bp.post("/familien/<int:fid>/mail")
+@login_required
+def family_mail(fid):
+    f = db.get_or_404(Family, fid)
+    if not _mail_allowed():
+        return redirect(url_for("admin.family", fid=fid))
+    if send_status_mail(compute_status(f), manual=True):
+        flash(f"Status-Mail an {', '.join(f.email_list)} gesendet.", "ok")
+    else:
+        flash("Versand fehlgeschlagen – siehe Mail-Protokoll.", "error")
+    return redirect(url_for("admin.family", fid=fid))
+
+
+# ---------------------------------------------------------------- Einträge
+
+@bp.route("/eintraege/neu", methods=["GET", "POST"])
+@login_required
+def entry_new():
+    fams = active_families()
+    e = WorkEntry(work_date=date.today(), family_id=request.args.get("family", type=int))
+    if request.method == "POST":
+        try:
+            f = db.session.get(Family, request.form.get("family_id", type=int))
+            if not f:
+                raise FormError("Bitte eine Familie auswählen.")
+            e.family = f
+            _entry_from_form(e, request.form)
+            e.source = "admin"
+            e.status = WorkEntry.APPROVED  # vom Admin erfasst = direkt freigegeben
+            e.reviewed_at = utcnow()
+            e.reviewed_by = g.admin.username
+            db.session.add(e)
+            db.session.commit()
+            flash(f"{e.hours} h für {f.name} erfasst.", "ok")
+            if request.form.get("again"):
+                return redirect(url_for("admin.entry_new"))
+            return _back(url_for("admin.family", fid=f.id))
+        except FormError as ex:
+            db.session.rollback()
+            flash(str(ex), "error")
+    return render_template("admin/entry_form.html", e=e, families=fams)
+
+
+@bp.route("/eintraege/<int:eid>/bearbeiten", methods=["GET", "POST"])
+@login_required
+def entry_edit(eid):
+    e = db.get_or_404(WorkEntry, eid)
+    if request.method == "POST":
+        try:
+            _entry_from_form(e, request.form)
+            db.session.commit()
+            flash("Eintrag gespeichert.", "ok")
+            return _back(url_for("admin.family", fid=e.family_id))
+        except FormError as ex:
+            db.session.rollback()
+            flash(str(ex), "error")
+    return render_template("admin/entry_form.html", e=e, families=None)
+
+
+@bp.post("/eintraege/<int:eid>/loeschen")
+@login_required
+def entry_delete(eid):
+    e = db.get_or_404(WorkEntry, eid)
+    fid = e.family_id
+    db.session.delete(e)
+    db.session.commit()
+    flash("Eintrag gelöscht.", "ok")
+    return _back(url_for("admin.family", fid=fid))
+
+
+def _review(entries, status, note=None):
+    for e in entries:
+        e.status = status
+        e.reviewed_at = utcnow()
+        e.reviewed_by = g.admin.username
+        if note is not None:
+            e.review_note = note[:255] or None
+    db.session.commit()
+
+
+@bp.get("/freigaben")
+@login_required
+def approvals():
+    entries = (WorkEntry.query.filter_by(status=WorkEntry.PENDING)
+               .join(Family).order_by(WorkEntry.created_at).all())
+    recent = (WorkEntry.query.filter(WorkEntry.status != WorkEntry.PENDING, WorkEntry.source == "family")
+              .order_by(WorkEntry.reviewed_at.desc()).limit(15).all())
+    return render_template("admin/approvals.html", entries=entries, recent=recent)
+
+
+@bp.post("/eintraege/<int:eid>/status")
+@login_required
+def entry_status(eid):
+    e = db.get_or_404(WorkEntry, eid)
+    action = request.form.get("action")
+    status = {"approve": WorkEntry.APPROVED, "reject": WorkEntry.REJECTED, "reset": WorkEntry.PENDING}.get(action)
+    if not status:
+        abort(400)
+    _review([e], status, request.form.get("note", "").strip() if action == "reject" else None)
+    flash(f"Eintrag von {e.family.name} ({e.hours} h): {e.status_label}.", "ok")
+    return _back(url_for("admin.approvals"))
+
+
+@bp.post("/freigaben/sammel")
+@login_required
+def approvals_bulk():
+    ids = request.form.getlist("ids", type=int)
+    action = request.form.get("action")
+    status = {"approve": WorkEntry.APPROVED, "reject": WorkEntry.REJECTED}.get(action)
+    if not ids or not status:
+        flash("Keine Einträge ausgewählt.", "error")
+        return redirect(url_for("admin.approvals"))
+    entries = WorkEntry.query.filter(WorkEntry.id.in_(ids), WorkEntry.status == WorkEntry.PENDING).all()
+    _review(entries, status)
+    flash(f"{len(entries)} Einträge {'freigegeben' if status == WorkEntry.APPROVED else 'abgelehnt'}.", "ok")
+    return redirect(url_for("admin.approvals"))
+
+
+# ---------------------------------------------------------------- Kitas
+
+@bp.route("/kitas", methods=["GET", "POST"])
+@login_required
+def kitas():
+    if request.method == "POST":
+        kid = request.form.get("id", type=int)
+        k = db.session.get(Kita, kid) if kid else Kita()
+        try:
+            k.name = (request.form.get("name") or "").strip()
+            if not k.name:
+                raise FormError("Name fehlt.")
+            k.yearly_hours = parse_decimal(request.form.get("yearly_hours"), required=True)
+            m = request.form.get("year_start_month", type=int)
+            if not m or not 1 <= m <= 12:
+                raise FormError("Startmonat muss zwischen 1 und 12 liegen.")
+            k.year_start_month = m
+            k.contact_email = (request.form.get("contact_email") or "").strip() or None
+            db.session.add(k)
+            db.session.commit()
+            flash(f"Kita {k.name} gespeichert.", "ok")
+        except FormError as e:
+            db.session.rollback()
+            flash(str(e), "error")
+        except Exception:
+            db.session.rollback()
+            flash("Speichern fehlgeschlagen (Name bereits vergeben?).", "error")
+        return redirect(url_for("admin.kitas"))
+    kitas = Kita.query.order_by(Kita.name).all()
+    return render_template("admin/kitas.html", kitas=kitas, period_for=period_for, kita_years=_kita_years)
+
+
+def _kita_years(k):
+    """Zeilen für die Tabelle der Kita-Jahre (neuestes zuerst)."""
+    cur = period_for(k).year
+    rates = {y.start_year: float(y.hourly_rate) for y in k.years}
+    starts = {p.start_year: p.start_date for p in k.periods}
+    first = min([cur - 1, *rates, *starts])
+    rows, effective = [], 0.0
+    for year in range(first, cur + 2):
+        if year in rates:
+            effective = rates[year]
+        p = period_for(k, start_year=year)
+        rows.append({
+            "year": year, "label": school_year_label(year), "current": year == cur,
+            "rate": rates.get(year), "effective_rate": effective,
+            "start": starts.get(year), "default_start": default_start(k, year),
+            "effective_start": p.start, "last_day": p.last_day, "months": len(p.months),
+        })
+    return list(reversed(rows))
+
+
+def _check_starts(k, starts):
+    """Prüft, dass die Kita-Jahre lückenlos aufeinander folgen und plausibel lang sind."""
+    st = lambda y: starts.get(y) or default_start(k, y)  # noqa: E731
+    for year, d in starts.items():
+        if d.year != year:
+            raise FormError(f"Der Beginn des Kita-Jahres {school_year_label(year)} muss im Jahr {year} liegen.")
+    years = set(starts) | {p.start_year for p in k.periods}
+    for year in range(min(years, default=0) - 1, max(years, default=0) + 1) if years else []:
+        days = (st(year + 1) - st(year)).days
+        if not 180 <= days <= 550:
+            raise FormError(f"Kita-Jahr {school_year_label(year)} wäre {days} Tage lang "
+                            f"({st(year).strftime('%d.%m.%Y')} bis {(st(year + 1) - timedelta(days=1)).strftime('%d.%m.%Y')}). "
+                            "Erlaubt sind etwa 6 bis 18 Monate.")
+
+
+@bp.post("/kitas/<int:kid>/jahre")
+@login_required
+def kita_years(kid):
+    k = db.get_or_404(Kita, kid)
+    rates = {y.start_year: y for y in k.years}
+    periods = {p.start_year: p for p in k.periods}
+    try:
+        new_starts = {y: p.start_date for y, p in periods.items()}
+        for field, raw in request.form.items():
+            if field.startswith("start_"):
+                year = int(field[6:])
+                d = parse_date(raw, required=False)
+                if d is None or d == default_start(k, year):
+                    new_starts.pop(year, None)
+                else:
+                    new_starts[year] = d
+        _check_starts(k, new_starts)
+        for year, p in periods.items():
+            if year not in new_starts:
+                db.session.delete(p)
+        for year, d in new_starts.items():
+            if year in periods:
+                periods[year].start_date = d
+            else:
+                db.session.add(KitaPeriod(kita=k, start_year=year, start_date=d))
+        for field, raw in request.form.items():
+            if not field.startswith("rate_"):
+                continue
+            year = int(field[5:])
+            rate = parse_decimal(raw)
+            if rate is None:
+                if year in rates:
+                    db.session.delete(rates[year])
+            elif year in rates:
+                rates[year].hourly_rate = rate
+            else:
+                db.session.add(KitaYear(kita=k, start_year=year, hourly_rate=rate))
+        db.session.commit()
+        flash(f"Kita-Jahre für {k.name} gespeichert.", "ok")
+    except FormError as e:
+        db.session.rollback()
+        flash(str(e), "error")
+    except ValueError:
+        db.session.rollback()
+        flash("Ungültige Eingabe.", "error")
+    return redirect(url_for("admin.kitas") + f"#kita-{k.id}")
+
+
+@bp.post("/kitas/<int:kid>/loeschen")
+@login_required
+def kita_delete(kid):
+    k = db.get_or_404(Kita, kid)
+    if k.families:
+        flash("Kita hat noch Familien und kann nicht gelöscht werden.", "error")
+    else:
+        db.session.delete(k)
+        db.session.commit()
+        flash("Kita gelöscht.", "ok")
+    return redirect(url_for("admin.kitas"))
+
+
+# ---------------------------------------------------------------- Einstellungen
+
+@bp.route("/einstellungen", methods=["GET", "POST"])
+@login_required
+def settings():
+    if request.method == "POST":
+        action = request.form.get("action", "thresholds")
+        try:
+            if action == "thresholds":
+                green = parse_decimal(request.form.get("green"), required=True)
+                yellow = parse_decimal(request.form.get("yellow"), required=True)
+                red = parse_decimal(request.form.get("red"), required=True)
+                if not green <= yellow <= red:
+                    raise FormError("Die Grenzen müssen aufsteigend sein: grün ≤ gelb ≤ rot.")
+                save_thresholds(float(green), float(yellow), float(red))
+                flash("Farbgrenzen gespeichert.", "ok")
+            elif action == "colors":
+                values = {k: (request.form.get("color_" + k) or "").strip() for k in COLORS}
+                bad = [COLORS[k][0] for k, v in values.items() if not HEX.match(v)]
+                if bad:
+                    raise FormError("Ungültige Farbe bei: " + ", ".join(bad) + " (Format #rrggbb).")
+                save_colors(values)
+                flash("Farben gespeichert.", "ok")
+            elif action == "colors_reset":
+                reset_colors()
+                flash("Farben auf Standard zurückgesetzt.", "ok")
+            elif action == "logo_upload":
+                file = request.files.get("logo")
+                if not file or not file.filename:
+                    raise FormError("Bitte eine Bilddatei auswählen.")
+                data = file.read(LOGO_MAX_BYTES + 1)
+                if len(data) > LOGO_MAX_BYTES:
+                    raise FormError("Das Logo darf höchstens 1 MB groß sein.")
+                mimetype = detect_image_type(data)
+                if not mimetype:
+                    raise FormError("Unbekanntes Dateiformat. Erlaubt sind PNG, JPEG, GIF, WebP und SVG.")
+                save_logo(data, mimetype)
+                flash(f"Logo ({LOGO_TYPES[mimetype]}) gespeichert.", "ok")
+            elif action == "privacy":
+                contact = (request.form.get("contact") or "").strip()
+                if contact and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", contact):
+                    raise FormError("Bitte eine gültige E-Mail-Adresse für Datenschutzanfragen angeben.")
+                too_long = [PRIVACY_FIELDS[k][0] for k in PRIVACY_FIELDS if len((request.form.get(k) or "").strip()) > PRIVACY_MAX]
+                if too_long:
+                    raise FormError(f"Höchstens {PRIVACY_MAX} Zeichen pro Feld: " + ", ".join(too_long))
+                save_privacy(request.form)
+                flash("Datenschutzhinweise gespeichert.", "ok")
+            elif action == "logo_delete":
+                delete_logo()
+                flash("Logo entfernt.", "ok")
+            else:
+                abort(400)
+        except FormError as e:
+            db.session.rollback()
+            flash(str(e), "error")
+        return redirect(url_for("admin.settings") + "#" + action.split("_")[0])
+    defaults = {"green": current_app.config["THRESHOLD_GREEN"], "yellow": current_app.config["THRESHOLD_YELLOW"],
+                "red": current_app.config["THRESHOLD_RED"]}
+    return render_template("admin/settings.html", t=thresholds(), defaults=defaults, color_fields=COLORS,
+                           current_colors=colors(), logo=logo_info(), privacy=privacy(),
+                           privacy_fields=PRIVACY_FIELDS, privacy_max=PRIVACY_MAX)
+
+
+# ---------------------------------------------------------------- Mail
+
+@bp.route("/mail", methods=["GET", "POST"])
+@login_required
+def mail():
+    if request.method == "POST":
+        action = request.form.get("action")
+        if action in ("monthly", "test") and not _mail_allowed():
+            return redirect(url_for("admin.mail"))
+        if action == "monthly":
+            ok, fail, skipped = send_monthly(force=request.form.get("force") == "1")
+            flash(f"Monatsversand: {ok} gesendet, {fail} fehlgeschlagen, {skipped} übersprungen.",
+                  "ok" if not fail else "error")
+        elif action == "log_limit":
+            n = request.form.get("limit", type=int)
+            if n is None or not 0 <= n <= 100000:
+                flash("Bitte eine Zahl zwischen 0 und 100000 angeben (0 = alle).", "error")
+            else:
+                save_mail_log_limit(n)
+                flash(f"Protokoll zeigt jetzt {'alle' if n == 0 else f'die letzten {n}'} Einträge.", "ok")
+            return redirect(url_for("admin.mail") + "#protokoll")
+        elif action == "test":
+            to = (request.form.get("to") or "").strip()
+            try:
+                smtp_send([to], "Testmail Elternstunden", "Der Mailversand funktioniert.")
+                flash(f"Testmail an {to} gesendet.", "ok")
+            except Exception as e:  # noqa: BLE001
+                flash(f"Fehler: {error_text(e)}", "error")
+        return redirect(url_for("admin.mail"))
+    limit = mail_log_limit()
+    q = MailLog.query.order_by(MailLog.sent_at.desc())
+    logs = (q.limit(limit) if limit else q).all()
+    total = MailLog.query.count()
+    cfg = current_app.config
+    return render_template("admin/mail.html", logs=logs, limit=limit, total=total, cron=cfg["MAIL_CRON"], smtp=cfg["SMTP_HOST"],
+                           mail_from=cfg["MAIL_FROM"])
+
+
+# ---------------------------------------------------------------- Admins
+
+@bp.route("/benutzer", methods=["GET", "POST"])
+@login_required
+def users():
+    if request.method == "POST":
+        action = request.form.get("action")
+        if action == "create":
+            name = (request.form.get("username") or "").strip()
+            pw = request.form.get("password") or ""
+            if not re.fullmatch(r"[A-Za-z0-9._@-]{2,80}", name):
+                flash("Benutzername: 2–80 Zeichen, erlaubt sind Buchstaben, Ziffern und . _ @ -", "error")
+            elif not 10 <= len(pw) <= 1024:
+                flash("Passwort muss mind. 10 Zeichen haben.", "error")
+            elif AdminUser.query.filter_by(username=name).first():
+                flash("Benutzer existiert bereits.", "error")
+            else:
+                u = AdminUser(username=name)
+                u.set_password(pw)
+                db.session.add(u)
+                db.session.commit()
+                flash(f"Admin {name} angelegt.", "ok")
+        elif action == "password":
+            pw = request.form.get("password") or ""
+            if not g.admin.check_password(request.form.get("old_password") or ""):
+                flash("Aktuelles Passwort falsch.", "error")
+            elif not 10 <= len(pw) <= 1024:
+                flash("Neues Passwort muss mind. 10 Zeichen haben.", "error")
+            else:
+                g.admin.set_password(pw)
+                db.session.commit()
+                _start_session(g.admin)  # diese Session bleibt gültig, alle anderen werden abgemeldet
+                flash("Passwort geändert. Andere angemeldete Geräte wurden abgemeldet.", "ok")
+        elif action == "delete":
+            u = db.session.get(AdminUser, request.form.get("id", type=int))
+            if u and u.id != g.admin.id:
+                db.session.delete(u)
+                db.session.commit()
+                flash(f"Admin {u.username} gelöscht.", "ok")
+        return redirect(url_for("admin.users"))
+    return render_template("admin/users.html", users=AdminUser.query.order_by(AdminUser.username).all())

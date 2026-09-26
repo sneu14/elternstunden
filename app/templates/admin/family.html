@@ -1,0 +1,116 @@
+{% extends "admin/base.html" %}
+{% import "admin/_macros.html" as m with context %}
+{% block title %}{{ f.name }}{% endblock %}
+{% block content %}
+<div class="row" style="margin-bottom:.75rem">
+  <h1 style="margin:0">{{ f.name }}</h1> {{ m.pill(s.status) }}
+  {% if not f.active %}<span class="pill neutral">inaktiv</span>{% endif %}
+  <span class="spacer"></span>
+  <a class="btn" href="{{ url_for('admin.entry_new', family=f.id, back=request.path) }}">+ Stunden</a>
+  <a class="btn sec" href="{{ url_for('admin.family_edit', fid=f.id) }}">Bearbeiten</a>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div class="row">
+      <h2 style="margin:0">Stand Kita-Jahr {{ s.period.label }}</h2>
+      <span class="spacer"></span>
+      <form method="get"><select name="jahr" onchange="this.form.submit()">
+        {% for y in years %}<option value="{{ y }}" {{ 'selected' if s.period.year == y }}>{{ y }}/{{ '%02d'|format((y + 1) % 100) }}</option>{% endfor %}
+      </select></form>
+    </div>
+    <div class="kpis" style="margin-top:.75rem">
+      <div class="kpi"><div class="v">{{ s.done|hours }}</div><div class="l">geleistet</div></div>
+      <div class="kpi"><div class="v">{{ s.target_to_date|hours }}</div><div class="l">Soll bisher ({{ s.months_done }} Mon.)</div></div>
+      <div class="kpi"><div class="v" style="color:{{ s.status_color }}">{{ s.diff|hours(sign=true) }}</div><div class="l">{{ 'vor' if s.diff >= 0 else 'hinter' }} dem Soll</div></div>
+      <div class="kpi"><div class="v">{{ s.yearly_target|hours }}</div><div class="l">Jahressoll</div></div>
+      <div class="kpi"><div class="v">{{ s.amount_to_date|euro }}</div><div class="l">{{ 'fällig (Kita-Jahr beendet)' if s.period.is_over else 'Betrag nach bisherigem Stand' }}</div></div>
+    </div>
+    <div class="progress" title="{{ s.progress_pct }} % des Jahressolls">
+      <div class="bar" style="width:{{ s.progress_pct }}%"></div>
+      {% if s.yearly_target %}<div class="mark" style="left:{{ [100, 100 * s.target_to_date / s.yearly_target]|min }}%" title="Soll bis heute"></div>{% endif %}
+    </div>
+    <p class="small muted">Balken = geleistet, Strich = Soll bis heute.
+      {% if s.pending %}<b>{{ s.pending|hours }} h</b> warten noch auf Freigabe.{% endif %}
+      Betrag: {{ s.missing_to_date|hours }} fehlende h (gegenüber Soll bis heute) × {{ s.rate|euro }}{% if s.pending and s.amount_after_pending != s.amount_to_date %}
+      (nach Freigabe der offenen Stunden: {{ s.amount_after_pending|euro }}){% endif %}.</p>
+    <table class="small">
+      <tr><th>Kita</th><td>{{ f.kita.name }}</td></tr>
+      <tr><th>Kontingent</th><td>{{ f.yearly_hours|hours }} h/Jahr {% if f.hours_override is not none %}(individuell){% else %}(Kita-Standard){% endif %}</td></tr>
+      {% if f.parents %}<tr><th>Eltern</th><td>{{ f.parents }}</td></tr>{% endif %}
+      {% if f.children %}<tr><th>Kinder</th><td>{{ f.children }}</td></tr>{% endif %}
+      <tr><th>E-Mail</th><td>{{ f.email or '–' }} {% if not f.send_mail %}<span class="pill neutral">kein Monatsversand</span>{% endif %}</td></tr>
+      {% if f.entry_date or f.exit_date %}<tr><th>Mitglied</th><td>{{ f.entry_date|d or '…' }} – {{ f.exit_date|d or '…' }}</td></tr>{% endif %}
+      {% if f.note %}<tr><th>Notiz</th><td>{{ f.note }}</td></tr>{% endif %}
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>App-Zugang (QR-Code)</h2>
+    <div class="row" style="align-items:flex-start">
+      <div class="qr" style="width:180px">{{ qr }}</div>
+      <div style="flex:1;min-width:200px">
+        <p class="small muted">Erstellt am {{ f.token_created_at.strftime('%d.%m.%Y %H:%M') if f.token_created_at }}.
+          Wer den Code scannt, kann die Stunden dieser Familie sehen und eintragen.</p>
+        <p class="row">
+          <a class="btn sec sm" href="{{ url_for('admin.qr_print', id=f.id) }}" target="_blank">Drucken</a>
+          <a class="btn sec sm" href="{{ url_for('admin.family_qr_svg', fid=f.id) }}" download>SVG</a>
+          <button class="sec sm" type="button" onclick="navigator.clipboard.writeText('{{ login_url }}');this.textContent='kopiert ✓'">Link kopieren</button>
+        </p>
+        <form method="post" action="{{ url_for('admin.family_token', fid=f.id) }}"
+              onsubmit="return confirm('Neuen QR-Code erzeugen? Der bisherige Code und alle damit angemeldeten Geräte werden ungültig.')">
+          {{ m.csrf() }}<button class="danger sm">QR-Code neu setzen</button>
+        </form>
+      </div>
+    </div>
+    <hr style="border:0;border-top:1px solid var(--border);margin:1rem 0">
+    <h3>Status-Mail</h3>
+    <div class="row">
+      <a class="btn sec sm" href="{{ url_for('admin.family_mail_preview', fid=f.id) }}">Vorschau</a>
+      <form method="post" action="{{ url_for('admin.family_mail', fid=f.id) }}" class="inline">
+        {{ m.csrf() }}<button class="sm" {{ 'disabled' if not f.email_list }}>Jetzt senden</button>
+      </form>
+    </div>
+    {% if mails %}
+    <ul class="small muted">
+      {% for l in mails %}<li>{{ l.sent_at.strftime('%d.%m.%Y %H:%M') }} – {{ 'gesendet' if l.success else 'Fehler: ' ~ l.error }}{% if l.manual %} (manuell){% endif %}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card" style="padding:0">
+  <div style="padding:1rem 1rem 0"><h2>Einträge {{ s.period.label }}</h2></div>
+  <div class="table-wrap"><table>
+    <tr><th>Datum</th><th class="num">Std.</th><th>Tätigkeit</th><th class="hide-sm">Erfasst</th><th>Status</th><th></th></tr>
+    {% for e in entries %}
+    <tr>
+      <td class="nowrap">{{ e.work_date|d }}</td>
+      <td class="num"><b>{{ e.hours|hours }}</b></td>
+      <td>{{ e.description }}{% if e.person %}<div class="small muted">{{ e.person }}</div>{% endif %}
+          {% if e.review_note %}<div class="small" style="color:var(--red)">{{ e.review_note }}</div>{% endif %}</td>
+      <td class="small muted hide-sm">{{ 'Eltern' if e.source == 'family' else 'Admin' }}, {{ e.created_at.strftime('%d.%m.%y') }}
+          {% if e.reviewed_by %}<br>geprüft: {{ e.reviewed_by }}{% endif %}</td>
+      <td>{{ m.entry_pill(e) }}</td>
+      <td class="nowrap right">
+        {% if e.status == 'pending' %}
+          <form class="inline" method="post" action="{{ url_for('admin.entry_status', eid=e.id) }}">{{ m.csrf() }}
+            <input type="hidden" name="back" value="{{ request.full_path }}">
+            <button class="ok sm" name="action" value="approve" title="Freigeben">✓</button>
+            <button class="danger sm" name="action" value="reject" title="Ablehnen">✗</button>
+          </form>
+        {% elif e.status == 'rejected' %}
+          <form class="inline" method="post" action="{{ url_for('admin.entry_status', eid=e.id) }}">{{ m.csrf() }}
+            <input type="hidden" name="back" value="{{ request.full_path }}">
+            <button class="sec sm" name="action" value="reset">zurücksetzen</button>
+          </form>
+        {% endif %}
+        <a class="btn sec sm" href="{{ url_for('admin.entry_edit', eid=e.id, back=request.full_path) }}">✎</a>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="muted">Keine Einträge in diesem Kita-Jahr.</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+{% endblock %}

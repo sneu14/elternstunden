@@ -1,0 +1,87 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-kita}
+      POSTGRES_USER: ${POSTGRES_USER:-kita}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    security_opt:
+      - no-new-privileges:true
+    # Datenbank ist nur im internen Docker-Netz erreichbar (kein "ports:")
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 20
+
+  web:
+    build: .
+    image: elternstunden:latest
+    restart: unless-stopped
+    command: web
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-kita}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-kita}
+    depends_on:
+      db:
+        condition: service_healthy
+    # Nur lokal gebunden – Caddy auf dem Host proxyt hierhin.
+    # Läuft Caddy selbst als Container, stattdessen das Netzwerk unten verwenden.
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 30s
+      timeout: 5s
+    # Härtung: schreibgeschütztes Dateisystem, keine Rechteausweitung, keine Linux-Capabilities
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    pids_limit: 200
+    mem_limit: 512m
+    # Protokolle begrenzen und fortlaufend überschreiben (Datenschutz, Speicherplatz)
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # networks: [default, caddy]
+
+  scheduler:
+    image: elternstunden:latest
+    restart: unless-stopped
+    command: scheduler
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-kita}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-kita}
+    depends_on:
+      web:
+        condition: service_healthy
+    # Härtung: schreibgeschütztes Dateisystem, keine Rechteausweitung, keine Linux-Capabilities
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    pids_limit: 200
+    mem_limit: 256m
+    # Protokolle begrenzen und fortlaufend überschreiben (Datenschutz, Speicherplatz)
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  pgdata:
+
+# Falls Caddy in einem eigenen Container im Netzwerk "caddy" läuft:
+# networks:
+#   caddy:
+#     external: true

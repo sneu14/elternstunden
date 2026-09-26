@@ -1,0 +1,37 @@
+{% extends "admin/base.html" %}
+{% import "admin/_macros.html" as m with context %}
+{% block title %}{{ f.name or 'Neue Familie' }}{% endblock %}
+{% block content %}
+<h1>{{ 'Familie bearbeiten' if f.id else 'Neue Familie' }}</h1>
+<form method="post" class="card">
+  {{ m.csrf() }}
+  <div class="form-grid">
+    <div><label>Familienname *</label><input type="text" name="name" value="{{ f.name or '' }}" required></div>
+    <div><label>Kita *</label>
+      <select name="kita_id">{% for k in kitas %}<option value="{{ k.id }}" {{ 'selected' if f.kita_id == k.id }}>{{ k.name }} ({{ k.yearly_hours|hours }} h)</option>{% endfor %}</select></div>
+    <div><label>Eltern</label><input type="text" name="parents" value="{{ f.parents or '' }}" placeholder="z.B. Anna & Tom Müller"></div>
+    <div><label>Kind(er)</label><input type="text" name="children" value="{{ f.children or '' }}"></div>
+    <div><label>E-Mail(s)</label><input type="text" name="email" value="{{ f.email or '' }}" placeholder="mehrere durch Komma getrennt"></div>
+    <div><label>Individuelles Kontingent (h/Jahr)</label>
+      <input type="text" inputmode="decimal" name="hours_override" value="{{ f.hours_override|hours if f.hours_override is not none else '' }}" placeholder="leer = Kita-Standard"></div>
+    <div><label>Eintritt</label><input type="date" name="entry_date" value="{{ f.entry_date or '' }}"></div>
+    <div><label>Austritt</label><input type="date" name="exit_date" value="{{ f.exit_date or '' }}"></div>
+  </div>
+  <p class="small muted">Bei Ein-/Austritt im laufenden Kita-Jahr wird das Soll anteilig pro Monat berechnet (Stichtag 15.).</p>
+  <label>Notiz (intern)</label><textarea name="note">{{ f.note or '' }}</textarea>
+  <label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if f.active }}> aktiv</label>
+  <label class="check"><input type="checkbox" name="send_mail" value="1" {{ 'checked' if f.send_mail }}> monatliche Status-Mail senden</label>
+  <p class="row"><button>Speichern</button>
+    <a class="btn sec" href="{{ url_for('admin.family', fid=f.id) if f.id else url_for('admin.families') }}">Abbrechen</a></p>
+</form>
+
+{% if f.id %}
+<form method="post" action="{{ url_for('admin.family_delete', fid=f.id) }}" class="card">
+  {{ m.csrf() }}
+  <h2 style="color:var(--red)">Familie löschen</h2>
+  <p class="small">Löscht die Familie mit allen Einträgen und dem Versandprotokoll endgültig. Ausgeschiedene Familien zunächst auf inaktiv setzen und nach Ablauf der Speicherfrist (siehe Datenschutzhinweise) löschen.
+    Zur Bestätigung Namen eingeben: <b>{{ f.name }}</b></p>
+  <div class="row"><input type="text" name="confirm" style="max-width:260px"><button class="danger">Endgültig löschen</button></div>
+</form>
+{% endif %}
+{% endblock %}

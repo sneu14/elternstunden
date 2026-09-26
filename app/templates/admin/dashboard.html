@@ -1,0 +1,111 @@
+{% extends "admin/base.html" %}
+{% import "admin/_macros.html" as m with context %}
+{% block title %}Übersicht{% endblock %}
+{% block content %}
+<div class="row" style="margin-bottom:.5rem">
+  <h1 style="margin:0">Übersicht{% if kita %} – {{ kita.name }}{% endif %}</h1>
+  <span class="spacer"></span>
+  {{ m.year_filter(years, year, cur_year) }}
+  {{ m.kita_filter(kitas, kita, 'admin.dashboard') }}
+</div>
+{% if statuses %}
+<p class="muted small">Kita-Jahr {{ periods|join(' bzw. ') }} · Soll zählt abgeschlossene Kita-Monate · nur freigegebene Stunden werden angerechnet.
+  {% if year and year < cur_year %}<b>Abgeschlossenes Kita-Jahr</b> – Beträge sind endgültig fällig.{% elif year and year > cur_year %}<b>Kommendes Kita-Jahr.</b>{% endif %}</p>
+{% else %}
+<p class="muted">Für dieses Kita-Jahr liegen keine Familien vor.</p>
+{% endif %}
+
+<div class="kpis">
+  <div class="kpi"><div class="v">{{ statuses|length }}</div><div class="l">aktive Familien</div></div>
+  <div class="kpi"><div class="v">{{ totals.ist|hours }}</div><div class="l">geleistete Stunden</div></div>
+  <div class="kpi"><div class="v">{{ totals.soll_bisher|hours }}</div><div class="l">Soll bis heute</div></div>
+  <div class="kpi"><div class="v">{{ totals.soll|hours }}</div><div class="l">Jahressoll gesamt</div></div>
+  <div class="kpi"><div class="v" style="color:{{ 'var(--green)' if totals.ist >= totals.soll_bisher else 'var(--red)' }}">{{ (totals.ist - totals.soll_bisher)|hours(sign=true) }}</div><div class="l">Differenz zum Soll</div></div>
+  <a class="kpi" href="{{ url_for('admin.families', sort='rueckstand') }}"><div class="v">{{ totals.betrag|euro }}</div><div class="l">Beträge nach bisherigem Stand</div></a>
+  <a class="kpi" href="{{ url_for('admin.approvals') }}"><div class="v">{{ totals.offen|hours }}</div><div class="l">h warten auf Freigabe</div></a>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Gesamtstunden kumuliert: Soll vs. Ist</h2>
+    <div class="chart-box"><canvas id="cum"></canvas></div>
+  </div>
+  <div class="card">
+    <h2>Geleistete Stunden pro Monat</h2>
+    <div class="chart-box"><canvas id="monthly"></canvas></div>
+  </div>
+  <div class="card">
+    <h2>Familien nach Status</h2>
+    <div class="chart-box sm"><canvas id="status"></canvas></div>
+    <div style="margin-top:.75rem">{{ m.legend() }}</div>
+  </div>
+  <div class="card">
+    <h2>Größter Rückstand</h2>
+    {% if worst %}
+    <div class="table-wrap"><table>
+      <tr><th>Familie</th><th class="num">Soll bisher</th><th class="num">Ist</th><th class="num">Diff.</th></tr>
+      {% for s in worst %}
+      <tr class="st-{{ s.status }}">
+        <td><a href="{{ url_for('admin.family', fid=s.family.id) }}">{{ s.family.name }}</a></td>
+        <td class="num">{{ s.target_to_date|hours }}</td><td class="num">{{ s.done|hours }}</td>
+        <td class="num"><b>{{ s.diff|hours(sign=true) }}</b></td>
+      </tr>
+      {% endfor %}
+    </table></div>
+    {% else %}<p class="muted">Niemand im Rückstand. 🎉</p>{% endif %}
+  </div>
+</div>
+
+{% if per_kita|length > 1 %}
+<div class="card">
+  <h2>Nach Kita</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Kita</th><th class="num">Familien</th><th class="num">Jahressoll</th><th class="num">Soll bisher</th><th class="num">Ist</th><th class="num">Offen</th><th class="num">Diff.</th></tr>
+    {% for name, k in per_kita.items() %}
+    <tr><td>{{ name }}</td><td class="num">{{ k.n }}</td><td class="num">{{ k.soll|hours }}</td><td class="num">{{ k.soll_bisher|hours }}</td>
+      <td class="num">{{ k.ist|hours }}</td><td class="num">{{ k.offen|hours }}</td><td class="num"><b>{{ (k.ist - k.soll_bisher)|hours(sign=true) }}</b></td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='chart.umd.min.js') }}"></script>
+<script>
+const S = {{ series|tojson }};
+const C = {{ counts|tojson }};
+const COL = {{ colors()|tojson }};
+const SOLL = COL.text + '80';  // Textfarbe, halbtransparent
+Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+Chart.defaults.plugins.legend.labels.boxWidth = 12;
+const fmt = v => (v ?? 0).toLocaleString('de-DE', {maximumFractionDigits: 2});
+const tip = {callbacks: {label: c => `${c.dataset.label}: ${fmt(c.parsed.y ?? c.parsed)} h`}};
+
+new Chart(document.getElementById('cum'), {
+  type: 'line',
+  data: {labels: S.labels, datasets: [
+    {label: 'Soll (kumuliert)', data: S.soll_cum, borderColor: SOLL, borderDash: [6, 4], pointRadius: 0, tension: 0},
+    {label: 'Ist (kumuliert)', data: S.ist_cum, borderColor: COL.primary, backgroundColor: COL.primary + '1f', fill: true, tension: .2}
+  ]},
+  options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
+            plugins: {tooltip: tip}, scales: {y: {beginAtZero: true, title: {display: true, text: 'Stunden'}}}}
+});
+new Chart(document.getElementById('monthly'), {
+  type: 'bar',
+  data: {labels: S.labels, datasets: [
+    {label: 'Ist', data: S.ist, backgroundColor: COL.primary},
+    {label: 'Soll', data: S.soll, type: 'line', borderColor: SOLL, borderDash: [6, 4], pointRadius: 0, stepped: 'middle'}
+  ]},
+  options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
+            plugins: {tooltip: tip}, scales: {y: {beginAtZero: true}}}
+});
+new Chart(document.getElementById('status'), {
+  type: 'doughnut',
+  data: {labels: ['Im Plan', 'Leicht zurück', 'Im Rückstand', 'Deutlich zurück'],
+         datasets: [{data: [C.green, C.neutral, C.yellow, C.red],
+                     backgroundColor: [COL.green, COL.neutral, COL.yellow, COL.red]}]},
+  options: {maintainAspectRatio: false, plugins: {legend: {position: 'right'}}}
+});
+</script>
+{% endblock %}

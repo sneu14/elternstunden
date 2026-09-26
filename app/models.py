@@ -1,0 +1,173 @@
+import secrets
+from datetime import datetime, timezone
+
+from flask_sqlalchemy import SQLAlchemy
+from werkzeug.security import check_password_hash, generate_password_hash
+
+db = SQLAlchemy()
+
+
+def utcnow():
+    return datetime.now(timezone.utc)
+
+
+def new_token():
+    return secrets.token_urlsafe(32)
+
+
+class AdminUser(db.Model):
+    __tablename__ = "admin_user"
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), unique=True, nullable=False)
+    password_hash = db.Column(db.String(255), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
+
+    def set_password(self, pw):
+        self.password_hash = generate_password_hash(pw)
+
+    def check_password(self, pw):
+        return check_password_hash(self.password_hash, pw)
+
+
+class Kita(db.Model):
+    __tablename__ = "kita"
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), unique=True, nullable=False)
+    # Standard-Kontingent pro Familie und Kita-Jahr
+    yearly_hours = db.Column(db.Numeric(6, 2), nullable=False, default=20)
+    # Monat, in dem das Kita-Jahr beginnt (1-12, Standard: September)
+    year_start_month = db.Column(db.Integer, nullable=False, default=9)
+    contact_email = db.Column(db.String(255))
+
+    families = db.relationship("Family", back_populates="kita", order_by="Family.name")
+    years = db.relationship("KitaYear", back_populates="kita", cascade="all, delete-orphan",
+                            order_by="KitaYear.start_year")
+    periods = db.relationship("KitaPeriod", back_populates="kita", cascade="all, delete-orphan",
+                              order_by="KitaPeriod.start_year")
+
+
+class KitaYear(db.Model):
+    """Einstellungen pro Kita-Jahr (z.B. Betrag pro fehlender Stunde)."""
+    __tablename__ = "kita_year"
+    __table_args__ = (db.UniqueConstraint("kita_id", "start_year"),)
+    id = db.Column(db.Integer, primary_key=True)
+    kita_id = db.Column(db.Integer, db.ForeignKey("kita.id", ondelete="CASCADE"), nullable=False)
+    start_year = db.Column(db.Integer, nullable=False)  # Kita-Jahr 2025/26 -> 2025
+    hourly_rate = db.Column(db.Numeric(8, 2), nullable=False, default=0)  # Euro pro fehlender Stunde
+
+    kita = db.relationship("Kita", back_populates="years")
+
+
+class Asset(db.Model):
+    """Hochgeladene Dateien (z.B. Logo), in der DB gespeichert -> kein zusätzliches Volume nötig."""
+    __tablename__ = "asset"
+    key = db.Column(db.String(64), primary_key=True)
+    mimetype = db.Column(db.String(64), nullable=False)
+    data = db.Column(db.LargeBinary, nullable=False)
+    updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class RateEvent(db.Model):
+    """Ereignisse für Rate-Limits (Fehlversuche, Einreichungen, Mailversand) – über alle Worker hinweg."""
+    __tablename__ = "rate_event"
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(200), nullable=False, index=True)
+    ts = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, index=True)
+
+
+class KitaPeriod(db.Model):
+    """Abweichender Beginn eines Kita-Jahres (sonst: 1. des Standard-Startmonats der Kita)."""
+    __tablename__ = "kita_period"
+    __table_args__ = (db.UniqueConstraint("kita_id", "start_year"),)
+    id = db.Column(db.Integer, primary_key=True)
+    kita_id = db.Column(db.Integer, db.ForeignKey("kita.id", ondelete="CASCADE"), nullable=False)
+    start_year = db.Column(db.Integer, nullable=False)  # Kita-Jahr 2025/26 -> 2025
+    start_date = db.Column(db.Date, nullable=False)
+
+    kita = db.relationship("Kita", back_populates="periods")
+
+
+class Setting(db.Model):
+    """Globale, im Admin änderbare Einstellungen (Schlüssel/Wert)."""
+    __tablename__ = "setting"
+    key = db.Column(db.String(64), primary_key=True)
+    value = db.Column(db.String(500))
+
+
+class Family(db.Model):
+    __tablename__ = "family"
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    parents = db.Column(db.String(255))
+    children = db.Column(db.String(255))
+    # mehrere Adressen durch Komma getrennt möglich
+    email = db.Column(db.String(500))
+    kita_id = db.Column(db.Integer, db.ForeignKey("kita.id"), nullable=False)
+    # individuelles Kontingent (überschreibt das der Kita), None = Kita-Standard
+    hours_override = db.Column(db.Numeric(6, 2))
+    entry_date = db.Column(db.Date)  # Eintritt (anteiliges Soll)
+    exit_date = db.Column(db.Date)   # Austritt (anteiliges Soll)
+    active = db.Column(db.Boolean, nullable=False, default=True)
+    send_mail = db.Column(db.Boolean, nullable=False, default=True)
+    note = db.Column(db.Text)
+
+    token = db.Column(db.String(64), unique=True, nullable=False, default=new_token)
+    token_created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
+
+    kita = db.relationship("Kita", back_populates="families")
+    entries = db.relationship(
+        "WorkEntry", back_populates="family", cascade="all, delete-orphan",
+        order_by="desc(WorkEntry.work_date)",
+    )
+
+    @property
+    def yearly_hours(self):
+        return float(self.hours_override if self.hours_override is not None else self.kita.yearly_hours)
+
+    @property
+    def email_list(self):
+        return [e.strip() for e in (self.email or "").replace(";", ",").split(",") if e.strip()]
+
+    def regenerate_token(self):
+        self.token = new_token()
+        self.token_created_at = utcnow()
+
+
+class WorkEntry(db.Model):
+    __tablename__ = "work_entry"
+    PENDING, APPROVED, REJECTED = "pending", "approved", "rejected"
+
+    id = db.Column(db.Integer, primary_key=True)
+    family_id = db.Column(db.Integer, db.ForeignKey("family.id", ondelete="CASCADE"), nullable=False, index=True)
+    work_date = db.Column(db.Date, nullable=False, index=True)
+    hours = db.Column(db.Numeric(5, 2), nullable=False)
+    description = db.Column(db.String(500), nullable=False)
+    person = db.Column(db.String(120))
+    status = db.Column(db.String(10), nullable=False, default=PENDING, index=True)
+    source = db.Column(db.String(10), nullable=False, default="family")  # family | admin
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
+    reviewed_at = db.Column(db.DateTime(timezone=True))
+    reviewed_by = db.Column(db.String(80))
+    review_note = db.Column(db.String(255))
+
+    family = db.relationship("Family", back_populates="entries")
+
+    STATUS_LABELS = {PENDING: "offen", APPROVED: "freigegeben", REJECTED: "abgelehnt"}
+
+    @property
+    def status_label(self):
+        return self.STATUS_LABELS.get(self.status, self.status)
+
+
+class MailLog(db.Model):
+    __tablename__ = "mail_log"
+    id = db.Column(db.Integer, primary_key=True)
+    family_id = db.Column(db.Integer, db.ForeignKey("family.id", ondelete="SET NULL"))
+    period_key = db.Column(db.String(7), index=True)  # z.B. "2026-10" für den Monatsversand
+    recipients = db.Column(db.String(500))
+    success = db.Column(db.Boolean, nullable=False)
+    error = db.Column(db.Text)
+    manual = db.Column(db.Boolean, default=False)
+    sent_at = db.Column(db.DateTime(timezone=True), default=utcnow)
+
+    family = db.relationship("Family")

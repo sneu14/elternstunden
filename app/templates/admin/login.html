@@ -1,0 +1,16 @@
+{% extends "admin/base.html" %}
+{% block title %}Anmelden{% endblock %}
+{% block content %}
+<div class="card" style="max-width:380px;margin:4rem auto">
+  {% if logo_url() %}<img class="logo-login" src="{{ logo_url() }}" alt="Logo">{% endif %}
+  <h1>Admin-Anmeldung</h1>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="u">Benutzername</label>
+    <input id="u" type="text" name="username" autocomplete="username" required autofocus>
+    <label for="p">Passwort</label>
+    <input id="p" type="password" name="password" autocomplete="current-password" required>
+    <p><button class="block">Anmelden</button></p>
+  </form>
+</div>
+{% endblock %}

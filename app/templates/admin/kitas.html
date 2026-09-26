@@ -1,0 +1,62 @@
+{% extends "admin/base.html" %}
+{% import "admin/_macros.html" as m with context %}
+{% block title %}Kitas{% endblock %}
+{% set months = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'] %}
+{% macro kita_fields(k) %}
+  {{ m.csrf() }}
+  {% if k %}<input type="hidden" name="id" value="{{ k.id }}">{% endif %}
+  <div class="form-grid">
+    <div><label>Name *</label><input type="text" name="name" value="{{ k.name if k else '' }}" required></div>
+    <div><label>Stunden pro Familie und Jahr *</label><input type="text" inputmode="decimal" name="yearly_hours" value="{{ k.yearly_hours|hours if k else '20' }}" required></div>
+    <div><label>Kita-Jahr beginnt standardmäßig im</label>
+      <select name="year_start_month">{% for mn in months %}<option value="{{ loop.index }}" {{ 'selected' if (k.year_start_month if k else 9) == loop.index }}>{{ mn }}</option>{% endfor %}</select></div>
+    <div><label>Kontakt-E-Mail</label><input type="email" name="contact_email" value="{{ k.contact_email or '' if k else '' }}"></div>
+  </div>
+{% endmacro %}
+{% block content %}
+<h1>Kitas</h1>
+<p class="muted">Das Kontingent der Kita gilt für alle Familien, sofern dort kein individuelles Kontingent eingetragen ist.</p>
+{% for k in kitas %}
+<div class="card" id="kita-{{ k.id }}">
+<form method="post">
+  <div class="row"><h2 style="margin:0">{{ k.name }}</h2><span class="spacer"></span>
+    <span class="small muted">{{ k.families|selectattr('active')|list|length }} aktive Familien · aktuelles Kita-Jahr {{ period_for(k).label }}</span></div>
+  {{ kita_fields(k) }}
+  <p class="row"><button>Speichern</button>
+    {% if not k.families %}<button class="danger sec" formaction="{{ url_for('admin.kita_delete', kid=k.id) }}" onclick="return confirm('Kita löschen?')">Löschen</button>{% endif %}
+  </p>
+</form>
+<hr style="border:0;border-top:1px solid var(--border);margin:1rem 0">
+<form method="post" action="{{ url_for('admin.kita_years', kid=k.id) }}">
+  {{ m.csrf() }}
+  <h3>Kita-Jahre</h3>
+  <p class="small muted">
+    <b>Beginn:</b> Leer lassen = Standard (1. {{ months[(k.year_start_month or 9) - 1] }}). Ein Kita-Jahr endet am Tag vor dem Beginn des nächsten.
+    Eine Änderung des Beginns verschiebt die Zuordnung der Einträge zum Kita-Jahr.<br>
+    <b>Betrag pro fehlender Stunde:</b> Wer das Soll nicht erreicht, zahlt diesen Betrag je fehlender Stunde. Leer = wie Vorjahr.
+  </p>
+  <div class="table-wrap"><table>
+    <tr><th>Kita-Jahr</th><th>Beginn</th><th>Zeitraum</th><th>Betrag pro Stunde (€)</th><th class="num">wirksam</th></tr>
+    {% for r in kita_years(k) %}
+    <tr {% if r.current %}style="background:var(--primary-l)"{% endif %}>
+      <td class="nowrap"><b>{{ r.label }}</b>{% if r.current %} <span class="pill pending">aktuell</span>{% endif %}</td>
+      <td><input type="date" name="start_{{ r.year }}" value="{{ r.start or '' }}" style="max-width:170px"
+                 title="Standard: {{ r.default_start|d }}"></td>
+      <td class="small nowrap">{{ r.effective_start|d }} – {{ r.last_day|d }}
+        {% if r.months != 12 %}<br><span class="muted">{{ r.months }} Kita-Monate</span>{% endif %}</td>
+      <td><input type="text" inputmode="decimal" name="rate_{{ r.year }}" value="{{ r.rate|hours if r.rate is not none else '' }}"
+                 placeholder="wie Vorjahr" style="max-width:120px"></td>
+      <td class="num">{{ r.effective_rate|euro }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <p><button class="sec">Kita-Jahre speichern</button></p>
+</form>
+</div>
+{% endfor %}
+<form method="post" class="card">
+  <h2>Neue Kita</h2>
+  {{ kita_fields(none) }}
+  <p><button>Anlegen</button></p>
+</form>
+{% endblock %}

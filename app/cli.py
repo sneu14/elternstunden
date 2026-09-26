@@ -1,0 +1,68 @@
+import time
+
+import click
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
+
+from .models import AdminUser, db
+
+
+def init_db(app, retries=30, check_config=True):
+    """Wartet auf die Datenbank, legt Tabellen und ggf. den ersten Admin an."""
+    if check_config:
+        from .security import check_production_config
+        check_production_config(app)
+    with app.app_context():
+        for i in range(retries):
+            try:
+                db.session.execute(text("SELECT 1"))
+                break
+            except OperationalError:
+                db.session.rollback()
+                app.logger.warning("Datenbank noch nicht erreichbar (%s/%s) ...", i + 1, retries)
+                time.sleep(2)
+        db.create_all()
+        if not AdminUser.query.first():
+            pw = app.config["ADMIN_PASSWORD"]
+            if len(pw) < 10 or pw in ("bitte-aendern", "admin", "password"):
+                raise SystemExit("Kein Admin vorhanden: bitte ein sicheres ADMIN_PASSWORD (mind. 10 Zeichen) setzen.")
+            u = AdminUser(username=app.config["ADMIN_USERNAME"])
+            u.set_password(pw)
+            db.session.add(u)
+            db.session.commit()
+            print(f"Admin '{u.username}' angelegt.")
+
+
+HELP = click.help_option("--help", "-h", help="Diese Hilfe anzeigen und beenden.")
+
+
+def register(app):
+    @app.cli.command("init-db")
+    @HELP
+    def init_db_cmd():
+        """Tabellen anlegen und ersten Admin erstellen."""
+        init_db(app)
+
+    @app.cli.command("create-admin")
+    @HELP
+    @click.argument("username", metavar="BENUTZERNAME")
+    @click.option("--password", prompt="Passwort", hide_input=True,
+                  confirmation_prompt="Passwort wiederholen", help="Passwort (wird sonst abgefragt).")
+    def create_admin(username, password):
+        """Admin anlegen oder Passwort zurücksetzen."""
+        if len(password) < 10:
+            raise click.UsageError("Das Passwort muss mind. 10 Zeichen haben.")
+        u = AdminUser.query.filter_by(username=username).first() or AdminUser(username=username)
+        u.set_password(password)
+        db.session.add(u)
+        db.session.commit()
+        click.echo(f"Admin '{username}' gespeichert.")
+
+    @app.cli.command("send-monthly")
+    @HELP
+    @click.option("--force", is_flag=True, help="Auch senden, wenn für diesen Monat schon versendet.")
+    def send_monthly_cmd(force):
+        """Monatliche Status-Mails jetzt versenden."""
+        from .mailer import send_monthly
+        ok, fail, skipped = send_monthly(force=force)
+        click.echo(f"gesendet: {ok}, fehlgeschlagen: {fail}, übersprungen: {skipped}")

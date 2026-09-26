@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+case "$1" in
+  web)
+    flask --app wsgi init-db
+    exec gunicorn wsgi:app --config /srv/gunicorn.conf.py
+    ;;
+  scheduler)
+    exec python -m app.scheduler
+    ;;
+  *)
+    exec "$@"
+    ;;
+esac

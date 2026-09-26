@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="{{ colors().primary }}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Elternstunden">
+  <title>Elternstunden</title>
+  <link rel="icon" href="{{ logo_url() or url_for('static', filename='icon.svg') }}">
+  <link rel="apple-touch-icon" href="{{ logo_url() or url_for('static', filename='icon.svg') }}">
+  <link rel="manifest" href="{{ url_for('family.manifest') }}" crossorigin="use-credentials">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {{ theme_css() }}
+</head>
+<body class="app">
+{% block body %}{% endblock %}
+</body>
+</html>

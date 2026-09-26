@@ -1,0 +1,38 @@
+{% extends "admin/base.html" %}
+{% import "admin/_macros.html" as m with context %}
+{% block title %}Stunden erfassen{% endblock %}
+{% block content %}
+<h1>{{ 'Eintrag bearbeiten' if e.id else 'Stunden erfassen' }}</h1>
+<form method="post" class="card" style="max-width:640px">
+  {{ m.csrf() }}
+  <input type="hidden" name="back" value="{{ request.args.get('back', '') }}">
+  {% if families is not none %}
+    <label>Familie *</label>
+    <select name="family_id" required autofocus>
+      <option value="">– bitte wählen –</option>
+      {% for f in families %}<option value="{{ f.id }}" {{ 'selected' if e.family_id == f.id }}>{{ f.name }}{% if f.children %} ({{ f.children }}){% endif %} – {{ f.kita.name }}</option>{% endfor %}
+    </select>
+  {% else %}
+    <p><b>{{ e.family.name }}</b> · <span class="pill {{ e.status }}">{{ e.status_label }}</span></p>
+  {% endif %}
+  <div class="form-grid">
+    <div><label>Datum *</label><input type="date" name="work_date" value="{{ request.form.work_date or e.work_date or '' }}" required></div>
+    <div><label>Stunden *</label><input type="text" inputmode="decimal" name="hours" value="{{ request.form.hours or (e.hours|hours if e.hours else '') }}" placeholder="z.B. 2,5 oder 1:30" required></div>
+  </div>
+  <label>Tätigkeit *</label>
+  <input type="text" name="description" value="{{ request.form.description or e.description or '' }}" placeholder="z.B. Gartenaktion, Kuchenverkauf" required>
+  <label>Person (optional)</label>
+  <input type="text" name="person" value="{{ request.form.person or e.person or '' }}">
+  {% if not e.id %}<p class="small muted">Vom Admin erfasste Stunden sind sofort freigegeben.</p>{% endif %}
+  <p class="row">
+    <button>Speichern</button>
+    {% if not e.id %}<button class="sec" name="again" value="1">Speichern &amp; weiter erfassen</button>{% endif %}
+  </p>
+</form>
+{% if e.id %}
+<form method="post" action="{{ url_for('admin.entry_delete', eid=e.id) }}" onsubmit="return confirm('Eintrag löschen?')">
+  {{ m.csrf() }}<input type="hidden" name="back" value="{{ request.args.get('back', '') }}">
+  <button class="danger sm">Eintrag löschen</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,144 @@
+from datetime import date
+
+from flask import Flask, redirect, url_for
+from flask_wtf.csrf import CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
+
+from .config import Config
+from .models import db
+
+csrf = CSRFProtect()
+
+
+def fmt_hours(value, sign=False):
+    if value is None:
+        return "–"
+    v = round(float(value), 2)
+    s = f"{v:+.2f}" if sign else f"{v:.2f}"
+    s = s.rstrip("0").rstrip(".") if "." in s else s
+    if s in ("+0", "-0"):
+        s = "0"
+    return s.replace(".", ",")
+
+
+def fmt_euro(value):
+    if value is None:
+        return "–"
+    s = f"{float(value):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"{s} €"
+
+
+def fmt_date(value):
+    return value.strftime("%d.%m.%Y") if value else ""
+
+
+ERRORS = {
+    400: ("Ungültige Anfrage", "Die Anfrage konnte nicht verarbeitet werden. Bitte versuchen Sie es erneut."),
+    403: ("Kein Zugriff", "Sie haben keine Berechtigung für diese Seite."),
+    404: ("Seite nicht gefunden", "Die angeforderte Seite existiert nicht (mehr)."),
+    405: ("Aktion nicht erlaubt", "Diese Aktion ist auf dieser Seite nicht möglich."),
+    413: ("Datei zu groß", "Die hochgeladene Datei ist zu groß."),
+    429: ("Zu viele Anfragen", "Bitte warten Sie einen Moment und versuchen Sie es dann erneut."),
+    500: ("Interner Fehler", "Es ist ein unerwarteter Fehler aufgetreten. Bitte versuchen Sie es später erneut."),
+}
+
+
+def register_error_handlers(app):
+    from flask import render_template, request
+    from flask_wtf.csrf import CSRFError
+
+    def render(code, title=None, text=None):
+        t, x = ERRORS.get(code, ("Fehler", "Es ist ein Fehler aufgetreten."))
+        back = "/admin/" if request.path.startswith("/admin") else "/app/"
+        return render_template("error.html", code=code, title=title or t, text=text or x, back=back), code
+
+    @app.errorhandler(CSRFError)
+    def csrf_error(e):
+        return render(400, "Sitzung abgelaufen",
+                      "Das Formular war zu lange geöffnet oder die Sitzung ist abgelaufen. "
+                      "Bitte die Seite neu laden und noch einmal absenden.")
+
+    from .security import RateLimited, minutes
+
+    @app.errorhandler(RateLimited)
+    def rate_limited(e):
+        body, code = render(429, text=e.description if e.description and "Too Many" not in e.description else
+                            f"Bitte warten Sie {minutes(e.retry_after)} und versuchen Sie es dann erneut.")
+        return body, code, {"Retry-After": str(e.retry_after)}
+
+    for code in ERRORS:
+        app.register_error_handler(code, lambda e, code=code: render(code))
+
+
+def create_app(config=Config):
+    app = Flask(__name__)
+    app.config.from_object(config)
+    # __Host--Präfix: Cookie nur über HTTPS, nur für diesen Host, nicht von Subdomains überschreibbar.
+    # Browser akzeptieren das Präfix nur mit Secure -> ohne HTTPS (lokale Tests) normale Namen.
+    secure = app.config["SESSION_COOKIE_SECURE"]
+    app.config["SESSION_COOKIE_NAME"] = "__Host-session" if secure else "session"
+    app.config["FAMILY_COOKIE_NAME"] = "__Host-family" if secure else "family_token"
+    # Caddy setzt X-Forwarded-For/-Proto/-Host
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+    db.init_app(app)
+    csrf.init_app(app)
+
+    app.jinja_env.filters["hours"] = fmt_hours
+    app.jinja_env.filters["d"] = fmt_date
+    app.jinja_env.filters["euro"] = fmt_euro
+    app.jinja_env.filters["todate"] = lambda s: date.fromisoformat(s) if s else None
+    app.jinja_env.globals["today"] = date.today
+
+    from .admin import bp as admin_bp
+    from .family import bp as family_bp
+    app.register_blueprint(admin_bp)
+    app.register_blueprint(family_bp)
+
+    from . import cli
+    cli.register(app)
+
+    from .settings import colors, get_logo, logo_url, theme_css, thresholds
+    app.jinja_env.globals.update(thresholds=thresholds, colors=colors, theme_css=theme_css, logo_url=logo_url)
+
+    @app.get("/logo")
+    def logo():
+        from flask import abort, make_response
+        asset = get_logo()
+        if not asset:
+            abort(404)
+        resp = make_response(asset.data)
+        resp.headers["Content-Type"] = asset.mimetype
+        # URL enthält ?v=<Zeitstempel>, daher lange cachebar
+        resp.headers["Cache-Control"] = "public, max-age=2592000"
+        if asset.mimetype == "image/svg+xml":
+            # Skripte in hochgeladenen SVGs niemals ausführen
+            resp.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+        return resp
+
+    @app.get("/")
+    def index():
+        return redirect(url_for("family.home"))
+
+    @app.get("/datenschutz")
+    def privacy_page():
+        from flask import current_app, render_template, request
+        from .models import Kita
+        from .settings import privacy
+        cfg = current_app.config
+        return render_template(
+            "privacy.html", p=privacy(), kitas=[k.name for k in Kita.query.order_by(Kita.name)],
+            family_cookie=cfg["FAMILY_COOKIE_NAME"], session_cookie=cfg["SESSION_COOKIE_NAME"],
+            family_days=cfg["FAMILY_COOKIE_DAYS"], back="/admin/" if request.args.get("von") == "admin" else "/app/")
+
+    @app.get("/healthz")
+    def healthz():
+        return "ok"
+
+    register_error_handlers(app)
+
+    from .security import global_rate_limit, security_headers
+    app.before_request(global_rate_limit)
+    app.after_request(security_headers)
+
+    return app

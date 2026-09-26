@@ -1,0 +1,20 @@
+# Zugangsdaten / lokale Konfiguration – niemals committen
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Lokale Daten / Backups
+data/
+*.sql
+*.sql.gz
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store

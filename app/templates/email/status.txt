@@ -1,0 +1,32 @@
+Liebe Familie {{ f.name }},
+
+hier Ihr aktueller Stand der Elternarbeitsstunden in der Kita {{ f.kita.name }}
+(Kita-Jahr {{ s.period.label }}, Stand {{ ref.strftime('%d.%m.%Y') }}):
+
+  Geleistet (freigegeben):  {{ s.done|hours }} h
+  Soll bis heute:           {{ s.target_to_date|hours }} h
+  Jahressoll:               {{ s.yearly_target|hours }} h
+{% if s.pending %}  Noch nicht freigegeben:   {{ s.pending|hours }} h
+{% endif %}
+{% if s.diff > 0 %}Sie liegen {{ s.diff|hours }} Stunden VOR dem Soll – vielen Dank!
+{% elif s.diff == 0 %}Sie liegen genau im Soll – vielen Dank!
+{% else %}Sie liegen {{ (-s.diff)|hours }} Stunden HINTER dem Soll.
+{% endif %}Status: {{ s.status_label }}
+Bis zum Jahressoll fehlen noch {{ s.remaining_year|hours }} h.
+{% if s.rate and s.amount_to_date %}
+Betrag nach bisherigem Stand: {{ s.amount_to_date|euro }}
+({{ s.missing_to_date|hours }} fehlende h gegenüber dem Soll bis heute × {{ s.rate|euro }};
+abgerechnet wird am Ende des Kita-Jahres am {{ s.period.last_day|d }})
+{% endif %}
+{% if entries %}Ihre Einträge in diesem Kita-Jahr:
+{% for e in entries %}  {{ e.work_date|d }}  {{ '%6s'|format(e.hours|hours) }} h  {{ e.description }} ({{ e.status_label }})
+{% endfor %}{% endif %}
+Stunden selbst eintragen und Stand ansehen:
+{{ app_url }}
+
+Viele Grüße
+Ihre Kita {{ f.kita.name }}
+
+--
+Datenschutzhinweise: {{ privacy_url }}
+Diese Nachricht wurde automatisch erstellt.{% if f.kita.contact_email %} Fragen bitte an {{ f.kita.contact_email }}.{% endif %}

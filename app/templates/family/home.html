@@ -1,0 +1,113 @@
+{% extends "family/base.html" %}
+{% block body %}
+<header class="app-head"><div class="inner{{ ' with-logo' if logo_url() }}">
+  {% if logo_url() %}<img class="logo-app" src="{{ logo_url() }}" alt="Logo">{% endif %}
+  <div>
+    <h1>Familie {{ f.name }}</h1>
+    <div class="sub">{{ f.kita.name }} · Kita-Jahr {{ s.period.label }}</div>
+  </div>
+</div></header>
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+
+  <section class="card status-card {{ s.status }}">
+    <div class="muted small">{{ 'Sie liegen vor dem Soll' if s.diff > 0 else ('Sie liegen genau im Soll' if s.diff == 0 else 'Sie liegen hinter dem Soll') }}</div>
+    <div class="big" style="color:{{ s.status_color }}">{{ s.diff|hours(sign=true) }} h</div>
+    <div><span class="pill {{ s.status }}">{{ s.status_label }}</span></div>
+    <div class="progress" style="margin-top:1rem" aria-label="Fortschritt">
+      <div class="bar" style="width:{{ s.progress_pct }}%"></div>
+      {% if s.yearly_target %}<div class="mark" style="left:{{ [100, 100 * s.target_to_date / s.yearly_target]|min }}%"></div>{% endif %}
+    </div>
+    <div class="stats">
+      <div><b>{{ s.done|hours }}</b><span>geleistet</span></div>
+      <div><b>{{ s.target_to_date|hours }}</b><span>Soll bis jetzt</span></div>
+      <div><b>{{ s.yearly_target|hours }}</b><span>Jahressoll</span></div>
+    </div>
+    {% if s.pending %}<p class="small" style="margin-bottom:0">+ {{ s.pending|hours }} h warten noch auf Freigabe</p>{% endif %}
+    <p class="small muted" style="margin-bottom:0">Noch {{ s.remaining_year|hours }} h bis zum Jahressoll.</p>
+  </section>
+
+  {% if s.rate %}
+  <section class="card amount-card {{ 'due' if s.amount_to_date else 'none' }}">
+    <div class="row" style="align-items:baseline">
+      <h2 style="margin:0">{{ 'Fälliger Betrag' if s.period.is_over else 'Betrag nach bisherigem Stand' }}</h2>
+      <span class="spacer"></span>
+      <span class="amount">{{ s.amount_to_date|euro }}</span>
+    </div>
+    {% if s.amount_to_date %}
+      <p class="small" style="margin:.5rem 0 0">
+        {% if s.period.is_over %}Für das Kita-Jahr {{ s.period.school_year }} fehlen
+        {% else %}Gegenüber dem bisherigen Soll ({{ s.target_to_date|hours }} h nach {{ s.months_done }} Monat{{ 'en' if s.months_done != 1 }}) fehlen
+        {% endif %}
+        {{ s.missing_to_date|hours }} h × {{ s.rate|euro }} pro Stunde.
+      </p>
+      {% if s.pending and s.amount_after_pending != s.amount_to_date %}
+      <p class="small" style="margin:.35rem 0 0">Nach Freigabe Ihrer eingereichten Stunden wären es noch
+        <b>{{ s.amount_after_pending|euro }}</b>.</p>
+      {% endif %}
+      {% if not s.period.is_over %}
+      <p class="small muted" style="margin:.35rem 0 0">Abgerechnet wird am Ende des Kita-Jahres ({{ s.period.last_day|d }}). Jede geleistete Stunde verringert den Betrag um {{ s.rate|euro }}.</p>
+      {% endif %}
+    {% else %}
+      <p class="small" style="margin:.5rem 0 0">{% if s.period.is_over %}Sie haben Ihr Jahressoll erreicht – es fällt kein Betrag an.{% else %}Sie liegen im Soll – derzeit fällt kein Betrag an.{% endif %} Vielen Dank!</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="card">
+    <h2>Stunden eintragen</h2>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid" style="grid-template-columns:1fr 1fr">
+        <div><label for="d">Datum</label>
+          <input id="d" type="date" name="work_date" value="{{ form.work_date or today.isoformat() }}" max="{{ today.isoformat() }}" required></div>
+        <div><label for="h">Stunden</label>
+          <input id="h" type="text" inputmode="decimal" name="hours" value="{{ form.hours or '' }}" placeholder="z.B. 2,5" required></div>
+      </div>
+      <label for="t">Was wurde gemacht?</label>
+      <input id="t" type="text" name="description" value="{{ form.description or '' }}" placeholder="z.B. Gartenaktion" maxlength="500" required>
+      <label for="p">Wer? (optional)</label>
+      <input id="p" type="text" name="person" value="{{ form.person or '' }}" placeholder="z.B. Mama" maxlength="120">
+      <p style="margin-bottom:0"><button class="block">Einreichen</button></p>
+      <p class="small muted" style="margin-bottom:0">Eingereichte Stunden werden nach Prüfung durch die Kita angerechnet.</p>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Meine Einträge</h2>
+    {% for e in entries %}
+    <div class="entry">
+      <div class="h">{{ e.hours|hours }} h</div>
+      <div class="body">
+        <div>{{ e.description }}</div>
+        <div class="small muted">{{ e.work_date|d }}{% if e.person %} · {{ e.person }}{% endif %}</div>
+        {% if e.review_note %}<div class="small" style="color:var(--red)">{{ e.review_note }}</div>{% endif %}
+      </div>
+      <div class="right">
+        <span class="pill {{ e.status }}">{{ e.status_label }}</span>
+        {% if e.status == 'pending' %}
+        <form method="post" action="{{ url_for('family.entry_delete', eid=e.id) }}" onsubmit="return confirm('Eintrag zurückziehen?')" style="margin-top:.3rem">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="sec sm">zurückziehen</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <p class="muted">Noch keine Einträge in diesem Kita-Jahr.</p>
+    {% endfor %}
+  </section>
+
+  <p class="small muted" style="text-align:center">
+    Tipp: Über „Teilen → Zum Home-Bildschirm“ wird die Seite wie eine App gespeichert.
+  </p>
+  <p class="footer-links"><a href="{{ url_for('privacy_page') }}">Datenschutz</a></p>
+  <form method="post" action="{{ url_for('family.logout') }}" style="text-align:center"
+        onsubmit="return confirm('Abmelden? Zum erneuten Anmelden wird der QR-Code benötigt.')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="sec sm">Auf diesem Gerät abmelden</button>
+  </form>
+</main>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "admin/base.html" %}
+{% import "admin/_macros.html" as m with context %}
+{% block title %}E-Mail{% endblock %}
+{% block content %}
+<h1>E-Mail-Versand</h1>
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Monatsversand</h2>
+    <p class="small">Automatisch nach Zeitplan <code>{{ cron }}</code> (Cron-Syntax; Standard: am 1. des Monats um 07:00).
+      Pro Monat wird jede Familie höchstens einmal angeschrieben.</p>
+    <p class="small muted">SMTP: {{ smtp or 'nicht konfiguriert' }} · Absender: {{ mail_from }}</p>
+    <form method="post" onsubmit="return confirm('Status-Mails jetzt an alle aktiven Familien senden?')">
+      {{ m.csrf() }}
+      <label class="check"><input type="checkbox" name="force" value="1"> auch an Familien, die diesen Monat schon eine Mail bekommen haben</label>
+      <p><button name="action" value="monthly">Jetzt an alle senden</button></p>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Testmail</h2>
+    <form method="post">{{ m.csrf() }}
+      <label>Empfänger</label><input type="email" name="to" required>
+      <p><button class="sec" name="action" value="test">Testmail senden</button></p>
+    </form>
+  </div>
+</div>
+<div class="card" style="padding:0">
+  <div class="row" id="protokoll" style="padding:1rem 1rem .75rem">
+    <h2 style="margin:0">Protokoll</h2>
+    <span class="small muted">{{ logs|length }} von {{ total }} Einträgen</span>
+    <span class="spacer"></span>
+    <form method="post" class="row">
+      {{ m.csrf() }}
+      <label for="limit" style="margin:0;font-weight:normal">Anzahl anzeigen</label>
+      <input id="limit" type="number" name="limit" min="0" max="100000" step="1" value="{{ limit }}" style="width:6.5rem"
+             title="0 = alle Einträge anzeigen">
+      <button class="sec sm" name="action" value="log_limit">Übernehmen</button>
+    </form>
+  </div>
+  <p class="small muted" style="margin:0 1rem .5rem">0 = alle Einträge anzeigen.</p>
+  <div class="table-wrap"><table class="small">
+    <tr><th>Zeit</th><th>Familie</th><th>Empfänger</th><th>Monat</th><th>Ergebnis</th></tr>
+    {% for l in logs %}
+    <tr><td class="nowrap">{{ l.sent_at.strftime('%d.%m.%Y %H:%M') }}</td>
+      <td>{% if l.family %}<a href="{{ url_for('admin.family', fid=l.family.id) }}">{{ l.family.name }}</a>{% endif %}</td>
+      <td>{{ l.recipients }}</td><td>{{ l.period_key or ('manuell' if l.manual else '') }}</td>
+      <td>{% if l.success %}<span class="pill green">gesendet</span>{% else %}<span class="pill red">Fehler</span> {{ l.error }}{% endif %}</td></tr>
+    {% else %}<tr><td colspan="5" class="muted">Noch keine Mails versendet.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

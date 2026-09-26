@@ -1,0 +1,67 @@
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+
+
+class FormError(ValueError):
+    pass
+
+
+def parse_hours(value, required=True, max_value=24):
+    value = (value or "").strip().replace(",", ".")
+    if not value:
+        if required:
+            raise FormError("Bitte Stunden angeben.")
+        return None
+    # auch 1:30 (h:mm) erlauben
+    if ":" in value:
+        h, _, m = value.partition(":")
+        try:
+            dec = Decimal(int(h or 0)) + Decimal(int(m or 0)) / Decimal(60)
+        except ValueError:
+            raise FormError("Ungültige Stundenangabe.")
+    else:
+        try:
+            dec = Decimal(value)
+        except InvalidOperation:
+            raise FormError("Ungültige Stundenangabe.")
+    dec = dec.quantize(Decimal("0.01"))
+    if dec <= 0 or (max_value and dec > max_value):
+        raise FormError(f"Stunden müssen zwischen 0 und {max_value} liegen.")
+    return dec
+
+
+def parse_decimal(value, required=False):
+    value = (value or "").strip().replace(",", ".")
+    if not value:
+        if required:
+            raise FormError("Wert fehlt.")
+        return None
+    try:
+        dec = Decimal(value).quantize(Decimal("0.01"))
+    except InvalidOperation:
+        raise FormError(f"Ungültige Zahl: {value}")
+    if dec < 0:
+        raise FormError("Wert darf nicht negativ sein.")
+    return dec
+
+
+def parse_date(value, required=True):
+    value = (value or "").strip()
+    if not value:
+        if required:
+            raise FormError("Bitte ein Datum angeben.")
+        return None
+    for fmt in ("%Y-%m-%d", "%d.%m.%Y"):
+        try:
+            return datetime.strptime(value, fmt).date()
+        except ValueError:
+            pass
+    raise FormError(f"Ungültiges Datum: {value}")
+
+
+def check_work_date(d, allow_future_days=0):
+    if (d - date.today()).days > allow_future_days:
+        raise FormError("Das Datum darf nicht in der Zukunft liegen.")
+    if (date.today() - d).days > 3 * 365:
+        raise FormError("Das Datum liegt zu weit in der Vergangenheit.")
+    return d

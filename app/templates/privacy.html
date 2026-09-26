@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Datenschutz · Elternstunden</title>
+  <link rel="icon" href="{{ logo_url() or url_for('static', filename='icon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {{ theme_css() }}
+</head>
+<body class="app privacy">
+<header class="app-head"><div class="inner{{ ' with-logo' if logo_url() }}">
+  {% if logo_url() %}<img class="logo-app" src="{{ logo_url() }}" alt="Logo">{% endif %}
+  <div>
+    <h1>Datenschutzhinweise</h1>
+    <div class="sub">Elternstunden-Verwaltung{% if kitas %} · {{ kitas|join(', ') }}{% endif %}</div>
+  </div>
+</div></header>
+<main>
+  <section class="card">
+    <h2>Das Wichtigste in Kürze</h2>
+    <ul class="checklist">
+      <li>Die gespeicherten Daten werden <b>ausschließlich zur Verwaltung der Elternarbeitsstunden</b> der Kita verwendet.</li>
+      <li>Die Daten werden <b>niemals an Dritte weitergegeben</b>, nicht verkauft und nicht für Werbung genutzt.</li>
+      <li>Es gibt <b>kein Tracking</b>, keine Analyse- oder Werbedienste und keine Einbindung externer Inhalte (z. B. Schriftarten, Karten, Social Media).</li>
+      <li>Es werden nur <b>technisch notwendige Cookies</b> für die Anmeldung verwendet.</li>
+      <li>Zugriff auf die Daten haben nur die von der Kita beauftragten Verwalter/innen (Admin-Zugang) sowie jede Familie auf ihre eigenen Daten.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>1. Verantwortliche Stelle</h2>
+    {% if p.controller %}<p class="pre">{{ p.controller }}</p>{% else %}<p class="muted">Die Kita als Betreiberin dieser Anwendung.</p>{% endif %}
+    {% if p.contact %}<p>Kontakt für Datenschutzfragen: <a href="mailto:{{ p.contact }}">{{ p.contact }}</a></p>{% endif %}
+    {% if p.dpo %}<h3>Datenschutzbeauftragte/r</h3><p class="pre">{{ p.dpo }}</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <h2>2. Zweck der Verarbeitung</h2>
+    <p>Die Anwendung dient allein dazu, die von den Familien zu leistenden Elternarbeitsstunden zu verwalten:
+      Stunden erfassen und prüfen, den aktuellen Stand gegenüber dem Soll berechnen, die Familien monatlich
+      per E-Mail über ihren Stand informieren und am Ende des Kita-Jahres einen ggf. fälligen Ausgleichsbetrag
+      für nicht geleistete Stunden ermitteln. Eine Nutzung für andere Zwecke findet nicht statt.</p>
+  </section>
+
+  <section class="card" style="padding:0">
+    <div style="padding:1rem 1rem 0"><h2>3. Welche Daten zu welchem Zweck gespeichert werden</h2></div>
+    <div class="table-wrap"><table class="privacy-table">
+      <tr><th>Daten</th><th>Zweck</th><th>Speicherdauer</th></tr>
+      <tr>
+        <td><b>Familiendaten</b><br><span class="small muted">Familienname, Namen der Eltern und Kinder, zugeordnete Kita, Ein- und Austrittsdatum, ggf. individuelles Stundenkontingent, interne Notiz</span></td>
+        <td>Zuordnung der Stunden zur Familie; Berechnung des anteiligen Solls bei Ein- oder Austritt während des Kita-Jahres</td>
+        <td>siehe Abschnitt 6</td>
+      </tr>
+      <tr>
+        <td><b>E-Mail-Adresse(n)</b></td>
+        <td>Versand der monatlichen Übersicht über den Stundenstand; keine Newsletter oder Werbung</td>
+        <td>siehe Abschnitt 6</td>
+      </tr>
+      <tr>
+        <td><b>Stundeneinträge</b><br><span class="small muted">Datum, Anzahl Stunden, Tätigkeit, optional Name der Person, Status (offen/freigegeben/abgelehnt), wer und wann geprüft hat, ggf. Ablehnungsgrund</span></td>
+        <td>Nachweis der geleisteten Stunden; Freigabe durch die Kita; Berechnung von Ist, Soll und Rückstand</td>
+        <td>siehe Abschnitt 6</td>
+      </tr>
+      <tr>
+        <td><b>Berechnete Werte</b><br><span class="small muted">Soll, Ist, Rückstand, Ampelstatus, Betrag pro fehlender Stunde, ggf. Ausgleichsbetrag</span></td>
+        <td>Information der Familie über ihren Stand; Abrechnung nicht geleisteter Stunden am Ende des Kita-Jahres.
+          Die Berechnung folgt festen Regeln, über die Abrechnung entscheidet die Kita.</td>
+        <td>werden bei jedem Aufruf neu berechnet, nicht gesondert gespeichert</td>
+      </tr>
+      <tr>
+        <td><b>Persönlicher Zugangscode</b><br><span class="small muted">zufälliger Code im QR-Code bzw. Link</span></td>
+        <td>Anmeldung der Familie in der App ohne Passwort; kann von der Kita jederzeit neu erzeugt werden, der alte Code wird dann ungültig</td>
+        <td>bis zur Neuerzeugung oder Löschung der Familie</td>
+      </tr>
+      <tr>
+        <td><b>Versandprotokoll</b><br><span class="small muted">Empfängeradresse, Zeitpunkt, Erfolg oder Fehlermeldung</span></td>
+        <td>Nachweis, dass die Monatsübersicht versendet wurde; doppelten Versand verhindern; Fehlersuche</td>
+        <td>bis zur Löschung der Familie bzw. manuellen Bereinigung</td>
+      </tr>
+      <tr>
+        <td><b>IP-Adresse und Zeitpunkt</b> bei fehlgeschlagenen Anmeldungen, ungültigen Zugangscodes und Einreichungen</td>
+        <td>Schutz vor Missbrauch, z. B. dem Durchprobieren von Passwörtern oder Zugangscodes (Begrenzung der Versuche)</td>
+        <td>automatische Löschung nach spätestens 24 Stunden</td>
+      </tr>
+      <tr>
+        <td><b>Server-Protokoll</b><br><span class="small muted">IP-Adresse, Zeitpunkt, aufgerufene Seite, Browserkennung. Zugangscodes werden im Protokoll unkenntlich gemacht.</span></td>
+        <td>Sicherstellung des Betriebs, Fehlersuche und Abwehr von Angriffen</td>
+        <td>kurzzeitig; die Protokolle werden fortlaufend automatisch überschrieben</td>
+      </tr>
+      <tr>
+        <td><b>Konten der Verwalter/innen</b><br><span class="small muted">Benutzername, Passwort ausschließlich als sicherer Hash</span></td>
+        <td>Zugang zur Verwaltungsoberfläche</td>
+        <td>bis zur Löschung des Kontos</td>
+      </tr>
+    </table></div>
+    <p class="small muted" style="padding:0 1rem 1rem;margin:0">Es werden keine besonderen Kategorien personenbezogener Daten
+      (z. B. Gesundheitsdaten) erhoben. Bitte tragen Sie solche Angaben auch nicht in Freitextfelder ein.</p>
+  </section>
+
+  <section class="card">
+    <h2>4. Rechtsgrundlage</h2>
+    <p>Die Verarbeitung erfolgt zur Erfüllung des Betreuungsvertrags bzw. der Satzung/Beitragsordnung der Kita, in der die
+      Elternarbeitsstunden geregelt sind (Art. 6 Abs. 1 lit. b DSGVO). Die kurzzeitige Speicherung von IP-Adressen zum Schutz
+      vor Missbrauch beruht auf dem berechtigten Interesse an einem sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO).</p>
+  </section>
+
+  <section class="card">
+    <h2>5. Keine Weitergabe an Dritte</h2>
+    <p>Die Daten werden <b>nicht an Dritte weitergegeben</b>, nicht verkauft und nicht zu Werbe- oder Analysezwecken genutzt.
+      Die Anwendung bindet keine externen Dienste ein: alle Inhalte, auch Diagramme und Schriften, werden vom eigenen Server ausgeliefert.</p>
+    <p>Technisch notwendig sind lediglich der Betrieb des Servers und der Versand der E-Mails über einen E-Mail-Server.
+      Soweit hierfür Dienstleister eingesetzt werden, handeln diese ausschließlich im Auftrag und nach Weisung der Kita
+      (Auftragsverarbeitung nach Art. 28 DSGVO) und dürfen die Daten nicht für eigene Zwecke nutzen.</p>
+  </section>
+
+  <section class="card">
+    <h2>6. Speicherdauer und Löschung</h2>
+    <p class="pre">{{ p.retention }}</p>
+  </section>
+
+  <section class="card">
+    <h2>7. Cookies</h2>
+    <p>Es werden ausschließlich technisch notwendige Cookies gesetzt, die ohne Einwilligung zulässig sind
+      (§ 25 Abs. 2 TDDDG). Sie werden nur verschlüsselt übertragen und sind für Skripte nicht lesbar.</p>
+    <div class="table-wrap"><table class="small">
+      <tr><th>Cookie</th><th>Zweck</th><th>Dauer</th></tr>
+      <tr><td><code>{{ family_cookie }}</code></td><td>hält die Familie in der App angemeldet (enthält den Zugangscode)</td><td>{{ family_days }} Tage oder bis zur Abmeldung</td></tr>
+      <tr><td><code>{{ session_cookie }}</code></td><td>Anmeldung der Verwalter/innen, Schutz von Formularen vor Missbrauch (CSRF)</td><td>max. 12 Stunden bzw. bis zum Schließen des Browsers</td></tr>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <h2>8. Ihre Rechte</h2>
+    <p>Sie haben das Recht auf Auskunft über die zu Ihnen gespeicherten Daten (Art. 15 DSGVO), auf Berichtigung (Art. 16),
+      Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) sowie Widerspruch gegen
+      Verarbeitungen auf Grundlage berechtigter Interessen (Art. 21). Einen großen Teil Ihrer Daten (Stand und Einträge)
+      können Sie jederzeit selbst in der App einsehen.{% if p.contact %} Wenden Sie sich dazu bitte an
+      <a href="mailto:{{ p.contact }}">{{ p.contact }}</a>.{% endif %}</p>
+    <p>Außerdem können Sie sich bei einer Datenschutz-Aufsichtsbehörde beschweren (Art. 77 DSGVO).
+      {% if p.authority %}Zuständig ist:</p><p class="pre">{{ p.authority }}</p>{% else %}Zuständig ist in der Regel die bzw. der
+      Landesbeauftragte für den Datenschutz des Bundeslandes, in dem die Kita ihren Sitz hat.</p>{% endif %}
+  </section>
+
+  {% if p.extra %}
+  <section class="card">
+    <h2>9. Weitere Hinweise</h2>
+    <p class="pre">{{ p.extra }}</p>
+  </section>
+  {% endif %}
+
+  <p class="small muted" style="text-align:center">Stand: {{ (p.updated|todate)|d if p.updated else today().strftime('%d.%m.%Y') }}</p>
+  <p style="text-align:center"><a class="btn sec" href="{{ back }}">Zurück</a></p>
+</main>
+</body>
+</html>
