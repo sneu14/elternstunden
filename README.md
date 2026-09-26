@@ -136,3 +136,15 @@ Alle Limits sind in `.env` anpassbar (siehe `.env.example`). Nutzen viele Famili
 * Chart.js wird beim Image-Build heruntergeladen und lokal ausgeliefert, damit kein externes CDN nötig ist (Datenschutz).
 * Der QR-Token ist ein Zugangsschlüssel. Geht ein Code verloren, wird er im Admin unter „QR-Code neu setzen“ ersetzt.
 * Die Stunden aus Vorjahren sind in der Familienansicht über die Jahresauswahl einsehbar. Ein Übertrag ins neue Kita-Jahr findet nicht statt.
+
+## Lizenz
+
+Copyright (C) 2026 Sebastian Neu
+
+Dieses Programm ist freie Software. Sie können es unter den Bedingungen der **GNU General Public License, Version 2**, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder modifizieren (`SPDX-License-Identifier: GPL-2.0-only`).
+
+Die Veröffentlichung dieses Programms erfolgt in der Hoffnung, dass es Ihnen von Nutzen sein wird, aber **ohne irgendeine Garantie**, sogar ohne die implizite Garantie der Marktreife oder der Verwendbarkeit für einen bestimmten Zweck. Details finden Sie in der GNU General Public License.
+
+Den vollständigen Lizenztext enthält die Datei [`LICENSE`](LICENSE).
+
+Verwendete Bibliotheken und ihre Lizenzen (alle mit der GPLv2 vereinbar): Flask, Werkzeug, Jinja2, Flask-WTF (BSD-3-Clause), Flask-SQLAlchemy/SQLAlchemy (BSD/MIT), qrcode (BSD), APScheduler (MIT), gunicorn (MIT), psycopg2 (LGPL-3.0 mit Ausnahme), Chart.js (MIT, wird beim Build heruntergeladen und lokal ausgeliefert).

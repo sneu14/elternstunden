@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Sebastian Neu
 """Sicherheitsfunktionen: Rate-Limits, sichere Weiterleitungen, Header, Konfigurationsprüfung."""
 import hashlib
 import hmac

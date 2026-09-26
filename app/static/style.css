@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-2.0-only
+ * Copyright (C) 2026 Sebastian Neu */
 :root {
   /* Grundfarben – werden über Admin → Einstellungen überschrieben */
   --bg: #f5f6f8; --text: #1f2933; --primary: #2b6cb0; --header: #1f3a5f;

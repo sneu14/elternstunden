@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Sebastian Neu
 # Caddy auf dem Host (App lauscht auf 127.0.0.1:8000):
 stunden.meine-kita.de {
 	encode gzip zstd

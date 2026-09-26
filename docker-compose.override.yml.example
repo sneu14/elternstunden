@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Sebastian Neu
 # Lokale Anpassungen für den Betrieb hinter einem Caddy, der selbst als Container läuft.
 #
 #   cp docker-compose.override.yml.example docker-compose.override.yml
