@@ -1,0 +1,30 @@
+{# SPDX-License-Identifier: GPL-2.0-only · Copyright (C) 2026 Sebastian Neu -#}
+{% extends "admin/base.html" %}
+{% import "admin/_macros.html" as m with context %}
+{% block title %}Kita-Jahr bereinigen{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('admin.kitas') }}#kita-{{ k.id }}">← Kitas</a></p>
+<h1>Kita-Jahr {{ label }} bereinigen – {{ k.name }}</h1>
+<div class="card" style="max-width:720px">
+  <p>Zeitraum {{ p.start|d }} – {{ p.last_day|d }}. Folgende Einzel-Einträge werden <b>endgültig gelöscht</b>:</p>
+  <ul>
+    <li>{{ counts.approved }} freigegebene Einträge</li>
+    <li>{{ counts.rejected }} abgelehnte Einträge</li>
+    {% if counts.pending %}<li style="color:var(--red)"><b>{{ counts.pending }} noch offene Einträge</b> – diese sollten vorher unter
+      <a href="{{ url_for('admin.approvals') }}">Freigaben</a> geprüft werden, sonst gehen sie verloren.</li>{% endif %}
+  </ul>
+  <p>Vorher werden für jede Familie festgeschrieben:</p>
+  <ul>
+    <li>die <b>Summe der freigegebenen Stunden</b> dieses Kita-Jahres – Stand, Soll und Betrag des Jahres bleiben einsehbar,</li>
+    <li>der <b>Übertrag</b> in dieses und in das folgende Kita-Jahr – spätere Jahre ändern sich dadurch nicht.</li>
+  </ul>
+  <p class="small muted">Nicht mehr sichtbar sind danach nur die einzelnen Tätigkeiten (Datum, Beschreibung). Das entspricht in der Regel
+    der Speicherfrist aus den Datenschutzhinweisen.</p>
+  <form method="post" class="row">
+    {{ m.csrf() }}
+    <label for="c" style="margin:0">Zur Bestätigung „{{ label }}“ eingeben:</label>
+    <input id="c" type="text" name="confirm" style="max-width:140px" autocomplete="off" required>
+    <button class="danger">Einträge endgültig löschen</button>
+  </form>
+</div>
+{% endblock %}

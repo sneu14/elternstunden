@@ -19,6 +19,14 @@ Python/Flask-Anwendung mit PostgreSQL. Läuft komplett per Docker Compose inklus
 * **Auswahl des Kita-Jahres:** Übersicht, Familienliste, CSV-Export und Familienansicht haben eine Jahresauswahl. In vergangenen Jahren erscheinen auch inzwischen ausgeschiedene (inaktive) Familien, sofern sie damals Mitglied waren oder Stunden hatten.
 * **Ist** = nur **freigegebene** Stunden. Von Eltern eingereichte Stunden sind zunächst „offen“. Vom Admin erfasste Stunden gelten sofort als freigegeben.
 
+### Übertrag von Mehrstunden
+
+* **Automatisch:** Wer im Kita-Jahr mehr leistet als das Jahressoll, bekommt die Mehrstunden ins nächste Kita-Jahr übertragen (geleistet + Übertrag − Jahressoll, nur wenn positiv). Rückstände werden nicht übertragen, sondern über den Betrag abgerechnet.
+* **Gespeichert pro Familie und Kita-Jahr:** Sobald ein Kita-Jahr endet, schreibt der Scheduler den Übertrag ins neue Jahr fest (täglich 02:30). Spätere Jahre hängen dann nicht mehr von den alten Einträgen ab.
+* **Manuell / aus einem früheren System:** Beim Anlegen einer Familie lässt sich ein Start-Übertrag eintragen. In der Familienansicht unter **Überträge je Kita-Jahr** kann für jedes Jahr ein Übertrag von Hand gesetzt werden; er hat immer Vorrang. „↺ automatisch“ verwirft den gespeicherten Wert wieder.
+* **Anzeige:** Der Übertrag zählt zu den angerechneten Stunden (Stand, Ampel, Betrag) und erscheint in Familienliste, Übersicht, Familienansicht, Eltern-App, Monats-Mail und CSV-Export.
+* **Alte Tätigkeiten löschen:** Unter **Kitas → Kita-Jahre** gibt es für abgeschlossene Jahre „bereinigen…“. Dabei werden zuerst die Jahressumme jeder Familie und die Überträge festgeschrieben, dann die einzelnen Einträge des Jahres gelöscht. Stand, Soll, Betrag und Überträge bleiben unverändert einsehbar.
+
 ### CSV-Import von Stunden
 
 Unter **Admin → Import** lassen sich viele Stunden auf einmal übernehmen, z. B. nach einem Aktionstag. Aufbau der Datei, eine Zeile pro Eintrag:

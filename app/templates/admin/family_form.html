@@ -29,6 +29,16 @@
   </div>
   <input type="text" name="new_tags" maxlength="300" placeholder="Neue Gruppe(n) anlegen, durch Komma getrennt – z.B. Gartengruppe, Vorstand" style="margin-top:.4rem">
   <p class="small muted" style="margin:.2rem 0 0">Farben und Namen der Gruppen lassen sich unter <a href="{{ url_for('admin.settings') }}#gruppen">Einstellungen → Gruppen</a> ändern.</p>
+  {% if not f.id %}
+  <div class="form-grid">
+    <div><label>Start-Übertrag (h, optional)</label>
+      <input type="text" inputmode="decimal" name="start_carry" placeholder="z.B. 4,5 aus dem bisherigen System"></div>
+    <div><label>für das Kita-Jahr</label>
+      <select name="start_carry_year">{% for y in [cur_year - 1, cur_year, cur_year + 1] %}
+        <option value="{{ y }}" {{ 'selected' if y == cur_year }}>{{ school_year_label(y) }}{{ ' (aktuell)' if y == cur_year }}</option>{% endfor %}</select></div>
+  </div>
+  <p class="small muted" style="margin:.2rem 0 0">Mehrstunden aus einem früheren System. Später jederzeit in der Familienansicht unter „Überträge“ änderbar.</p>
+  {% endif %}
   <label>Notiz (intern)</label><textarea name="note">{{ f.note or '' }}</textarea>
   <label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if f.active }}> aktiv</label>
   <label class="check"><input type="checkbox" name="send_mail" value="1" {{ 'checked' if f.send_mail }}> monatliche Status-Mail senden</label>

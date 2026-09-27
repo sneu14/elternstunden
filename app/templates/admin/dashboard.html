@@ -20,9 +20,10 @@
 <div class="kpis">
   <div class="kpi"><div class="v">{{ statuses|length }}</div><div class="l">aktive Familien</div></div>
   <div class="kpi"><div class="v">{{ totals.ist|hours }}</div><div class="l">geleistete Stunden</div></div>
+  {% if totals.uebertrag %}<div class="kpi"><div class="v">+{{ totals.uebertrag|hours }}</div><div class="l">Übertrag aus Vorjahr</div></div>{% endif %}
   <div class="kpi"><div class="v">{{ totals.soll_bisher|hours }}</div><div class="l">Soll bis heute</div></div>
   <div class="kpi"><div class="v">{{ totals.soll|hours }}</div><div class="l">Jahressoll gesamt</div></div>
-  <div class="kpi"><div class="v" style="color:{{ 'var(--green)' if totals.ist >= totals.soll_bisher else 'var(--red)' }}">{{ (totals.ist - totals.soll_bisher)|hours(sign=true) }}</div><div class="l">Differenz zum Soll</div></div>
+  <div class="kpi"><div class="v" style="color:{{ 'var(--green)' if totals.total >= totals.soll_bisher else 'var(--red)' }}">{{ (totals.total - totals.soll_bisher)|hours(sign=true) }}</div><div class="l">Differenz zum Soll</div></div>
   <a class="kpi" href="{{ url_for('admin.families', sort='rueckstand') }}"><div class="v">{{ totals.betrag|euro }}</div><div class="l">Beträge nach bisherigem Stand</div></a>
   <a class="kpi" href="{{ url_for('admin.approvals') }}"><div class="v">{{ totals.offen|hours }}</div><div class="l">h warten auf Freigabe</div></a>
 </div>
@@ -49,7 +50,7 @@
       {% for s in worst %}
       <tr class="st-{{ s.status }}">
         <td><a href="{{ url_for('admin.family', fid=s.family.id) }}">{{ s.family.name }}</a></td>{{ m.tags_td(s.family) }}
-        <td class="num">{{ s.target_to_date|hours }}</td><td class="num">{{ s.done|hours }}</td>
+        <td class="num">{{ s.target_to_date|hours }}</td><td class="num">{{ s.total|hours }}</td>
         <td class="num"><b>{{ s.diff|hours(sign=true) }}</b></td>
       </tr>
       {% endfor %}

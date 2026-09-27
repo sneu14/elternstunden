@@ -151,6 +151,8 @@ class Family(db.Model):
 
     kita = db.relationship("Kita", back_populates="families")
     tags = db.relationship("Tag", secondary=family_tag, back_populates="families", order_by="Tag.name")
+    years = db.relationship("FamilyYear", back_populates="family", cascade="all, delete-orphan",
+                            order_by="FamilyYear.start_year")
     entries = db.relationship(
         "WorkEntry", back_populates="family", cascade="all, delete-orphan",
         order_by="desc(WorkEntry.work_date)",
@@ -167,6 +169,29 @@ class Family(db.Model):
     def regenerate_token(self):
         self.token = new_token()
         self.token_created_at = utcnow()
+
+
+class FamilyYear(db.Model):
+    """Werte einer Familie pro Kita-Jahr, die unabhängig von den Einzel-Einträgen gespeichert werden.
+
+    carry_in      Übertrag an Mehrstunden aus dem Vorjahr in dieses Kita-Jahr.
+                  None = automatisch aus dem Vorjahr berechnen.
+    carry_manual  True = von Hand eingetragen (z.B. aus einem früheren System), hat immer Vorrang;
+                  False = automatisch berechnet und beim Jahreswechsel festgeschrieben.
+    archived_done Summe freigegebener Stunden dieses Jahres, deren Einzel-Einträge gelöscht wurden.
+    """
+    __tablename__ = "family_year"
+    __table_args__ = (db.UniqueConstraint("family_id", "start_year"),)
+    id = db.Column(db.Integer, primary_key=True)
+    family_id = db.Column(db.Integer, db.ForeignKey("family.id", ondelete="CASCADE"), nullable=False, index=True)
+    start_year = db.Column(db.Integer, nullable=False)
+    carry_in = db.Column(db.Numeric(7, 2))
+    carry_manual = db.Column(db.Boolean, nullable=False, default=False)
+    archived_done = db.Column(db.Numeric(7, 2))
+    note = db.Column(db.String(255))
+    updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    family = db.relationship("Family", back_populates="years")
 
 
 class WorkEntry(db.Model):
