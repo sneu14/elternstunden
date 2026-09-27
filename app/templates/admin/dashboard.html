@@ -23,8 +23,9 @@
 {% endfor %}
 <div class="kpis">
   <div class="kpi"><div class="v">{{ statuses|length }}</div><div class="l">aktive Familien</div></div>
-  <div class="kpi"><div class="v">{{ totals.ist|hours }}</div><div class="l">geleistete Stunden</div></div>
-  {% if totals.uebertrag %}<div class="kpi"><div class="v">+{{ totals.uebertrag|hours }}</div><div class="l">Übertrag aus Vorjahr</div></div>{% endif %}
+  <div class="kpi"><div class="v">{{ totals.total|hours }}</div><div class="l">{{ 'Ist inkl. Übertrag' if totals.uebertrag else 'geleistete Stunden' }}</div></div>
+  {% if totals.uebertrag %}<div class="kpi"><div class="v">{{ totals.uebertrag|hours }}</div><div class="l">davon Übertrag aus Vorjahr
+    ({{ totals.ist|hours }} h geleistet)</div></div>{% endif %}
   <div class="kpi"><div class="v">{{ totals.soll_bisher|hours }}</div><div class="l">Soll bis heute</div></div>
   <div class="kpi"><div class="v">{{ totals.soll|hours }}</div><div class="l">Jahressoll gesamt</div></div>
   <div class="kpi"><div class="v" style="color:{{ 'var(--green)' if totals.total >= totals.soll_bisher else 'var(--red)' }}">{{ (totals.total - totals.soll_bisher)|hours(sign=true) }}</div><div class="l">Differenz zum Soll</div></div>
@@ -34,11 +35,11 @@
 
 <div class="grid grid-2">
   <div class="card">
-    <h2>Gesamtstunden kumuliert: Soll vs. Ist</h2>
+    <h2>Gesamtstunden kumuliert: Soll vs. Ist{% if series.carry_total %} <span class="small muted">(inkl. {{ series.carry_total|hours }} h Übertrag)</span>{% endif %}</h2>
     <div class="chart-box"><canvas id="cum"></canvas></div>
   </div>
   <div class="card">
-    <h2>Geleistete Stunden pro Monat</h2>
+    <h2>Geleistete Stunden pro Monat{% if series.carry_total %} <span class="small muted">(+ Übertrag im ersten Monat)</span>{% endif %}</h2>
     <div class="chart-box"><canvas id="monthly"></canvas></div>
   </div>
 </div>
@@ -49,7 +50,7 @@
     {% if worst %}
     <div class="table-wrap"><table>
       <tr><th>Familie</th>{{ m.tags_th() }}{% if per_kita|length > 1 %}<th>Kita</th>{% endif %}
-        <th class="num">Soll bisher</th><th class="num">Ist</th><th class="num">Diff.</th><th class="num">Betrag</th><th>Status</th></tr>
+        <th class="num">Soll bisher</th><th class="num">Ist{{ ' inkl. Übertrag' if totals.uebertrag }}</th><th class="num">Diff.</th><th class="num">Betrag</th><th>Status</th></tr>
       {% for s in worst %}
       <tr class="st-{{ s.status }}">
         <td><a href="{{ url_for('admin.family', fid=s.family.id, jahr=year) }}">{{ s.family.name }}</a></td>{{ m.tags_td(s.family) }}
@@ -103,10 +104,11 @@
 <div class="card">
   <h2>Nach Kita</h2>
   <div class="table-wrap"><table>
-    <tr><th>Kita</th><th class="num">Familien</th><th class="num">Jahressoll</th><th class="num">Soll bisher</th><th class="num">Ist</th><th class="num">Offen</th><th class="num">Diff.</th></tr>
+    <tr><th>Kita</th><th class="num">Familien</th><th class="num">Jahressoll</th><th class="num">Soll bisher</th><th class="num">Ist{{ ' inkl. Übertrag' if totals.uebertrag }}</th>
+      {% if totals.uebertrag %}<th class="num">davon Übertrag</th>{% endif %}<th class="num">Offen</th><th class="num">Diff.</th></tr>
     {% for name, k in per_kita.items() %}
     <tr><td>{{ name }}</td><td class="num">{{ k.n }}</td><td class="num">{{ k.soll|hours }}</td><td class="num">{{ k.soll_bisher|hours }}</td>
-      <td class="num">{{ k.ist|hours }}</td><td class="num">{{ k.offen|hours }}</td><td class="num"><b>{{ (k.ist - k.soll_bisher)|hours(sign=true) }}</b></td></tr>
+      <td class="num">{{ k.ist|hours }}</td>{% if totals.uebertrag %}<td class="num">{{ k.uebertrag|hours }}</td>{% endif %}<td class="num">{{ k.offen|hours }}</td><td class="num"><b>{{ (k.ist - k.soll_bisher)|hours(sign=true) }}</b></td></tr>
     {% endfor %}
   </table></div>
 </div>
@@ -116,12 +118,13 @@
   <h2>Nach Gruppe</h2>
   <p class="small muted">Familien in mehreren Gruppen zählen in jeder ihrer Gruppen.</p>
   <div class="table-wrap"><table>
-    <tr><th>Gruppe</th><th class="num">Familien</th><th class="num">Soll bisher</th><th class="num">Ist</th><th class="num">Offen</th><th class="num">Diff.</th></tr>
+    <tr><th>Gruppe</th><th class="num">Familien</th><th class="num">Soll bisher</th><th class="num">Ist{{ ' inkl. Übertrag' if totals.uebertrag }}</th>
+      {% if totals.uebertrag %}<th class="num">davon Übertrag</th>{% endif %}<th class="num">Offen</th><th class="num">Diff.</th></tr>
     {% for d in per_tag %}
     <tr style="box-shadow: inset 5px 0 0 {{ d.tag.color }}">
       <td><a href="{{ url_for('admin.dashboard', gruppe=d.tag.id, jahr=year, kita=kita.id if kita else None) }}">{{ m.tag(d.tag) }}</a></td>
       <td class="num">{{ d.n }}</td><td class="num">{{ d.soll_bisher|hours }}</td><td class="num">{{ d.ist|hours }}</td>
-      <td class="num">{{ d.offen|hours }}</td><td class="num"><b>{{ (d.ist - d.soll_bisher)|hours(sign=true) }}</b></td>
+      {% if totals.uebertrag %}<td class="num">{{ d.uebertrag|hours }}</td>{% endif %}<td class="num">{{ d.offen|hours }}</td><td class="num"><b>{{ (d.ist - d.soll_bisher)|hours(sign=true) }}</b></td>
     </tr>
     {% endfor %}
   </table></div>
@@ -145,7 +148,10 @@ new Chart(document.getElementById('cum'), {
   type: 'line',
   data: {labels: S.labels, datasets: [
     {label: 'Soll (kumuliert)', data: S.soll_cum, borderColor: SOLL, borderDash: [6, 4], pointRadius: 0, tension: 0},
-    {label: 'Ist (kumuliert)', data: S.ist_cum, borderColor: COL.primary, backgroundColor: COL.primary + '1f', fill: true, tension: .2}
+    {label: S.carry_total ? 'Ist inkl. Übertrag (kumuliert)' : 'Ist (kumuliert)', data: S.ist_cum,
+     borderColor: COL.primary, backgroundColor: COL.primary + '1f', fill: true, tension: .2},
+    ...(S.carry_total ? [{label: 'davon Übertrag aus Vorjahr', data: S.carry_cum, borderColor: COL.green,
+                          backgroundColor: COL.green + '33', fill: 'origin', pointRadius: 0, borderWidth: 1.5}] : [])
   ]},
   options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
             plugins: {tooltip: tip}, scales: {y: {beginAtZero: true, title: {display: true, text: 'Stunden'}}}}
@@ -153,11 +159,13 @@ new Chart(document.getElementById('cum'), {
 new Chart(document.getElementById('monthly'), {
   type: 'bar',
   data: {labels: S.labels, datasets: [
-    {label: 'Ist', data: S.ist, backgroundColor: COL.primary},
-    {label: 'Soll', data: S.soll, type: 'line', borderColor: SOLL, borderDash: [6, 4], pointRadius: 0, stepped: 'middle'}
+    ...(S.carry_total ? [{label: 'Übertrag aus Vorjahr', data: S.carry, backgroundColor: COL.green, stack: 'ist'}] : []),
+    {label: 'Ist', data: S.ist, backgroundColor: COL.primary, stack: 'ist'},
+    {label: 'Soll', data: S.soll, type: 'line', borderColor: SOLL, borderDash: [6, 4], pointRadius: 0, stepped: 'middle', stack: 'soll'}
   ]},
   options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
-            plugins: {tooltip: tip}, scales: {y: {beginAtZero: true}}}
+            plugins: {tooltip: {...tip, filter: c => c.parsed.y !== 0 || c.dataset.stack !== 'ist' || c.dataset.label === 'Ist'}},
+            scales: {x: {stacked: true}, y: {stacked: true, beginAtZero: true}}}
 });
 new Chart(document.getElementById('status'), {
   type: 'doughnut',

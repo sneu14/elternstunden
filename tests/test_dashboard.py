@@ -58,3 +58,49 @@ def test_backlog_table_wide_with_amount(app, admin):
     assert 'class="grid grid-wide"' in h
     assert "<th class=\"num\">Betrag</th>" in section and "240,00 €" in section and "Deutlich im Rückstand" in section
     assert "Alle Familien nach Rückstand" in section
+
+
+def test_charts_include_carry(app, admin):
+    import json
+    import re
+    from app.calc import close_year
+    with app.app_context():
+        k = db.session.get(Kita, 1)
+        y = period_for(k).year
+        db.session.add(WorkEntry(family_id=1, work_date=date(y - 1, 10, 5), hours=30, description="Vorjahr", status="approved"))
+        db.session.add(WorkEntry(family_id=1, work_date=date.today(), hours=2, description="heute", status="approved"))
+        db.session.commit()
+        close_year(k, y - 1, "test")  # 6 h Übertrag ins aktuelle Jahr
+    h = admin.get("/admin/").data.decode()
+    series = json.loads(re.search(r"const S = (\{.*?\});", h).group(1))
+    assert series["carry_total"] == 6
+    assert series["carry"][0] == 6 and not any(series["carry"][1:])
+    first_ist = next(v for v in series["ist_cum"] if v is not None)
+    assert first_ist >= 6  # kumulierte Ist-Kurve startet mit dem Übertrag
+    assert max(v for v in series["ist_cum"] if v is not None) == 8  # 6 Übertrag + 2 geleistet
+    assert "inkl. 6 h Übertrag" in h and "davon Übertrag aus Vorjahr" in h
+
+
+def test_statistics_include_carry(app, admin):
+    from app.calc import close_year
+    with app.app_context():
+        k = db.session.get(Kita, 1)
+        y = period_for(k).year
+        db.session.add(Kita(name="Regenbogen"))
+        t = Tag(name="Garten", color="#43a047")
+        fam = db.session.get(Family, 1)
+        fam.tags.append(t)
+        db.session.add(WorkEntry(family_id=1, work_date=date(y - 1, 10, 5), hours=30, description="Vorjahr", status="approved"))
+        db.session.add(WorkEntry(family_id=1, work_date=date.today(), hours=2, description="heute", status="approved"))
+        db.session.commit()
+        close_year(k, y - 1, "test")  # 6 h Übertrag
+        from app.models import Family as F
+        db.session.add(F(name="Dritte", kita=db.session.get(Kita, 2)))  # zweite Kita -> Tabelle "Nach Kita"
+        db.session.commit()
+    h = admin.get("/admin/").data.decode()
+    assert '<div class="v">8</div><div class="l">Ist inkl. Übertrag</div>' in h
+    assert "davon Übertrag aus Vorjahr" in h and "(2 h geleistet)" in h
+    kita = h[h.index("<h2>Nach Kita</h2>"):]
+    assert "Ist inkl. Übertrag" in kita and "davon Übertrag" in kita
+    gruppe = h[h.index("<h2>Nach Gruppe</h2>"):]
+    assert "davon Übertrag" in gruppe and '<td class="num">8</td>' in gruppe and '<td class="num">6</td>' in gruppe

@@ -297,7 +297,9 @@ def compute_status(family, ref=None, start_year=None):
 
 def monthly_series(statuses, ref=None):
     """Soll/Ist-Kurve über alle übergebenen Familien (für das Dashboard), nach Kalendermonaten.
-    Das Soll eines Kita-Monats wird dem Kalendermonat zugeordnet, in dem er beginnt."""
+    Das Soll eines Kita-Monats wird dem Kalendermonat zugeordnet, in dem er beginnt.
+    Überträge aus dem Vorjahr (und Stunden bereinigter Jahre ohne Einzel-Einträge) werden dem ersten
+    Monat des Kita-Jahres gutgeschrieben: als eigene Reihe "carry" und in der kumulierten Ist-Kurve."""
     ref = ref or date.today()
     cutoff = date(ref.year, ref.month, 1)
     per_month = {}  # "YYYY-MM" -> [soll, ist]
@@ -309,20 +311,25 @@ def monthly_series(statuses, ref=None):
                 slot[0] += per
         for key, hours in s.monthly.items():
             per_month.setdefault(key, [0.0, 0.0])[1] += hours
-    labels, soll, ist, soll_cum, ist_cum = [], [], [], [], []
-    cs, ci = 0.0, sum(s.carry_in + s.archived for s in statuses)  # Übertrag und archivierte Stunden als Startwert
-    for key in sorted(per_month):
+    labels, soll, ist, soll_cum, ist_cum, carry, carry_cum = [], [], [], [], [], [], []
+    carry_total = round(sum(s.carry_in for s in statuses), 2)
+    archived_total = round(sum(s.archived for s in statuses), 2)
+    cs, ci = 0.0, carry_total + archived_total
+    for idx, key in enumerate(sorted(per_month)):
         so, i = per_month[key]
         m = date(int(key[:4]), int(key[5:7]), 1)
         cs += so
         ci += i
         labels.append(f"{MONTH_NAMES[m.month - 1]} {m.strftime('%y')}")
         soll.append(round(so, 2))
-        ist.append(round(i, 2))
+        ist.append(round(i + (archived_total if idx == 0 else 0), 2))
+        carry.append(carry_total if idx == 0 else 0)
+        carry_cum.append(carry_total if m <= cutoff else None)
         soll_cum.append(round(cs, 2))
         # Ist-Kurve nur bis zum aktuellen Monat zeichnen
         ist_cum.append(round(ci, 2) if m <= cutoff else None)
-    return {"labels": labels, "soll": soll, "ist": ist, "soll_cum": soll_cum, "ist_cum": ist_cum}
+    return {"labels": labels, "soll": soll, "ist": ist, "soll_cum": soll_cum, "ist_cum": ist_cum,
+            "carry": carry, "carry_cum": carry_cum, "carry_total": carry_total}
 
 
 def families_for_year(kita_id=None, start_year=None, include_inactive=False, tag_id=None):

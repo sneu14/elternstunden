@@ -174,10 +174,11 @@ def dashboard():
         counts[s.status] += 1
     per_kita = {}
     for s in statuses:
-        k = per_kita.setdefault(s.family.kita.name, {"soll": 0, "soll_bisher": 0, "ist": 0, "offen": 0, "n": 0})
+        k = per_kita.setdefault(s.family.kita.name, {"soll": 0, "soll_bisher": 0, "ist": 0, "uebertrag": 0, "offen": 0, "n": 0})
         k["soll"] += s.yearly_target
         k["soll_bisher"] += s.target_to_date
         k["ist"] += s.total
+        k["uebertrag"] += s.carry_in
         k["offen"] += s.pending
         k["n"] += 1
     totals = {
@@ -192,10 +193,11 @@ def dashboard():
     per_tag = {}
     for s in statuses:
         for t in s.family.tags:
-            d = per_tag.setdefault(t.id, {"tag": t, "n": 0, "soll_bisher": 0, "ist": 0, "offen": 0})
+            d = per_tag.setdefault(t.id, {"tag": t, "n": 0, "soll_bisher": 0, "ist": 0, "uebertrag": 0, "offen": 0})
             d["n"] += 1
             d["soll_bisher"] += s.target_to_date
             d["ist"] += s.total
+            d["uebertrag"] += s.carry_in
             d["offen"] += s.pending
     per_tag = sorted(per_tag.values(), key=lambda d: d["tag"].name.lower())
     worst = sorted([s for s in statuses if s.deficit > 0], key=lambda s: -s.deficit)[:10]
