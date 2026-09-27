@@ -191,3 +191,16 @@ td.tags-col .tags { margin-top: 0; }
 .poster-menu > summary::-webkit-details-marker { display: none; }
 .poster-form { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 10; width: min(360px, 90vw);
                box-shadow: 0 6px 24px rgba(0,0,0,.15); margin: 0; }
+
+/* Tätigkeiten */
+.overdue { color: var(--red); font-weight: 600; }
+.task { border-top: 1px solid var(--border); padding: .8rem 0; }
+.task:first-of-type { border-top: 0; }
+.task h3 { margin: 0 0 .2rem; }
+.task .meta { display: flex; flex-wrap: wrap; gap: .4rem .8rem; font-size: .85rem; color: var(--muted); margin: .25rem 0 .5rem; align-items: center; }
+.app-tabs { display: flex; gap: .4rem; margin: 0 0 1rem; }
+.app-tabs a { flex: 1; text-align: center; padding: .6rem; border-radius: 8px; background: var(--card); border: 1px solid var(--border);
+              font-weight: 600; color: var(--text); text-decoration: none; }
+.app-tabs a.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.app-tabs .badge { background: var(--primary); }
+.app-tabs a.active .badge { background: #fff; color: var(--primary); }

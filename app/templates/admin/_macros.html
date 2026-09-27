@@ -67,6 +67,6 @@
     {% if t.yellow > t.green %}<span class="pill neutral">grau: {{ t.green|hours }}–{{ t.yellow|hours }} h</span>{% endif %}
     <span class="pill yellow">gelb: &gt; {{ t.yellow|hours }} h</span>
     <span class="pill red">rot: &gt; {{ t.red|hours }} h</span>
-    {% if g.admin %}<a class="small" href="{{ url_for('admin.settings') }}">ändern</a>{% endif %}
+    {% if g.admin and g.admin.is_full_admin %}<a class="small" href="{{ url_for('admin.settings') }}">ändern</a>{% endif %}
   </div>
 {%- endmacro %}

@@ -1,0 +1,44 @@
+{# SPDX-License-Identifier: GPL-2.0-only · Copyright (C) 2026 Sebastian Neu -#}
+{% extends "admin/base.html" %}
+{% import "admin/_macros.html" as m with context %}
+{% block title %}{{ 'Tätigkeit bearbeiten' if t.id else 'Neue Tätigkeit' }}{% endblock %}
+{% block content %}
+<p><a href="{{ request.args.get('back') or url_for('admin.tasks') }}">← Tätigkeiten</a></p>
+<h1>{{ 'Tätigkeit bearbeiten' if t.id else 'Neue Tätigkeit' }}</h1>
+{% if t.id and t.status == 'booked' %}<div class="flash ok">Übernommen von Familie <b>{{ t.family.name if t.family else '?' }}</b>
+  {% if t.booked_at %}am {{ t.booked_at|dt('%d.%m.%Y') }}{% endif %}. Änderungen sieht die Familie sofort in der App.</div>{% endif %}
+<form method="post" class="card" style="max-width:720px">
+  {{ m.csrf() }}
+  <input type="hidden" name="back" value="{{ request.args.get('back', '') }}">
+  <label for="title">Titel *</label>
+  <input id="title" type="text" name="title" maxlength="120" required value="{{ request.form.title or t.title or '' }}"
+         placeholder="z.B. Sandkasten auffüllen" autofocus>
+  <label for="desc">Beschreibung</label>
+  <textarea id="desc" name="description" maxlength="1000" rows="4"
+            placeholder="Was genau ist zu tun? Wo liegt das Material? Wer ist Ansprechpartner?">{{ request.form.description or t.description or '' }}</textarea>
+  <div class="form-grid">
+    <div><label for="eh">Geschätzte Stunden</label>
+      <input id="eh" type="text" inputmode="decimal" name="estimated_hours" placeholder="z.B. 2,5"
+             value="{{ request.form.estimated_hours or (t.estimated_hours|hours if t.estimated_hours else '') }}"></div>
+    <div><label for="due">Zu erledigen bis</label>
+      <input id="due" type="date" name="due_date" value="{{ request.form.due_date or t.due_date or '' }}"></div>
+    {% if kitas|length > 1 %}
+    <div><label for="kita">Kita</label>
+      <select id="kita" name="kita_id"><option value="">alle Kitas</option>
+        {% for k in kitas %}<option value="{{ k.id }}" {{ 'selected' if t.kita_id == k.id }}>{{ k.name }}</option>{% endfor %}</select></div>
+    {% elif kitas %}<input type="hidden" name="kita_id" value="">{% endif %}
+  </div>
+  <label>Nur für Gruppen (optional)</label>
+  <div>
+    {% for tg in all_tags %}
+      <label class="tag-check"><input type="checkbox" name="tags" value="{{ tg.id }}" {{ 'checked' if tg in t.tags }}> {{ m.tag(tg) }}</label>
+    {% else %}<span class="small muted">Es sind keine Gruppen angelegt.</span>{% endfor %}
+  </div>
+  <p class="small muted" style="margin:.2rem 0 0">Ohne Auswahl sehen alle Familien die Tätigkeit. Mit Auswahl nur Familien, die mindestens einer dieser Gruppen angehören.</p>
+  <p class="row">
+    <button>Speichern</button>
+    {% if not t.id %}<button class="sec" name="again" value="1">Speichern &amp; ähnliche anlegen</button>{% endif %}
+    <a class="btn sec" href="{{ request.args.get('back') or url_for('admin.tasks') }}">Abbrechen</a>
+  </p>
+</form>
+{% endblock %}

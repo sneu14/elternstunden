@@ -97,6 +97,45 @@ def logout():
     return resp
 
 
+def new_family_entry(f, work_date, hours, description, person=None):
+    """Prüft und erzeugt einen von der Familie eingereichten Eintrag (Status offen, noch nicht gespeichert).
+    Wird für normale Einträge und für erledigte Tätigkeiten verwendet. Wirft FormError."""
+    e = WorkEntry(family_id=f.id, source="family", status=WorkEntry.PENDING)
+    e.work_date = check_work_date(parse_date(work_date))
+    e.hours = parse_hours(hours, max_value=12)
+    e.description = (description or "").strip()[:500]
+    e.person = (person or "").strip()[:120] or None
+    if not e.description:
+        raise FormError("Bitte kurz beschreiben, was gemacht wurde.")
+    cfg = current_app.config
+    pending = WorkEntry.query.filter_by(family_id=f.id, status=WorkEntry.PENDING).count()
+    if pending >= cfg["FAMILY_MAX_PENDING"]:
+        raise FormError(f"Es sind bereits {pending} Einträge offen. Bitte warten Sie, bis diese geprüft wurden.")
+    day_sum = (db.session.query(func.coalesce(func.sum(WorkEntry.hours), 0))
+               .filter(WorkEntry.family_id == f.id, WorkEntry.work_date == e.work_date,
+                       WorkEntry.status != WorkEntry.REJECTED).scalar())
+    if float(day_sum) + float(e.hours) > 24:
+        raise FormError("Für diesen Tag wären es mehr als 24 Stunden. Bitte Angaben prüfen.")
+    try:
+        check_and_record(f"submit-family:{f.id}", cfg["FAMILY_SUBMITS_PER_HOUR"], 3600)
+    except RateLimited as rl:
+        raise FormError(f"Zu viele Einträge in kurzer Zeit. Bitte in {minutes(rl.retry_after)} erneut versuchen.")
+    return e
+
+
+@bp.context_processor
+def inject_task_counts():
+    f = getattr(g, "family", None)
+    if not f:
+        return {}
+    from .models import Task
+    from .tasks import _visible_filter
+    return {"task_counts": {
+        "open": _visible_filter(Task.query.filter(Task.status == Task.OPEN), f).count(),
+        "booked": Task.query.filter_by(status=Task.BOOKED, family_id=f.id).count(),
+    }}
+
+
 @bp.route("/", methods=["GET", "POST"])
 @family_required
 def home():
@@ -105,26 +144,7 @@ def home():
     if request.method == "POST":
         form = request.form
         try:
-            e = WorkEntry(family_id=f.id, source="family", status=WorkEntry.PENDING)
-            e.work_date = check_work_date(parse_date(form.get("work_date")))
-            e.hours = parse_hours(form.get("hours"), max_value=12)
-            e.description = (form.get("description") or "").strip()[:500]
-            e.person = (form.get("person") or "").strip()[:120] or None
-            if not e.description:
-                raise FormError("Bitte kurz beschreiben, was gemacht wurde.")
-            cfg = current_app.config
-            pending = WorkEntry.query.filter_by(family_id=f.id, status=WorkEntry.PENDING).count()
-            if pending >= cfg["FAMILY_MAX_PENDING"]:
-                raise FormError(f"Es sind bereits {pending} Einträge offen. Bitte warten Sie, bis diese geprüft wurden.")
-            day_sum = (db.session.query(func.coalesce(func.sum(WorkEntry.hours), 0))
-                       .filter(WorkEntry.family_id == f.id, WorkEntry.work_date == e.work_date,
-                               WorkEntry.status != WorkEntry.REJECTED).scalar())
-            if float(day_sum) + float(e.hours) > 24:
-                raise FormError("Für diesen Tag wären es mehr als 24 Stunden. Bitte Angaben prüfen.")
-            try:
-                check_and_record(f"submit-family:{f.id}", cfg["FAMILY_SUBMITS_PER_HOUR"], 3600)
-            except RateLimited as rl:
-                raise FormError(f"Zu viele Einträge in kurzer Zeit. Bitte in {minutes(rl.retry_after)} erneut versuchen.")
+            e = new_family_entry(f, form.get("work_date"), form.get("hours"), form.get("description"), form.get("person"))
             db.session.add(e)
             db.session.commit()
             flash("Danke! Die Stunden wurden eingereicht und werden nach Freigabe angerechnet.", "ok")
@@ -147,6 +167,66 @@ def entry_delete(eid):
     db.session.commit()
     flash("Eintrag zurückgezogen.", "ok")
     return redirect(url_for("family.home"))
+
+
+@bp.get("/taetigkeiten")
+@family_required
+def tasks():
+    from .tasks import booked_tasks_of, done_tasks_of, open_tasks_for
+    f = g.family
+    return render_template("family/tasks.html", f=f, open_tasks=open_tasks_for(f), booked=booked_tasks_of(f),
+                           done=done_tasks_of(f), today=date.today(), max_booked=current_app.config["TASK_MAX_BOOKED"])
+
+
+def _task_action_allowed(f):
+    try:
+        check_and_record(f"task-family:{f.id}", current_app.config["TASK_ACTIONS_PER_HOUR"], 3600)
+        return True
+    except RateLimited as rl:
+        flash(f"Zu viele Aktionen in kurzer Zeit. Bitte in {minutes(rl.retry_after)} erneut versuchen.", "error")
+        return False
+
+
+@bp.post("/taetigkeiten/<int:tid>/uebernehmen")
+@family_required
+def task_book(tid):
+    from .tasks import book
+    if _task_action_allowed(g.family):
+        try:
+            t = book(tid, g.family, current_app.config["TASK_MAX_BOOKED"])
+            flash(f"Sie haben „{t.title}“ übernommen. Vielen Dank! Nach Erledigung tragen Sie hier die Stunden ein.", "ok")
+        except FormError as e:
+            db.session.rollback()
+            flash(str(e), "error")
+    return redirect(url_for("family.tasks") + "#meine")
+
+
+@bp.post("/taetigkeiten/<int:tid>/zurueckgeben")
+@family_required
+def task_release(tid):
+    from .tasks import release_by_family
+    if _task_action_allowed(g.family):
+        try:
+            release_by_family(tid, g.family)
+            flash("Die Tätigkeit ist wieder für alle freigegeben.", "ok")
+        except FormError as e:
+            flash(str(e), "error")
+    return redirect(url_for("family.tasks"))
+
+
+@bp.post("/taetigkeiten/<int:tid>/erledigt")
+@family_required
+def task_done(tid):
+    from .tasks import complete
+    form = request.form
+    try:
+        complete(tid, g.family, form.get("work_date"), form.get("hours"), form.get("note"), form.get("person"))
+        flash("Danke! Die Tätigkeit ist erledigt, die Stunden werden nach Freigabe angerechnet.", "ok")
+        return redirect(url_for("family.home"))
+    except FormError as e:
+        db.session.rollback()
+        flash(str(e), "error")
+    return redirect(url_for("family.tasks") + f"#t{tid}")
 
 
 def _manifest_icon():

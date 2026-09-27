@@ -1,0 +1,16 @@
+{# SPDX-License-Identifier: GPL-2.0-only · Copyright (C) 2026 Sebastian Neu -#}
+{% extends "admin/base.html" %}
+{% import "admin/_macros.html" as m with context %}
+{% block title %}Mein Konto{% endblock %}
+{% block content %}
+<h1>Mein Konto</h1>
+<div class="card" style="max-width:480px">
+  <p><b>{{ g.admin.username }}</b> · {{ g.admin.ROLES[g.admin.role] }}</p>
+  <h2>Passwort ändern</h2>
+  <form method="post">{{ m.csrf() }}
+    <label>Aktuelles Passwort</label><input type="password" name="old_password" autocomplete="current-password" required>
+    <label>Neues Passwort (mind. 10 Zeichen)</label><input type="password" name="password" minlength="10" autocomplete="new-password" required>
+    <p><button>Ändern</button></p>
+  </form>
+</div>
+{% endblock %}

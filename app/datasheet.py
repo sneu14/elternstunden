@@ -184,16 +184,25 @@ def build_datasheet(family, admin_name=None):
                         rows, [18 * mm, 11 * mm, width - 131 * mm, 20 * mm, 22 * mm, 25 * mm, 35 * mm], st,
                         num_cols=(1,)))
 
+    # ---- Tätigkeiten
+    from .models import Task
+    tasks = Task.query.filter_by(family_id=f.id).order_by(Task.booked_at).all()
+    rows = [[t.title, t.status_label, _d(t.booked_at), _d(t.done_at) if t.done_at else "–",
+             f"{_h(t.work_entry.hours)} h" if t.work_entry else "–"] for t in tasks]
+    story.append(Paragraph(f"5. Übernommene Tätigkeiten ({len(tasks)})", st["h2"]))
+    story.append(_table(["Tätigkeit", "Status", "übernommen am", "erledigt am", "Stunden"], rows,
+                        [width - 100 * mm, 22 * mm, 28 * mm, 28 * mm, 22 * mm], st))
+
     # ---- Mail-Protokoll
     logs = MailLog.query.filter_by(family_id=f.id).order_by(MailLog.sent_at).all()
     rows = [[_d(l.sent_at), l.recipients, l.period_key or ("manuell" if l.manual else ""),
              "gesendet" if l.success else f"Fehler: {l.error or ''}"] for l in logs]
-    story.append(Paragraph(f"5. Versandprotokoll der Status-Mails ({len(logs)})", st["h2"]))
+    story.append(Paragraph(f"6. Versandprotokoll der Status-Mails ({len(logs)})", st["h2"]))
     story.append(_table(["Zeitpunkt", "Empfänger", "Monat", "Ergebnis"], rows,
                         [30 * mm, width - 95 * mm, 20 * mm, 45 * mm], st))
 
     story.append(KeepTogether([
-        Paragraph("6. Weitere Hinweise", st["h2"]),
+        Paragraph("7. Weitere Hinweise", st["h2"]),
         Paragraph("Kurzzeitig (höchstens 24 Stunden) werden zum Schutz vor Missbrauch außerdem Zeitpunkte von "
                   "Einreichungen und fehlgeschlagenen Anmeldeversuchen gespeichert. Server-Protokolle werden fortlaufend "
                   "überschrieben. Weitere Informationen enthalten die Datenschutzhinweise der Anwendung.", st["p"]),

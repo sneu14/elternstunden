@@ -1,0 +1,99 @@
+{# SPDX-License-Identifier: GPL-2.0-only · Copyright (C) 2026 Sebastian Neu -#}
+{% extends "family/base.html" %}
+{% macro tagchips(t) -%}
+  {% if t.tags %}<span class="tags">{% for tg in t.tags %}<span class="tag" style="background:{{ tg.color }};color:{{ tg.text_color }}">{{ tg.name }}</span>{% endfor %}</span>{% endif %}
+{%- endmacro %}
+{% block body %}
+<header class="app-head"><div class="inner{{ ' with-logo' if logo_url() }}">
+  {% if logo_url() %}<img class="logo-app" src="{{ logo_url() }}" alt="Logo">{% endif %}
+  <div>
+    <h1>Familie {{ f.name }}</h1>
+    <div class="sub">{{ f.kita.name }} · Tätigkeiten</div>
+  </div>
+</div></header>
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% include "family/_tabs.html" %}
+
+  {% if booked %}
+  <section class="card" id="meine">
+    <h2>Von Ihnen übernommen</h2>
+    {% for t in booked %}
+    <div class="task" id="t{{ t.id }}">
+      <h3>{{ t.title }}</h3>
+      <div class="meta">
+        {% if t.estimated_hours %}<span>ca. {{ t.estimated_hours|hours }} h</span>{% endif %}
+        {% if t.due_date %}<span class="{{ 'overdue' if t.overdue }}">bis {{ t.due_date|d }}</span>{% endif %}
+        {{ tagchips(t) }}
+      </div>
+      {% if t.description %}<p class="small pre" style="margin:.2rem 0 .5rem">{{ t.description }}</p>{% endif %}
+      <details {{ 'open' if booked|length == 1 }}>
+        <summary class="btn block" style="list-style:none">Erledigt – Stunden eintragen</summary>
+        <form method="post" action="{{ url_for('family.task_done', tid=t.id) }}" style="margin-top:.6rem">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="form-grid" style="grid-template-columns:1fr 1fr">
+            <div><label>Datum</label><input type="date" name="work_date" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}" required></div>
+            <div><label>Stunden</label><input type="text" inputmode="decimal" name="hours" required
+                   value="{{ t.estimated_hours|hours if t.estimated_hours else '' }}" placeholder="z.B. 2,5"></div>
+          </div>
+          <label>Anmerkung (optional)</label><input type="text" name="note" maxlength="200" placeholder="z.B. zu zweit erledigt">
+          <label>Wer? (optional)</label><input type="text" name="person" maxlength="120" placeholder="z.B. Papa">
+          <p style="margin-bottom:0"><button class="ok block">Als erledigt melden</button></p>
+          <p class="small muted" style="margin-bottom:0">Die Stunden werden nach Prüfung durch die Kita angerechnet.</p>
+        </form>
+      </details>
+      <form method="post" action="{{ url_for('family.task_release', tid=t.id) }}" style="margin-top:.5rem;text-align:right"
+            onsubmit="return confirm('Tätigkeit zurückgeben? Sie ist dann wieder für andere Familien sichtbar.')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="sec sm">Zurückgeben</button>
+      </form>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <section class="card">
+    <h2>Offene Tätigkeiten</h2>
+    {% for t in open_tasks %}
+    <div class="task">
+      <h3>{{ t.title }}</h3>
+      <div class="meta">
+        {% if t.estimated_hours %}<span>ca. {{ t.estimated_hours|hours }} h</span>{% endif %}
+        {% if t.due_date %}<span class="{{ 'overdue' if t.overdue }}">bis {{ t.due_date|d }}</span>{% endif %}
+        {{ tagchips(t) }}
+      </div>
+      {% if t.description %}<p class="small pre" style="margin:.2rem 0 .5rem">{{ t.description }}</p>{% endif %}
+      {% if booked|length < max_booked %}
+      <form method="post" action="{{ url_for('family.task_book', tid=t.id) }}"
+            onsubmit="return confirm({{ ('„' ~ t.title ~ '“ übernehmen?')|tojson|forceescape }})">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="block">Übernehmen</button>
+      </form>
+      {% endif %}
+    </div>
+    {% else %}
+    <p class="muted">Im Moment gibt es keine offenen Tätigkeiten für Sie. Schauen Sie gern später wieder vorbei!</p>
+    {% endfor %}
+    {% if open_tasks and booked|length >= max_booked %}
+    <p class="small muted">Sie haben bereits {{ max_booked }} Tätigkeiten übernommen. Bitte erledigen oder geben Sie zuerst eine zurück.</p>
+    {% endif %}
+  </section>
+
+  {% if done %}
+  <section class="card">
+    <h2>Zuletzt erledigt</h2>
+    {% for t in done %}
+    <div class="entry">
+      <div class="h">{{ t.work_entry.hours|hours if t.work_entry else '–' }} h</div>
+      <div class="body"><div>{{ t.title }}</div><div class="small muted">{{ t.done_at|dt('%d.%m.%Y') }}</div></div>
+      <div class="right">{% if t.work_entry %}<span class="pill {{ t.work_entry.status }}">{{ t.work_entry.status_label }}</span>{% endif %}</div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <p class="footer-links"><a href="{{ url_for('privacy_page') }}">Datenschutz</a></p>
+</main>
+{% endblock %}

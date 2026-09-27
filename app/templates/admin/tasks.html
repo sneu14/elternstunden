@@ -1,0 +1,82 @@
+{# SPDX-License-Identifier: GPL-2.0-only · Copyright (C) 2026 Sebastian Neu -#}
+{% extends "admin/base.html" %}
+{% import "admin/_macros.html" as m with context %}
+{% block title %}Tätigkeiten{% endblock %}
+{% block content %}
+{% set back = request.full_path.rstrip('?') %}
+<div class="row" style="margin-bottom:.75rem">
+  <h1 style="margin:0">{{ 'Erledigte Tätigkeiten' if show_done else 'Tätigkeiten' }}</h1>
+  <span class="spacer"></span>
+  {% if not show_done %}<a class="btn" href="{{ url_for('admin.task_new', kita=kita_id) }}">+ Tätigkeit</a>{% endif %}
+  {% if g.admin.is_full_admin %}
+    {% if show_done %}<a class="btn sec" href="{{ url_for('admin.tasks') }}">Zu den offenen</a>
+    {% else %}<a class="btn sec" href="{{ url_for('admin.tasks', erledigt=1) }}">Erledigte anzeigen</a>{% endif %}
+  {% endif %}
+</div>
+<p class="muted small">Familien übernehmen Tätigkeiten in der App und tragen nach Erledigung die Stunden ein.
+  Übernommene Tätigkeiten sind für andere Familien nicht mehr sichtbar{% if not g.admin.is_full_admin %}, erledigte werden hier ausgeblendet{% endif %}.
+  Ist eine Tätigkeit Gruppen zugeordnet, sehen sie nur Familien dieser Gruppen; ohne Gruppe sehen sie alle Familien der Kita.</p>
+
+<div class="filters">
+  {% if not show_done %}
+  <form method="get" class="row">
+    {% for k, v in request.args.items() if k != 'status' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <select name="status" onchange="this.form.submit()" aria-label="Status">
+      <option value="">offen und übernommen ({{ counts.open + counts.booked }})</option>
+      <option value="open" {{ 'selected' if status == 'open' }}>nur offen ({{ counts.open }})</option>
+      <option value="booked" {{ 'selected' if status == 'booked' }}>nur übernommen ({{ counts.booked }})</option>
+    </select>
+  </form>
+  {% endif %}
+  {% if kitas|length > 1 %}
+  <form method="get" class="row">
+    {% for k, v in request.args.items() if k != 'kita' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <select name="kita" onchange="this.form.submit()" aria-label="Kita">
+      <option value="">Alle Kitas</option>
+      {% for k in kitas %}<option value="{{ k.id }}" {{ 'selected' if kita_id == k.id }}>{{ k.name }}</option>{% endfor %}
+    </select>
+  </form>
+  {% endif %}
+  {{ m.tag_filter(tags, tag) }}
+</div>
+
+<div class="card" style="padding:0">
+  <div class="table-wrap"><table>
+    <tr><th>Tätigkeit</th>{{ m.tags_th() }}{% if kitas|length > 1 %}<th>Kita</th>{% endif %}<th class="num">ca. Std.</th>
+      <th>bis</th><th>Status</th><th></th></tr>
+    {% for t in items %}
+    <tr class="{{ 'st-neutral' if t.status == 'booked' else '' }}">
+      <td><b>{{ t.title }}</b>{% if t.description %}<div class="small muted pre">{{ t.description|truncate(160) }}</div>{% endif %}</td>
+      {% if has_tags %}<td class="tags-col">{% if t.tags %}<span class="tags">{% for tg in t.tags %}{{ m.tag(tg) }}{% endfor %}</span>{% else %}<span class="small muted">alle</span>{% endif %}</td>{% endif %}
+      {% if kitas|length > 1 %}<td class="small">{{ t.kita.name if t.kita else 'alle' }}</td>{% endif %}
+      <td class="num">{{ t.estimated_hours|hours if t.estimated_hours else '' }}</td>
+      <td class="nowrap small {{ 'overdue' if t.overdue }}">{{ t.due_date|d }}</td>
+      <td class="small">
+        {% if t.status == 'open' %}<span class="pill pending">offen</span>
+        {% elif t.status == 'booked' %}<span class="pill neutral">übernommen</span>
+          <div>Familie <b>{{ t.family.name if t.family else '?' }}</b>{% if t.booked_at %}, {{ t.booked_at|dt('%d.%m.%y') }}{% endif %}</div>
+        {% else %}<span class="pill approved">erledigt</span>
+          <div>{{ t.family.name if t.family else '–' }}, {{ t.done_at|dt('%d.%m.%y') }}
+            {% if t.work_entry %}· {{ t.work_entry.hours|hours }} h ({{ t.work_entry.status_label }}){% endif %}</div>{% endif %}
+      </td>
+      <td class="nowrap right">
+        {% if t.status != 'done' %}
+        <a class="btn sec sm" href="{{ url_for('admin.task_edit', tid=t.id, back=back) }}" title="bearbeiten">✎</a>
+        {% endif %}
+        <a class="btn sec sm" href="{{ url_for('admin.task_new', von=t.id) }}" title="als Vorlage für eine neue Tätigkeit">⧉</a>
+        {% if t.status == 'booked' %}
+        <form class="inline" method="post" action="{{ url_for('admin.task_release', tid=t.id) }}"
+              onsubmit="return confirm('Buchung aufheben? Die Tätigkeit ist dann wieder für alle sichtbar.')">
+          {{ m.csrf() }}<input type="hidden" name="back" value="{{ back }}"><button class="sec sm" title="Buchung aufheben">↺</button></form>
+        {% endif %}
+        <form class="inline" method="post" action="{{ url_for('admin.task_delete', tid=t.id) }}"
+              onsubmit="return confirm({{ ('Tätigkeit „' ~ t.title ~ '“ löschen?')|tojson|forceescape }})">
+          {{ m.csrf() }}<input type="hidden" name="back" value="{{ back }}"><button class="danger sm" title="löschen">✗</button></form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" class="muted">{{ 'Keine erledigten Tätigkeiten.' if show_done else 'Keine Tätigkeiten vorhanden. Mit „+ Tätigkeit“ eine anlegen.' }}</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+{% endblock %}

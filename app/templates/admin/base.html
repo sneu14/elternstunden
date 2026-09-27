@@ -12,19 +12,26 @@
 <body>
 {% if g.admin %}
 <header class="topbar"><div class="inner">
-  <a class="brand" href="{{ url_for('admin.dashboard') }}">{% if logo_url() %}<img src="{{ logo_url() }}" alt="">{% endif %}<span>Elternstunden · Admin</span></a>
+  <a class="brand" href="{{ url_for('admin.dashboard') if g.admin.is_full_admin else url_for('admin.tasks') }}">{% if logo_url() %}<img src="{{ logo_url() }}" alt="">{% endif %}<span>Elternstunden · {{ 'Admin' if g.admin.is_full_admin else 'Tätigkeiten' }}</span></a>
   {% set ep = request.endpoint %}
   <nav>
+    {% if g.admin.is_full_admin %}
     <a href="{{ url_for('admin.dashboard') }}" class="{{ 'active' if ep == 'admin.dashboard' }}">Übersicht</a>
     <a href="{{ url_for('admin.families') }}" class="{{ 'active' if ep.startswith('admin.famil') }}">Familien</a>
     <a href="{{ url_for('admin.approvals') }}" class="{{ 'active' if ep == 'admin.approvals' }}">Freigaben
       {% if pending_count %}<span class="badge">{{ pending_count }}</span>{% endif %}</a>
     <a href="{{ url_for('admin.entry_new') }}" class="{{ 'active' if ep == 'admin.entry_new' }}">+ Stunden</a>
+    {% endif %}
+    <a href="{{ url_for('admin.tasks') }}" class="{{ 'active' if ep.startswith('admin.task') }}">Tätigkeiten</a>
+    {% if g.admin.is_full_admin %}
     <a href="{{ url_for('admin.csv_import') }}" class="{{ 'active' if ep.startswith('admin.csv_import') }}">Import</a>
     <a href="{{ url_for('admin.kitas') }}" class="{{ 'active' if ep == 'admin.kitas' }}">Kitas</a>
     <a href="{{ url_for('admin.settings') }}" class="{{ 'active' if ep == 'admin.settings' }}">Einstellungen</a>
     <a href="{{ url_for('admin.mail') }}" class="{{ 'active' if ep == 'admin.mail' }}">E-Mail</a>
-    <a href="{{ url_for('admin.users') }}" class="{{ 'active' if ep == 'admin.users' }}">Admins</a>
+    <a href="{{ url_for('admin.users') }}" class="{{ 'active' if ep == 'admin.users' }}">Benutzer</a>
+    {% else %}
+    <a href="{{ url_for('admin.account') }}" class="{{ 'active' if ep == 'admin.account' }}">Mein Konto</a>
+    {% endif %}
   </nav>
   <form class="inline" method="post" action="{{ url_for('admin.logout') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -38,7 +45,7 @@
   {% endwith %}
   {% block content %}{% endblock %}
   <p class="footer-links no-print"><a href="{{ url_for('privacy_page', von='admin') }}">Datenschutz</a>
-    {% if g.admin %} · <a href="{{ url_for('admin.settings') }}#privacy">Datenschutz bearbeiten</a>
+    {% if g.admin %}{% if g.admin.is_full_admin %} · <a href="{{ url_for('admin.settings') }}#privacy">Datenschutz bearbeiten</a>{% endif %}
     · Elternstunden ist freie Software unter der <a href="https://www.gnu.org/licenses/old-licenses/gpl-2.0.html" rel="noopener" target="_blank">GPLv2</a>
     · <a href="https://codeberg.org/sneu/elternstunden" rel="noopener" target="_blank">Quellcode</a>{% endif %}</p>
 </main>

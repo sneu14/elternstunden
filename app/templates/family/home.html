@@ -12,6 +12,7 @@
   {% with msgs = get_flashed_messages(with_categories=true) %}
     {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
   {% endwith %}
+  {% include "family/_tabs.html" %}
 
   <section class="card status-card {{ s.status }}">
     <div class="muted small">{{ 'Sie liegen vor dem Soll' if s.diff > 0 else ('Sie liegen genau im Soll' if s.diff == 0 else 'Sie liegen hinter dem Soll') }}</div>

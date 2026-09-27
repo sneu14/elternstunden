@@ -30,6 +30,36 @@ class AdminUser(db.Model):
     def check_password(self, pw):
         return check_password_hash(self.password_hash, pw)
 
+    role_row = db.relationship("UserRole", uselist=False, cascade="all, delete-orphan", back_populates="user")
+
+    ROLES = {"admin": "Administration (alles)", "tasks": "nur Tätigkeiten verwalten"}
+
+    @property
+    def role(self):
+        """"admin" (Standard, auch für bestehende Konten) oder "tasks"."""
+        return self.role_row.role if self.role_row else "admin"
+
+    @role.setter
+    def role(self, value):
+        if value == "admin":
+            self.role_row = None
+        else:
+            self.role_row = self.role_row or UserRole()
+            self.role_row.role = value
+
+    @property
+    def is_full_admin(self):
+        return self.role == "admin"
+
+
+class UserRole(db.Model):
+    """Eingeschränkte Rolle eines Benutzers. Kein Eintrag = volle Administration."""
+    __tablename__ = "user_role"
+    user_id = db.Column(db.Integer, db.ForeignKey("admin_user.id", ondelete="CASCADE"), primary_key=True)
+    role = db.Column(db.String(20), nullable=False)
+
+    user = db.relationship("AdminUser", back_populates="role_row")
+
 
 class Kita(db.Model):
     __tablename__ = "kita"
@@ -100,6 +130,53 @@ class KitaClosing(db.Model):
     closed_by = db.Column(db.String(80))
     families = db.Column(db.Integer)       # Anzahl Familien mit Übertrag
     hours = db.Column(db.Numeric(9, 2))    # Summe der übertragenen Stunden
+
+
+task_tag = db.Table(
+    "task_tag",
+    db.Column("task_id", db.Integer, db.ForeignKey("task.id", ondelete="CASCADE"), primary_key=True),
+    db.Column("tag_id", db.Integer, db.ForeignKey("tag.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+class Task(db.Model):
+    """Zu erledigende Tätigkeit, die eine Familie übernehmen kann.
+
+    Sichtbarkeit für Familien: nur offene Tätigkeiten ihrer Kita (oder ohne Kita), die keiner Gruppe
+    zugeordnet sind oder mindestens einer Gruppe der Familie. Übernommene sieht nur die Familie selbst.
+    """
+    __tablename__ = "task"
+    OPEN, BOOKED, DONE = "open", "booked", "done"
+    STATUS_LABELS = {OPEN: "offen", BOOKED: "übernommen", DONE: "erledigt"}
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(120), nullable=False)
+    description = db.Column(db.String(1000))
+    kita_id = db.Column(db.Integer, db.ForeignKey("kita.id", ondelete="CASCADE"))  # None = alle Kitas
+    estimated_hours = db.Column(db.Numeric(5, 2))
+    due_date = db.Column(db.Date)
+    status = db.Column(db.String(10), nullable=False, default=OPEN, index=True)
+    family_id = db.Column(db.Integer, db.ForeignKey("family.id", ondelete="SET NULL"), index=True)
+    booked_at = db.Column(db.DateTime(timezone=True))
+    done_at = db.Column(db.DateTime(timezone=True))
+    work_entry_id = db.Column(db.Integer, db.ForeignKey("work_entry.id", ondelete="SET NULL"))
+    created_by = db.Column(db.String(80))
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
+    updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    kita = db.relationship("Kita")
+    family = db.relationship("Family")
+    work_entry = db.relationship("WorkEntry")
+    tags = db.relationship("Tag", secondary=task_tag, order_by="Tag.name", backref="tasks")
+
+    @property
+    def status_label(self):
+        return self.STATUS_LABELS.get(self.status, self.status)
+
+    @property
+    def overdue(self):
+        from datetime import date
+        return bool(self.due_date and self.status != self.DONE and self.due_date < date.today())
 
 
 class Setting(db.Model):

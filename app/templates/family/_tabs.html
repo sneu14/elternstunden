@@ -1,0 +1,6 @@
+{# SPDX-License-Identifier: GPL-2.0-only · Copyright (C) 2026 Sebastian Neu -#}
+<nav class="app-tabs">
+  <a href="{{ url_for('family.home') }}" class="{{ 'active' if request.endpoint == 'family.home' }}">Mein Stand</a>
+  <a href="{{ url_for('family.tasks') }}" class="{{ 'active' if request.endpoint == 'family.tasks' }}">Tätigkeiten
+    {% if task_counts.open or task_counts.booked %}<span class="badge">{{ task_counts.open + task_counts.booked }}</span>{% endif %}</a>
+</nav>

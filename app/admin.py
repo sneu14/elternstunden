@@ -16,7 +16,7 @@ from .calc import (STATUS, active_families, available_years, compute_status, com
                    families_for_year, monthly_series, pending_closings, period_for, purge_allowed, purge_year,
                    school_year_label, year_start, close_year, closing_for, closing_preview)
 from .mailer import error_text, render_status_mail, send_monthly, send_status_mail, smtp_send
-from .models import TAG_PALETTE, AdminUser, Asset, Family, FamilyYear, Kita, KitaClosing, KitaPeriod, KitaYear, MailLog, Tag, WorkEntry, db, utcnow
+from .models import TAG_PALETTE, AdminUser, Asset, Task, Family, FamilyYear, Kita, KitaClosing, KitaPeriod, KitaYear, MailLog, Tag, WorkEntry, db, utcnow
 from .qr import login_url, qr_inline, qr_svg
 from .security import (RateLimited, check_and_record, clear, client_ip, dummy_password_check, is_limited, minutes,
                        password_fingerprint, record, safe_admin_path)
@@ -29,18 +29,43 @@ bp = Blueprint("admin", __name__, url_prefix="/admin")
 
 # ---------------------------------------------------------------- Auth
 
+def _load_user():
+    uid = session.get("admin_id")
+    user = db.session.get(AdminUser, uid) if uid else None
+    # Session ungültig, wenn Benutzer gelöscht oder Passwort inzwischen geändert wurde
+    if user and not hmac.compare_digest(session.get("admin_fp", ""), password_fingerprint(user)):
+        user = None
+    g.admin = user
+    return user
+
+
+def _to_login():
+    session.clear()
+    nxt = safe_admin_path(request.full_path.rstrip("?"))
+    return redirect(url_for("admin.login", next=nxt) if nxt else url_for("admin.login"))
+
+
 def login_required(view):
+    """Nur für die volle Administration. Benutzer mit eingeschränkter Rolle erhalten "Kein Zugriff"."""
     @wraps(view)
     def wrapped(*args, **kwargs):
-        uid = session.get("admin_id")
-        g.admin = db.session.get(AdminUser, uid) if uid else None
-        # Session ungültig, wenn Admin gelöscht oder Passwort inzwischen geändert wurde
-        if g.admin and not hmac.compare_digest(session.get("admin_fp", ""), password_fingerprint(g.admin)):
-            g.admin = None
-        if not g.admin:
-            session.clear()
-            nxt = safe_admin_path(request.full_path.rstrip("?"))
-            return redirect(url_for("admin.login", next=nxt) if nxt else url_for("admin.login"))
+        user = _load_user()
+        if not user:
+            return _to_login()
+        if not user.is_full_admin:
+            if request.endpoint == "admin.dashboard":
+                return redirect(url_for("admin.tasks"))
+            abort(403)
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def staff_required(view):
+    """Für alle angemeldeten Benutzer (Administration und Tätigkeiten-Verwaltung)."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not _load_user():
+            return _to_login()
         return view(*args, **kwargs)
     return wrapped
 
@@ -56,6 +81,8 @@ def _start_session(user):
 def inject():
     ctx = {"STATUS": STATUS}
     if getattr(g, "admin", None):
+        ctx["open_tasks_count"] = Task.query.filter(Task.status != Task.DONE).count()
+    if getattr(g, "admin", None) and g.admin.is_full_admin:
         ctx["has_tags"] = db.session.query(Tag.id).first() is not None
         ctx["pending_count"] = WorkEntry.query.filter_by(status=WorkEntry.PENDING).count()
     return ctx
@@ -84,7 +111,11 @@ def login():
             clear(user_key)
             _start_session(u)
             current_app.logger.info("Admin-Login: %s (IP %s)", u.username, client_ip())
-            return redirect(safe_admin_path(request.args.get("next")) or url_for("admin.dashboard"))
+            nxt = safe_admin_path(request.args.get("next"))
+            if not u.is_full_admin:  # eingeschränkte Rolle: nur Tätigkeiten und eigenes Konto
+                nxt = nxt if nxt and nxt.startswith(("/admin/taetigkeiten", "/admin/konto")) else None
+                return redirect(nxt or url_for("admin.tasks"))
+            return redirect(nxt or url_for("admin.dashboard"))
         record(ip_key, commit=False)
         record(user_key)
         current_app.logger.warning("Admin-Login fehlgeschlagen: Benutzer %r, IP %s", username, client_ip())
@@ -372,6 +403,8 @@ def family_delete(fid):
     if request.form.get("confirm") != f.name:
         flash("Zum Löschen bitte den Familiennamen exakt eingeben.", "error")
         return redirect(url_for("admin.family_edit", fid=fid))
+    from .tasks import reopen_for_deleted_family
+    reopen_for_deleted_family(f.id)
     # Versandprotokoll enthält E-Mail-Adressen -> mitlöschen (Datenschutz)
     MailLog.query.filter_by(family_id=f.id).delete(synchronize_session=False)
     db.session.delete(f)
@@ -1005,11 +1038,20 @@ def users():
             elif AdminUser.query.filter_by(username=name).first():
                 flash("Benutzer existiert bereits.", "error")
             else:
+                role = request.form.get("role", "admin")
                 u = AdminUser(username=name)
                 u.set_password(pw)
+                u.role = role if role in AdminUser.ROLES else "admin"
                 db.session.add(u)
                 db.session.commit()
-                flash(f"Admin {name} angelegt.", "ok")
+                flash(f"Benutzer {name} ({AdminUser.ROLES[u.role]}) angelegt.", "ok")
+        elif action == "role":
+            u = db.session.get(AdminUser, request.form.get("id", type=int))
+            role = request.form.get("role")
+            if u and u.id != g.admin.id and role in AdminUser.ROLES:
+                u.role = role
+                db.session.commit()
+                flash(f"Rolle von {u.username}: {AdminUser.ROLES[role]}.", "ok")
         elif action == "password":
             pw = request.form.get("password") or ""
             if not g.admin.check_password(request.form.get("old_password") or ""):
@@ -1026,6 +1068,26 @@ def users():
             if u and u.id != g.admin.id:
                 db.session.delete(u)
                 db.session.commit()
-                flash(f"Admin {u.username} gelöscht.", "ok")
+                flash(f"Benutzer {u.username} gelöscht.", "ok")
         return redirect(url_for("admin.users"))
-    return render_template("admin/users.html", users=AdminUser.query.order_by(AdminUser.username).all())
+    return render_template("admin/users.html", users=AdminUser.query.order_by(AdminUser.username).all(),
+                           roles=AdminUser.ROLES)
+
+
+@bp.route("/konto", methods=["GET", "POST"])
+@staff_required
+def account():
+    """Eigenes Konto (Passwort ändern) – auch für Benutzer mit eingeschränkter Rolle."""
+    if request.method == "POST":
+        pw = request.form.get("password") or ""
+        if not g.admin.check_password(request.form.get("old_password") or ""):
+            flash("Aktuelles Passwort falsch.", "error")
+        elif not 10 <= len(pw) <= 1024:
+            flash("Neues Passwort muss mind. 10 Zeichen haben.", "error")
+        else:
+            g.admin.set_password(pw)
+            db.session.commit()
+            _start_session(g.admin)
+            flash("Passwort geändert. Andere angemeldete Geräte wurden abgemeldet.", "ok")
+        return redirect(url_for("admin.account"))
+    return render_template("admin/account.html")

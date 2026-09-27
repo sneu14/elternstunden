@@ -1,0 +1,233 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Sebastian Neu
+"""Tätigkeiten: Rollen, Sichtbarkeit, Übernehmen, Erledigen."""
+from datetime import date, timedelta
+
+import pytest
+
+from app.models import AdminUser, Family, Kita, Tag, Task, WorkEntry, db
+from conftest import flashes
+
+
+def fam_client(app, fid, ip):
+    with app.app_context():
+        tok = db.session.get(Family, fid).token
+    c = app.test_client()
+    c.environ_base["HTTP_X_FORWARDED_FOR"] = ip
+    assert c.get(f"/app/login/{tok}").status_code == 302
+    return c
+
+
+@pytest.fixture
+def worker(app):
+    """Benutzer mit der Rolle "nur Tätigkeiten verwalten"."""
+    with app.app_context():
+        u = AdminUser(username="helfer")
+        u.set_password("helfer-passwort")
+        u.role = "tasks"
+        db.session.add(u)
+        db.session.commit()
+    c = app.test_client()
+    c.environ_base["HTTP_X_FORWARDED_FOR"] = "10.1.1.1"
+    r = c.post("/admin/login", data={"username": "helfer", "password": "helfer-passwort"})
+    assert r.headers["Location"] == "/admin/taetigkeiten"
+    return c
+
+
+def new_task(client, **data):
+    return client.post("/admin/taetigkeiten/neu", data={"title": "Sandkasten auffüllen", **data}, follow_redirects=True)
+
+
+def test_worker_can_only_manage_tasks(app, worker):
+    for url in ["/admin/familien", "/admin/freigaben", "/admin/einstellungen", "/admin/benutzer", "/admin/kitas",
+                "/admin/familien/1", "/admin/mail", "/admin/aushang.pdf", "/admin/familien/export.csv"]:
+        assert worker.get(url).status_code == 403, url
+    assert worker.get("/admin/").headers["Location"] == "/admin/taetigkeiten"
+    assert worker.post("/admin/familien/1/token").status_code == 403
+    h = worker.get("/admin/taetigkeiten").data.decode()
+    assert "Tätigkeiten" in h and "Familien</a>" not in h and "Mein Konto" in h
+    assert worker.get("/admin/konto").status_code == 200
+
+
+def test_worker_create_edit_delete(app, worker):
+    r = new_task(worker, description="Sand liegt im Schuppen", estimated_hours="2,5",
+                 due_date=(date.today() + timedelta(days=10)).isoformat())
+    assert any("angelegt" in f for f in flashes(r))
+    with app.app_context():
+        t = Task.query.one()
+        assert (t.title, float(t.estimated_hours), t.created_by, t.status) == ("Sandkasten auffüllen", 2.5, "helfer", "open")
+        tid = t.id
+    worker.post(f"/admin/taetigkeiten/{tid}/bearbeiten", data={"title": "Sandkasten auffüllen (neu)"})
+    with app.app_context():
+        assert db.session.get(Task, tid).title == "Sandkasten auffüllen (neu)"
+    r = new_task(worker, title="")
+    assert any("Titel" in f for f in flashes(r))
+    worker.post(f"/admin/taetigkeiten/{tid}/loeschen")
+    with app.app_context():
+        assert Task.query.count() == 0
+
+
+def test_visibility_by_group_and_kita(app, admin):
+    with app.app_context():
+        garten = Tag(name="Garten", color="#43a047")
+        k2 = Kita(name="Regenbogen")
+        db.session.add_all([garten, k2])
+        f1 = db.session.get(Family, 1)
+        f1.tags.append(garten)
+        db.session.add(Family(name="Andere Kita", kita=k2))
+        db.session.add_all([
+            Task(title="Für alle"),
+            Task(title="Nur Garten", tags=[garten]),
+            Task(title="Nur Kita 1", kita_id=1),
+            Task(title="Nur Regenbogen", kita=k2),
+        ])
+        db.session.commit()
+    h1 = fam_client(app, 1, "10.0.0.1").get("/app/taetigkeiten").data.decode()   # Müller: Kita 1, Garten
+    h2 = fam_client(app, 2, "10.0.0.2").get("/app/taetigkeiten").data.decode()   # Schmidt: Kita 1, keine Gruppe
+    h3 = fam_client(app, 3, "10.0.0.3").get("/app/taetigkeiten").data.decode()   # Kita 2
+    assert all(t in h1 for t in ["Für alle", "Nur Garten", "Nur Kita 1"]) and "Nur Regenbogen" not in h1
+    assert "Für alle" in h2 and "Nur Kita 1" in h2 and "Nur Garten" not in h2
+    assert "Für alle" in h3 and "Nur Regenbogen" in h3 and "Nur Kita 1" not in h3 and "Nur Garten" not in h3
+
+
+def test_booking_hides_task_from_others_and_is_exclusive(app):
+    with app.app_context():
+        db.session.add(Task(title="Laternen basteln", estimated_hours=2))
+        db.session.commit()
+        tid = Task.query.one().id
+    a, b = fam_client(app, 1, "10.0.0.1"), fam_client(app, 2, "10.0.0.2")
+    assert "Laternen basteln" in b.get("/app/taetigkeiten").data.decode()
+    r = a.post(f"/app/taetigkeiten/{tid}/uebernehmen", follow_redirects=True)
+    assert any("übernommen" in f for f in flashes(r)) and "Von Ihnen übernommen" in r.data.decode()
+    assert "Laternen basteln" not in b.get("/app/taetigkeiten").data.decode()
+    r = b.post(f"/app/taetigkeiten/{tid}/uebernehmen", follow_redirects=True)  # zu spät
+    assert any("nicht (mehr)" in f or "anderen Familie" in f for f in flashes(r))
+    with app.app_context():
+        t = db.session.get(Task, tid)
+        assert (t.status, t.family_id) == ("booked", 1)
+
+
+def test_hidden_task_cannot_be_booked(app):
+    with app.app_context():
+        g = Tag(name="Vorstand", color="#1e88e5")
+        db.session.add(Task(title="Geheim", tags=[g]))
+        db.session.commit()
+        tid = Task.query.one().id
+    r = fam_client(app, 2, "10.0.0.2").post(f"/app/taetigkeiten/{tid}/uebernehmen", follow_redirects=True)
+    assert any("gibt es nicht" in f for f in flashes(r))
+    with app.app_context():
+        assert db.session.get(Task, tid).status == "open"
+
+
+def test_complete_creates_pending_entry_and_hides_task(app, admin, worker):
+    with app.app_context():
+        db.session.add(Task(title="Hecke schneiden", estimated_hours=3))
+        db.session.commit()
+        tid = Task.query.one().id
+    a = fam_client(app, 1, "10.0.0.1")
+    a.post(f"/app/taetigkeiten/{tid}/uebernehmen")
+    assert "Familie <b>Müller</b>" in worker.get("/admin/taetigkeiten").data.decode()
+    r = a.post(f"/app/taetigkeiten/{tid}/erledigt", data={"work_date": date.today().isoformat(), "hours": "3,5",
+                                                           "note": "zu zweit"}, follow_redirects=True)
+    assert any("erledigt" in f for f in flashes(r))
+    with app.app_context():
+        t = db.session.get(Task, tid)
+        e = WorkEntry.query.one()
+        assert (t.status, t.work_entry_id) == ("done", e.id)
+        assert (e.description, float(e.hours), e.status, e.family_id) == ("Hecke schneiden – zu zweit", 3.5, "pending", 1)
+    # für Tätigkeiten-Verwaltung nicht mehr sichtbar, für Admin unter "Erledigte"
+    assert "Hecke schneiden" not in worker.get("/admin/taetigkeiten").data.decode()
+    assert worker.get(f"/admin/taetigkeiten/{tid}/bearbeiten").status_code == 404
+    assert "Hecke schneiden" not in worker.get("/admin/taetigkeiten?erledigt=1").data.decode()
+    assert "Hecke schneiden" in admin.get("/admin/taetigkeiten?erledigt=1").data.decode()
+    assert "Hecke schneiden – zu zweit" in admin.get("/admin/freigaben").data.decode()
+    assert "Zuletzt erledigt" in a.get("/app/taetigkeiten").data.decode()
+
+
+def test_complete_validation(app):
+    with app.app_context():
+        db.session.add(Task(title="X"))
+        db.session.commit()
+        tid = Task.query.one().id
+    a = fam_client(app, 1, "10.0.0.1")
+    a.post(f"/app/taetigkeiten/{tid}/uebernehmen")
+    for data, msg in [({"work_date": (date.today() + timedelta(days=5)).isoformat(), "hours": "2"}, "Zukunft"),
+                      ({"work_date": date.today().isoformat(), "hours": "abc"}, "Ungültige"),
+                      ({"work_date": date.today().isoformat(), "hours": "20"}, "zwischen 0 und 12")]:
+        r = a.post(f"/app/taetigkeiten/{tid}/erledigt", data=data, follow_redirects=True)
+        assert any(msg in f for f in flashes(r)), msg
+    with app.app_context():
+        assert db.session.get(Task, tid).status == "booked" and WorkEntry.query.count() == 0
+    # andere Familie kann fremde Tätigkeit nicht abschließen
+    b = fam_client(app, 2, "10.0.0.2")
+    r = b.post(f"/app/taetigkeiten/{tid}/erledigt", data={"work_date": date.today().isoformat(), "hours": "1"},
+               follow_redirects=True)
+    assert any("nicht (mehr) von Ihnen" in f for f in flashes(r))
+
+
+def test_release_by_family_and_by_worker(app, worker):
+    with app.app_context():
+        db.session.add(Task(title="Y"))
+        db.session.commit()
+        tid = Task.query.one().id
+    a = fam_client(app, 1, "10.0.0.1")
+    a.post(f"/app/taetigkeiten/{tid}/uebernehmen")
+    a.post(f"/app/taetigkeiten/{tid}/zurueckgeben")
+    with app.app_context():
+        assert (db.session.get(Task, tid).status, db.session.get(Task, tid).family_id) == ("open", None)
+    a.post(f"/app/taetigkeiten/{tid}/uebernehmen")
+    worker.post(f"/admin/taetigkeiten/{tid}/freigeben")
+    with app.app_context():
+        assert db.session.get(Task, tid).status == "open"
+
+
+def test_max_booked(app):
+    app.config["TASK_MAX_BOOKED"] = 2
+    with app.app_context():
+        db.session.add_all([Task(title=f"T{i}") for i in range(3)])
+        db.session.commit()
+        ids = [t.id for t in Task.query.order_by(Task.id)]
+    a = fam_client(app, 1, "10.0.0.1")
+    a.post(f"/app/taetigkeiten/{ids[0]}/uebernehmen")
+    a.post(f"/app/taetigkeiten/{ids[1]}/uebernehmen")
+    r = a.post(f"/app/taetigkeiten/{ids[2]}/uebernehmen", follow_redirects=True)
+    assert any("bereits 2 Tätigkeiten" in f for f in flashes(r))
+
+
+def test_family_delete_reopens_booked_task(app, admin):
+    with app.app_context():
+        db.session.add(Task(title="Z", status="booked", family_id=1))
+        db.session.commit()
+    admin.post("/admin/familien/1/loeschen", data={"confirm": "Müller"})
+    with app.app_context():
+        t = Task.query.one()
+        assert (t.status, t.family_id) == ("open", None)
+
+
+def test_roles_management(app, admin):
+    r = admin.post("/admin/benutzer", data={"action": "create", "username": "neu", "password": "neu-passwort-1",
+                                            "role": "tasks"}, follow_redirects=True)
+    assert any("nur Tätigkeiten verwalten" in f for f in flashes(r))
+    with app.app_context():
+        u = AdminUser.query.filter_by(username="neu").one()
+        assert u.role == "tasks" and not u.is_full_admin
+        uid = u.id
+    admin.post("/admin/benutzer", data={"action": "role", "id": uid, "role": "admin"})
+    with app.app_context():
+        assert db.session.get(AdminUser, uid).is_full_admin
+    with app.app_context():  # bestehende Konten ohne Rolleneintrag bleiben Voll-Admins
+        assert AdminUser.query.filter_by(username="admin").one().is_full_admin
+
+
+def test_family_tabs_and_datasheet(app, admin):
+    with app.app_context():
+        db.session.add(Task(title="Sichtbar"))
+        db.session.add(Task(title="Erledigt X", status="done", family_id=1))
+        db.session.commit()
+    h = fam_client(app, 1, "10.0.0.1").get("/app/").data.decode()
+    assert 'class="app-tabs"' in h and "Tätigkeiten" in h and '<span class="badge">1</span>' in h
+    import io
+    import pypdf
+    pdf = admin.get("/admin/familien/1/daten.pdf").data
+    text = "\n".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(pdf)).pages)
+    assert "Übernommene Tätigkeiten (1)" in text and "Erledigt X" in text

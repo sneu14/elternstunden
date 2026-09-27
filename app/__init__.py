@@ -95,6 +95,7 @@ def create_app(config=Config):
     app.jinja_env.globals["today"] = date.today
 
     from .admin import bp as admin_bp
+    from . import admin_tasks  # noqa: F401 – registriert die Tätigkeiten-Routen am Admin-Blueprint
     from .family import bp as family_bp
     app.register_blueprint(admin_bp)
     app.register_blueprint(family_bp)

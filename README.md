@@ -19,6 +19,16 @@ Python/Flask-Anwendung mit PostgreSQL. Läuft komplett per Docker Compose inklus
 * **Auswahl des Kita-Jahres:** Übersicht, Familienliste, CSV-Export und Familienansicht haben eine Jahresauswahl. In vergangenen Jahren erscheinen auch inzwischen ausgeschiedene (inaktive) Familien, sofern sie damals Mitglied waren oder Stunden hatten.
 * **Ist** = nur **freigegebene** Stunden. Von Eltern eingereichte Stunden sind zunächst „offen“. Vom Admin erfasste Stunden gelten sofort als freigegeben.
 
+### Tätigkeiten
+
+Die Kita kann anfallende Arbeiten als **Tätigkeiten** anbieten (Admin → **Tätigkeiten**), z. B. „Sandkasten auffüllen, ca. 2 h, bis 15.10.“.
+
+* **Anlegen / bearbeiten / löschen:** durch Admins oder durch eigene Benutzer mit der Rolle **„nur Tätigkeiten verwalten“** (Admin → Benutzer). Diese Benutzer sehen ausschließlich die Tätigkeiten und ihr eigenes Konto – keine Familien, Stunden oder Einstellungen.
+* **Sichtbarkeit:** Eine Tätigkeit kann optional einer Kita und einer oder mehreren Gruppen zugeordnet werden. Familien sehen nur Tätigkeiten ohne Gruppe sowie die ihrer eigenen Gruppen (jeweils ihrer Kita).
+* **Übernehmen:** In der Eltern-App (Reiter „Tätigkeiten“) übernimmt eine Familie eine Tätigkeit. Sie ist ab dann für alle anderen Familien unsichtbar; auch bei gleichzeitigen Klicks bekommt sie nur eine Familie. Eine Familie kann höchstens 5 Tätigkeiten gleichzeitig übernehmen (`TASK_MAX_BOOKED`) und sie wieder zurückgeben. Die Verwaltung sieht, welche Familie übernommen hat, und kann die Buchung aufheben.
+* **Erledigen:** Nach Erledigung trägt die Familie Datum und Stunden ein. Daraus entsteht ein normaler Stundeneintrag, der unter **Freigaben** geprüft wird. Die Tätigkeit ist dann erledigt und für die Tätigkeiten-Verwaltung ausgeblendet; Admins finden sie unter „Erledigte anzeigen“.
+* „⧉“ legt eine neue Tätigkeit mit einer bestehenden als Vorlage an.
+
 ### PDF-Ausgaben
 
 * **Aushang für alle Eltern** (Übersicht → „PDF-Aushang“): eine A4-Seite je Kita mit dem Stand der ganzen Kita – vor oder hinter dem Plan, Kennzahlen, Fortschritt zum Jahresziel, Verlauf und eine anonyme Verteilung der Familien nach Ampel. Optional mit eigenem Hinweistext (z. B. nächste Aktion). Der Aushang enthält **keine Angaben zu einzelnen Familien**.

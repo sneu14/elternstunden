@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Sebastian Neu
+"""Verwaltung der Tätigkeiten – für die Administration und Benutzer mit der Rolle "Tätigkeiten"."""
+from flask import abort, flash, g, redirect, render_template, request, url_for
+
+from .admin import bp, safe_admin_path, staff_required
+from .models import Kita, Tag, Task, db
+from .tasks import release
+from .utils import FormError, parse_date, parse_hours
+
+
+def _task_from_form(t, form):
+    t.title = (form.get("title") or "").strip()[:120]
+    if not t.title:
+        raise FormError("Bitte einen Titel angeben.")
+    t.description = (form.get("description") or "").strip()[:1000] or None
+    kid = form.get("kita_id", type=int)
+    if kid and not db.session.get(Kita, kid):
+        raise FormError("Unbekannte Kita.")
+    t.kita_id = kid or None
+    t.estimated_hours = parse_hours(form.get("estimated_hours"), required=False, max_value=24)
+    t.due_date = parse_date(form.get("due_date"), required=False)
+    ids = set(form.getlist("tags", type=int))
+    t.tags = Tag.query.filter(Tag.id.in_(ids)).order_by(Tag.name).all() if ids else []
+
+
+def _get_editable(tid):
+    t = db.get_or_404(Task, tid)
+    # erledigte Tätigkeiten sind für die Tätigkeiten-Verwaltung nicht mehr sichtbar
+    if t.status == Task.DONE and not g.admin.is_full_admin:
+        abort(404)
+    return t
+
+
+def _back(default):
+    return redirect(safe_admin_path(request.form.get("back") or request.args.get("back")) or default)
+
+
+@bp.get("/taetigkeiten")
+@staff_required
+def tasks():
+    kitas = Kita.query.order_by(Kita.name).all()
+    tags = Tag.query.order_by(Tag.name).all()
+    q = Task.query
+    show_done = g.admin.is_full_admin and request.args.get("erledigt") == "1"
+    q = q.filter(Task.status == Task.DONE) if show_done else q.filter(Task.status != Task.DONE)
+    status = request.args.get("status")
+    if status in (Task.OPEN, Task.BOOKED) and not show_done:
+        q = q.filter(Task.status == status)
+    kita_id = request.args.get("kita", type=int)
+    if kita_id:
+        q = q.filter((Task.kita_id == kita_id) | Task.kita_id.is_(None))
+    tag_id = request.args.get("gruppe", type=int)
+    tag = db.session.get(Tag, tag_id) if tag_id else None
+    if tag:
+        q = q.filter(Task.tags.any(Tag.id == tag.id))
+    if show_done:
+        items = q.order_by(Task.done_at.desc()).limit(200).all()
+    else:
+        items = q.order_by(Task.status.desc(), Task.due_date.is_(None), Task.due_date, Task.created_at).all()
+    counts = {s: Task.query.filter_by(status=s).count() for s in (Task.OPEN, Task.BOOKED)}
+    return render_template("admin/tasks.html", items=items, kitas=kitas, tags=tags, tag=tag, kita_id=kita_id,
+                           status=status, show_done=show_done, counts=counts)
+
+
+@bp.route("/taetigkeiten/neu", methods=["GET", "POST"])
+@staff_required
+def task_new():
+    t = Task(kita_id=request.args.get("kita", type=int))
+    src = db.session.get(Task, request.args.get("von", type=int) or 0)
+    if src and (src.status != Task.DONE or g.admin.is_full_admin):  # als Vorlage kopieren
+        t.title, t.description, t.kita_id = src.title, src.description, src.kita_id
+        t.estimated_hours, t.tags = src.estimated_hours, list(src.tags)
+    if request.method == "POST":
+        try:
+            _task_from_form(t, request.form)
+            t.created_by = g.admin.username
+            db.session.add(t)
+            db.session.commit()
+            flash(f"Tätigkeit „{t.title}“ angelegt.", "ok")
+            if request.form.get("again"):
+                return redirect(url_for("admin.task_new", von=t.id))
+            return redirect(url_for("admin.tasks"))
+        except FormError as e:
+            db.session.rollback()
+            flash(str(e), "error")
+    return render_template("admin/task_form.html", t=t, kitas=Kita.query.order_by(Kita.name).all(),
+                           all_tags=Tag.query.order_by(Tag.name).all())
+
+
+@bp.route("/taetigkeiten/<int:tid>/bearbeiten", methods=["GET", "POST"])
+@staff_required
+def task_edit(tid):
+    t = _get_editable(tid)
+    if request.method == "POST":
+        try:
+            _task_from_form(t, request.form)
+            db.session.commit()
+            flash("Tätigkeit gespeichert.", "ok")
+            return _back(url_for("admin.tasks"))
+        except FormError as e:
+            db.session.rollback()
+            flash(str(e), "error")
+    return render_template("admin/task_form.html", t=t, kitas=Kita.query.order_by(Kita.name).all(),
+                           all_tags=Tag.query.order_by(Tag.name).all())
+
+
+@bp.post("/taetigkeiten/<int:tid>/loeschen")
+@staff_required
+def task_delete(tid):
+    t = _get_editable(tid)
+    title = t.title
+    db.session.delete(t)  # ein bereits erzeugter Stundeneintrag bleibt erhalten
+    db.session.commit()
+    flash(f"Tätigkeit „{title}“ gelöscht.", "ok")
+    return _back(url_for("admin.tasks"))
+
+
+@bp.post("/taetigkeiten/<int:tid>/freigeben")
+@staff_required
+def task_release(tid):
+    t = _get_editable(tid)
+    if t.status == Task.BOOKED:
+        name = t.family.name if t.family else "?"
+        release(t)
+        flash(f"Buchung durch Familie {name} aufgehoben – „{t.title}“ ist wieder offen.", "ok")
+    return _back(url_for("admin.tasks"))
