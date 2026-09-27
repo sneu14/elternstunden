@@ -199,7 +199,23 @@ def dashboard():
             d["offen"] += s.pending
     per_tag = sorted(per_tag.values(), key=lambda d: d["tag"].name.lower())
     worst = sorted([s for s in statuses if s.deficit > 0], key=lambda s: -s.deficit)[:10]
-    return render_template("admin/dashboard.html", tags=tags, tag=tag, per_tag=per_tag, open_closings=pending_closings(), statuses=statuses, series=series, counts=counts,
+    # Geleistete Stunden der letzten 7 Tage (heute eingeschlossen), passend zu Kita- und Gruppenfilter
+    since = date.today() - timedelta(days=6)
+    recent_q = (WorkEntry.query.join(Family)
+                .filter(WorkEntry.work_date >= since, WorkEntry.work_date <= date.today(),
+                        WorkEntry.status != WorkEntry.REJECTED))
+    if kita_id:
+        recent_q = recent_q.filter(Family.kita_id == kita_id)
+    if tag_id:
+        recent_q = recent_q.filter(Family.tags.any(Tag.id == tag_id))
+    recent = recent_q.order_by(WorkEntry.work_date.desc(), WorkEntry.id.desc()).limit(200).all()
+    recent_sum = {
+        "approved": sum(float(e.hours) for e in recent if e.status == WorkEntry.APPROVED),
+        "pending": sum(float(e.hours) for e in recent if e.status == WorkEntry.PENDING),
+        "families": len({e.family_id for e in recent}),
+    }
+    return render_template("admin/dashboard.html", tags=tags, tag=tag, per_tag=per_tag, open_closings=pending_closings(),
+                           recent=recent, recent_sum=recent_sum, since=since, statuses=statuses, series=series, counts=counts,
                            per_kita=per_kita, totals=totals, worst=worst, kitas=Kita.query.order_by(Kita.name).all(),
                            kita=kita, years=years, year=year, cur_year=_current_year(kita_id),
                            periods=sorted({s.period.label for s in statuses}), school_year_label=school_year_label)

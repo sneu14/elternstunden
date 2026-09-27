@@ -180,3 +180,7 @@ td .tags { margin-top: .15rem; }
 .tag-check { display: inline-flex; align-items: center; gap: .35rem; margin: .2rem .8rem .2rem 0; font-weight: normal; }
 .tags-col { width: 1%; min-width: 7rem; }
 td.tags-col .tags { margin-top: 0; }
+
+/* Übersicht: breite Tabelle + schmale Spalte daneben */
+.grid-wide { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
+@media (max-width: 900px) { .grid-wide { grid-template-columns: 1fr; } }

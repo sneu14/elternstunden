@@ -41,26 +41,62 @@
     <h2>Geleistete Stunden pro Monat</h2>
     <div class="chart-box"><canvas id="monthly"></canvas></div>
   </div>
+</div>
+
+<div class="grid grid-wide">
+  <div class="card">
+    <h2>Größter Rückstand</h2>
+    {% if worst %}
+    <div class="table-wrap"><table>
+      <tr><th>Familie</th>{{ m.tags_th() }}{% if per_kita|length > 1 %}<th>Kita</th>{% endif %}
+        <th class="num">Soll bisher</th><th class="num">Ist</th><th class="num">Diff.</th><th class="num">Betrag</th><th>Status</th></tr>
+      {% for s in worst %}
+      <tr class="st-{{ s.status }}">
+        <td><a href="{{ url_for('admin.family', fid=s.family.id, jahr=year) }}">{{ s.family.name }}</a></td>{{ m.tags_td(s.family) }}
+        {% if per_kita|length > 1 %}<td class="small">{{ s.family.kita.name }}</td>{% endif %}
+        <td class="num">{{ s.target_to_date|hours }}</td><td class="num">{{ s.total|hours }}</td>
+        <td class="num"><b>{{ s.diff|hours(sign=true) }}</b></td>
+        <td class="num">{{ s.amount_to_date|euro if s.amount_to_date else '–' }}</td>
+        <td>{{ m.pill(s.status) }}</td>
+      </tr>
+      {% endfor %}
+    </table></div>
+    <p class="small" style="margin-bottom:0"><a href="{{ url_for('admin.families', sort='rueckstand', jahr=year, kita=kita.id if kita else None, gruppe=tag.id if tag else None) }}">Alle Familien nach Rückstand →</a></p>
+    {% else %}<p class="muted">Niemand im Rückstand. 🎉</p>{% endif %}
+  </div>
   <div class="card">
     <h2>Familien nach Status</h2>
     <div class="chart-box sm"><canvas id="status"></canvas></div>
     <div style="margin-top:.75rem">{{ m.legend() }}</div>
   </div>
-  <div class="card">
-    <h2>Größter Rückstand</h2>
-    {% if worst %}
-    <div class="table-wrap"><table>
-      <tr><th>Familie</th>{{ m.tags_th() }}<th class="num">Soll bisher</th><th class="num">Ist</th><th class="num">Diff.</th></tr>
-      {% for s in worst %}
-      <tr class="st-{{ s.status }}">
-        <td><a href="{{ url_for('admin.family', fid=s.family.id) }}">{{ s.family.name }}</a></td>{{ m.tags_td(s.family) }}
-        <td class="num">{{ s.target_to_date|hours }}</td><td class="num">{{ s.total|hours }}</td>
-        <td class="num"><b>{{ s.diff|hours(sign=true) }}</b></td>
-      </tr>
-      {% endfor %}
-    </table></div>
-    {% else %}<p class="muted">Niemand im Rückstand. 🎉</p>{% endif %}
+</div>
+
+<div class="card" style="padding:0">
+  <div class="row" style="padding:1rem 1rem .5rem">
+    <h2 style="margin:0">Letzte 7 Tage</h2>
+    <span class="small muted">{{ since|d }} – {{ today()|d }}</span>
+    <span class="spacer"></span>
+    <span class="small"><b>{{ recent_sum.approved|hours }} h</b> freigegeben
+      {% if recent_sum.pending %}· <b>{{ recent_sum.pending|hours }} h</b> offen{% endif %}
+      · {{ recent_sum.families }} Familie{{ 'n' if recent_sum.families != 1 }}</span>
   </div>
+  <div class="table-wrap"><table>
+    <tr><th>Datum</th><th>Familie</th>{{ m.tags_th() }}{% if per_kita|length > 1 %}<th>Kita</th>{% endif %}
+      <th class="num">Std.</th><th>Tätigkeit</th><th>Status</th></tr>
+    {% for e in recent %}
+    <tr>
+      <td class="nowrap">{{ e.work_date|d }}</td>
+      <td><a href="{{ url_for('admin.family', fid=e.family.id) }}">{{ e.family.name }}</a></td>{{ m.tags_td(e.family) }}
+      {% if per_kita|length > 1 %}<td class="small">{{ e.family.kita.name }}</td>{% endif %}
+      <td class="num"><b>{{ e.hours|hours }}</b></td>
+      <td>{{ e.description }}{% if e.person %} <span class="small muted">({{ e.person }})</span>{% endif %}</td>
+      <td>{% if e.status == 'pending' %}<a href="{{ url_for('admin.approvals') }}">{{ m.entry_pill(e) }}</a>{% else %}{{ m.entry_pill(e) }}{% endif %}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="{{ 5 + (1 if has_tags else 0) + (1 if per_kita|length > 1 else 0) }}" class="muted">In den letzten 7 Tagen wurden keine Stunden eingetragen.</td></tr>
+    {% endfor %}
+  </table></div>
+  {% if recent|length >= 200 %}<p class="small muted" style="padding:0 1rem">Es werden die neuesten 200 Einträge angezeigt.</p>{% endif %}
 </div>
 
 {% if per_kita|length > 1 %}
