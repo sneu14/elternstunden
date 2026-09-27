@@ -1,0 +1,96 @@
+{# SPDX-License-Identifier: GPL-2.0-only · Copyright (C) 2026 Sebastian Neu -#}
+{% extends "admin/base.html" %}
+{% import "admin/_macros.html" as m with context %}
+{% block title %}CSV-Import{% endblock %}
+{% block content %}
+<h1>Stunden aus CSV importieren</h1>
+
+{% if not res %}
+<div class="grid grid-2">
+  <form method="post" enctype="multipart/form-data" class="card">
+    {{ m.csrf() }}
+    <h2>1. Datei auswählen</h2>
+    <input type="file" name="file" accept=".csv,.txt,text/csv" required>
+    {% if kitas|length > 1 %}
+    <label>Familien suchen in</label>
+    <select name="kita_id">
+      <option value="">allen Kitas</option>
+      {% for k in kitas %}<option value="{{ k.id }}" {{ 'selected' if kita_id == k.id }}>{{ k.name }}</option>{% endfor %}
+    </select>
+    <p class="small muted" style="margin:.2rem 0 0">Nötig, wenn es denselben Familiennamen in mehreren Kitas gibt.</p>
+    {% endif %}
+    <label>Importierte Stunden</label>
+    <label class="check"><input type="radio" name="approve" value="1" {{ 'checked' if approve }}> direkt freigeben (zählen sofort)</label>
+    <label class="check"><input type="radio" name="approve" value="0" {{ 'checked' if not approve }}> als offen importieren (unter „Freigaben“ prüfen)</label>
+    <p><button name="action" value="preview">Vorschau anzeigen</button></p>
+    <p class="small muted" style="margin-bottom:0">Es wird noch nichts gespeichert – zuerst erscheint eine Vorschau.</p>
+  </form>
+
+  <div class="card">
+    <h2>Aufbau der Datei</h2>
+    <p class="small">Eine Zeile pro Eintrag, Spalten in dieser Reihenfolge:</p>
+    <div class="table-wrap"><table class="small">
+      <tr><th>Familienname</th><th>Datum</th><th>Stunden</th><th>Tätigkeit</th></tr>
+      <tr><td>Müller</td><td>14.09.2026</td><td>2,5</td><td>Gartenaktion</td></tr>
+      <tr><td>Schmidt</td><td>20.09.2026</td><td>1</td><td>Kuchen für das Sommerfest</td></tr>
+    </table></div>
+    <ul class="small" style="padding-left:1.1rem">
+      <li>Trennzeichen <b>Semikolon</b>, Komma oder Tabulator – wird automatisch erkannt (Excel: „CSV (Trennzeichen-getrennt)“).</li>
+      <li>Eine <b>Kopfzeile</b> ist erlaubt und wird übersprungen.</li>
+      <li><b>Familienname</b> muss genau so geschrieben sein wie in der Familienliste (Groß-/Kleinschreibung egal).</li>
+      <li><b>Datum</b> als TT.MM.JJJJ, <b>Stunden</b> als 2,5 oder 2.5 oder 1:30 (max. 24).</li>
+      <li>Einträge, die es mit gleicher Familie, gleichem Datum, gleichen Stunden und gleicher Tätigkeit schon gibt, werden übersprungen – ein versehentlich doppelter Import ist also unschädlich.</li>
+    </ul>
+    <p><a class="btn sec sm" href="{{ url_for('admin.csv_import_template') }}">Vorlage herunterladen</a></p>
+  </div>
+</div>
+
+{% else %}
+<div class="card">
+  <h2>2. Vorschau: {{ filename }}</h2>
+  <div class="kpis">
+    <div class="kpi"><div class="v" style="color:var(--green)">{{ res.valid|length }}</div><div class="l">werden importiert
+      ({{ res.valid|sum(attribute='hours')|hours }} h)</div></div>
+    <div class="kpi"><div class="v" style="color:var(--neutral)">{{ res.duplicates|length }}</div><div class="l">bereits vorhanden / doppelt</div></div>
+    <div class="kpi"><div class="v" style="color:var(--red)">{{ res.errors|length }}</div><div class="l">fehlerhaft (werden übersprungen)</div></div>
+  </div>
+  <p class="small muted">Erkannt: {{ res.encoding }}, Trennzeichen {{ res.delimiter_label }}{% if res.header_skipped %}, Kopfzeile übersprungen{% endif %}.
+    Importiert wird {{ 'freigegeben' if approve else 'als offen zur Freigabe' }}.</p>
+
+  <form method="post" class="row">
+    {{ m.csrf() }}
+    <input type="hidden" name="digest" value="{{ digest }}">
+    <input type="hidden" name="kita_id" value="{{ kita_id or '' }}">
+    <input type="hidden" name="approve" value="{{ '1' if approve else '0' }}">
+    {% if res.valid %}
+    <button class="ok" name="action" value="import"
+            onclick="return confirm('{{ res.valid|length }} Einträge importieren?')">{{ res.valid|length }} Einträge importieren</button>
+    {% endif %}
+    <a class="btn sec" href="{{ url_for('admin.csv_import') }}">Andere Datei wählen</a>
+  </form>
+  {% if res.errors %}<p class="small" style="color:var(--red)">Fehlerhafte Zeilen werden nicht importiert. Am besten in der Datei korrigieren und erneut hochladen –
+    bereits importierte Zeilen werden dann automatisch als „bereits vorhanden“ übersprungen.</p>{% endif %}
+</div>
+
+<div class="card" style="padding:0">
+  <div class="table-wrap"><table>
+    <tr><th class="num">Zeile</th><th>Familie</th><th>Datum</th><th class="num">Std.</th><th>Tätigkeit</th><th>Ergebnis</th></tr>
+    {% for r in res.rows %}
+    <tr class="{{ 'st-red' if r.error else ('st-neutral' if r.duplicate else 'st-green') }}">
+      <td class="num muted">{{ r.line }}</td>
+      <td>{% if r.family %}<a href="{{ url_for('admin.family', fid=r.family.id) }}">{{ r.family.name }}</a> {{ m.tags(r.family) }}
+          {% if kitas|length > 1 %}<div class="small muted">{{ r.family.kita.name }}</div>{% endif %}
+          {% else %}{{ r.name or r.raw[0] }}{% endif %}</td>
+      <td class="nowrap">{{ r.work_date|d if r.work_date else (r.raw[1] if r.raw|length > 1 else '') }}</td>
+      <td class="num">{{ r.hours|hours if r.hours else (r.raw[2] if r.raw|length > 2 else '') }}</td>
+      <td>{{ r.description }}</td>
+      <td class="small">{% if r.error %}<b style="color:var(--red)">{{ r.error }}</b>
+        {% elif r.duplicate %}übersprungen: {{ r.duplicate }}{% else %}<span style="color:var(--green)">✓ wird importiert</span>{% endif %}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="muted">Keine Datenzeilen gefunden.</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+{% endif %}
+{% endblock %}

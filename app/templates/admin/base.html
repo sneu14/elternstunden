@@ -20,6 +20,7 @@
     <a href="{{ url_for('admin.approvals') }}" class="{{ 'active' if ep == 'admin.approvals' }}">Freigaben
       {% if pending_count %}<span class="badge">{{ pending_count }}</span>{% endif %}</a>
     <a href="{{ url_for('admin.entry_new') }}" class="{{ 'active' if ep == 'admin.entry_new' }}">+ Stunden</a>
+    <a href="{{ url_for('admin.csv_import') }}" class="{{ 'active' if ep.startswith('admin.csv_import') }}">Import</a>
     <a href="{{ url_for('admin.kitas') }}" class="{{ 'active' if ep == 'admin.kitas' }}">Kitas</a>
     <a href="{{ url_for('admin.settings') }}" class="{{ 'active' if ep == 'admin.settings' }}">Einstellungen</a>
     <a href="{{ url_for('admin.mail') }}" class="{{ 'active' if ep == 'admin.mail' }}">E-Mail</a>

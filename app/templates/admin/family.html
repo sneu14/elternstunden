@@ -90,7 +90,7 @@
       <td class="num"><b>{{ e.hours|hours }}</b></td>
       <td>{{ e.description }}{% if e.person %}<div class="small muted">{{ e.person }}</div>{% endif %}
           {% if e.review_note %}<div class="small" style="color:var(--red)">{{ e.review_note }}</div>{% endif %}</td>
-      <td class="small muted hide-sm">{{ 'Eltern' if e.source == 'family' else 'Admin' }}, {{ e.created_at.strftime('%d.%m.%y') }}
+      <td class="small muted hide-sm">{{ {'family': 'Eltern', 'import': 'CSV-Import'}.get(e.source, 'Admin') }}, {{ e.created_at.strftime('%d.%m.%y') }}
           {% if e.reviewed_by %}<br>geprüft: {{ e.reviewed_by }}{% endif %}</td>
       <td>{{ m.entry_pill(e) }}</td>
       <td class="nowrap right">

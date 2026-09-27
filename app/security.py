@@ -63,8 +63,11 @@ def clear(key):
 
 
 def cleanup(max_age=86400):
-    """Alte Ereignisse löschen (wird gelegentlich aufgerufen)."""
-    RateEvent.query.filter(RateEvent.ts < utcnow() - timedelta(seconds=max_age)).delete(synchronize_session=False)
+    """Alte Ereignisse und nicht abgeschlossene CSV-Importe löschen (wird alle 6 Stunden aufgerufen)."""
+    from .models import Asset
+    cutoff = utcnow() - timedelta(seconds=max_age)
+    RateEvent.query.filter(RateEvent.ts < cutoff).delete(synchronize_session=False)
+    Asset.query.filter(Asset.key.like("import-%"), Asset.updated_at < cutoff).delete(synchronize_session=False)
     db.session.commit()
 
 

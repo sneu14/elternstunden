@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 Sebastian Neu
 import csv
+import hashlib
 import hmac
 import io
 import re
@@ -14,7 +15,7 @@ from sqlalchemy import func
 from .calc import (STATUS, active_families, available_years, compute_status, compute_statuses, default_start,
                    families_for_year, monthly_series, period_for, school_year_label, year_start)
 from .mailer import error_text, render_status_mail, send_monthly, send_status_mail, smtp_send
-from .models import TAG_PALETTE, AdminUser, Family, Kita, KitaPeriod, KitaYear, MailLog, Tag, WorkEntry, db, utcnow
+from .models import TAG_PALETTE, AdminUser, Asset, Family, Kita, KitaPeriod, KitaYear, MailLog, Tag, WorkEntry, db, utcnow
 from .qr import login_url, qr_inline, qr_svg
 from .security import (RateLimited, check_and_record, clear, client_ip, dummy_password_check, is_limited, minutes,
                        password_fingerprint, record, safe_admin_path)
@@ -508,6 +509,68 @@ def approvals_bulk():
     _review(entries, status)
     flash(f"{len(entries)} Einträge {'freigegeben' if status == WorkEntry.APPROVED else 'abgelehnt'}.", "ok")
     return redirect(url_for("admin.approvals"))
+
+
+# ---------------------------------------------------------------- CSV-Import
+
+def _import_key():
+    return f"import-{g.admin.id}"
+
+
+@bp.route("/import", methods=["GET", "POST"])
+@login_required
+def csv_import():
+    from .importer import MAX_BYTES, import_rows, parse_csv
+    kitas = Kita.query.order_by(Kita.name).all()
+    kita_id = request.form.get("kita_id", type=int) or None
+    approve = request.form.get("approve", "1") == "1"
+    action = request.form.get("action")
+
+    if request.method == "POST" and action == "preview":
+        file = request.files.get("file")
+        if not file or not file.filename:
+            flash("Bitte eine CSV-Datei auswählen.", "error")
+            return redirect(url_for("admin.csv_import"))
+        data = file.read(MAX_BYTES + 1)
+        res = parse_csv(data, kita_id)
+        if res.fatal:
+            flash(res.fatal, "error")
+            return redirect(url_for("admin.csv_import"))
+        # Datei bis zur Bestätigung zwischenspeichern (pro Admin, wird beim Import gelöscht)
+        asset = db.session.get(Asset, _import_key()) or Asset(key=_import_key(), mimetype="text/csv")
+        asset.data, asset.updated_at = data, utcnow()
+        db.session.add(asset)
+        db.session.commit()
+        return render_template("admin/import.html", res=res, kitas=kitas, kita_id=kita_id, approve=approve,
+                               digest=hashlib.sha256(data).hexdigest(), filename=file.filename)
+
+    if request.method == "POST" and action == "import":
+        asset = db.session.get(Asset, _import_key())
+        if not asset or hashlib.sha256(asset.data).hexdigest() != request.form.get("digest"):
+            flash("Die Vorschau ist nicht mehr aktuell. Bitte die Datei erneut hochladen.", "error")
+            return redirect(url_for("admin.csv_import"))
+        res = parse_csv(asset.data, kita_id)
+        n = import_rows(res, g.admin.username, approve=approve)
+        db.session.delete(asset)
+        db.session.commit()
+        skipped = len(res.rows) - n
+        flash(f"{n} Einträge importiert{' und freigegeben' if approve else ' (zur Freigabe)'}"
+              f"{f', {skipped} Zeilen übersprungen' if skipped else ''}.", "ok")
+        current_app.logger.info("CSV-Import durch %s: %s Einträge", g.admin.username, n)
+        return redirect(url_for("admin.families") if approve else url_for("admin.approvals"))
+
+    return render_template("admin/import.html", res=None, kitas=kitas, kita_id=kita_id, approve=True)
+
+
+@bp.get("/import/vorlage.csv")
+@login_required
+def csv_import_template():
+    fams = [f.name for f in active_families()[:2]] or ["Müller", "Schmidt"]
+    lines = ["Familienname;Datum;Stunden;Tätigkeit",
+             f"{fams[0]};{date.today().replace(day=1).strftime('%d.%m.%Y')};2,5;Gartenaktion",
+             f"{fams[-1]};{date.today().strftime('%d.%m.%Y')};1;Kuchen für das Sommerfest"]
+    return Response("\ufeff" + "\r\n".join(lines) + "\r\n", mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=stunden_import_vorlage.csv"})
 
 
 # ---------------------------------------------------------------- Kitas

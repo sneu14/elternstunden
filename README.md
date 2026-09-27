@@ -19,6 +19,24 @@ Python/Flask-Anwendung mit PostgreSQL. Läuft komplett per Docker Compose inklus
 * **Auswahl des Kita-Jahres:** Übersicht, Familienliste, CSV-Export und Familienansicht haben eine Jahresauswahl. In vergangenen Jahren erscheinen auch inzwischen ausgeschiedene (inaktive) Familien, sofern sie damals Mitglied waren oder Stunden hatten.
 * **Ist** = nur **freigegebene** Stunden. Von Eltern eingereichte Stunden sind zunächst „offen“. Vom Admin erfasste Stunden gelten sofort als freigegeben.
 
+### CSV-Import von Stunden
+
+Unter **Admin → Import** lassen sich viele Stunden auf einmal übernehmen, z. B. nach einem Aktionstag. Aufbau der Datei, eine Zeile pro Eintrag:
+
+```
+Familienname;Datum;Stunden;Tätigkeit
+Müller;14.09.2026;2,5;Gartenaktion
+Schmidt;20.09.2026;1;Kuchen für das Sommerfest
+```
+
+* Trennzeichen (Semikolon, Komma, Tabulator) und Kodierung (UTF-8 oder Windows-1252 aus Excel) werden automatisch erkannt, eine Kopfzeile wird übersprungen.
+* Stunden als `2,5`, `2.5` oder `1:30`; Datum als `TT.MM.JJJJ`. Der Familienname muss wie in der Familienliste geschrieben sein (Groß-/Kleinschreibung egal).
+* Zuerst erscheint eine **Vorschau** mit dem Ergebnis jeder Zeile. Erst nach Bestätigung wird gespeichert.
+* Fehlerhafte Zeilen (unbekannte Familie, ungültiges Datum usw.) werden übersprungen und in der Vorschau erklärt.
+* Einträge, die es schon gibt (gleiche Familie, gleiches Datum, gleiche Stunden, gleiche Tätigkeit), werden übersprungen. Eine korrigierte Datei kann also einfach erneut importiert werden.
+* Importierte Stunden werden direkt freigegeben oder wahlweise als „offen“ unter **Freigaben** zur Prüfung abgelegt.
+* Gibt es denselben Familiennamen in mehreren Kitas, beim Upload die Kita auswählen.
+
 ### Gruppen
 
 Familien lassen sich einer oder mehreren **Gruppen** zuordnen, z. B. „Gartengruppe“, „Vorstand“ oder „Elternbeirat“. Jede Gruppe hat einen Namen, eine Farbe und optional eine Beschreibung.

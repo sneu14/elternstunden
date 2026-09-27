@@ -3,7 +3,8 @@
 {% import "admin/_macros.html" as m with context %}
 {% block title %}Stunden erfassen{% endblock %}
 {% block content %}
-<h1>{{ 'Eintrag bearbeiten' if e.id else 'Stunden erfassen' }}</h1>
+<div class="row" style="margin-bottom:.75rem"><h1 style="margin:0">{{ 'Eintrag bearbeiten' if e.id else 'Stunden erfassen' }}</h1>
+  <span class="spacer"></span>{% if not e.id %}<a class="btn sec sm" href="{{ url_for('admin.csv_import') }}">Mehrere Einträge per CSV importieren</a>{% endif %}</div>
 <form method="post" class="card" style="max-width:640px">
   {{ m.csrf() }}
   <input type="hidden" name="back" value="{{ request.args.get('back', '') }}">
