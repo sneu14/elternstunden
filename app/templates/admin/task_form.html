@@ -41,7 +41,7 @@
   <label>Nur für Gruppen (optional)</label>
   <div>
     {% for tg in all_tags %}
-      <label class="tag-check"><input type="checkbox" name="tags" value="{{ tg.id }}" {{ 'checked' if tg in t.tags }}> {{ m.tag(tg) }}</label>
+      <label class="tag-check"><input type="checkbox" name="tags" value="{{ tg.id }}" {{ 'checked' if tg.id in selected_tags }}> {{ m.tag(tg) }}</label>
     {% else %}<span class="small muted">Es sind keine Gruppen angelegt.</span>{% endfor %}
   </div>
   <p class="small muted" style="margin:.2rem 0 0">Ohne Auswahl sehen alle Familien die Tätigkeit. Mit Auswahl nur Familien, die mindestens einer dieser Gruppen angehören.</p>

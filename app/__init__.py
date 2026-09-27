@@ -50,6 +50,11 @@ def register_error_handlers(app):
     from flask_wtf.csrf import CSRFError
 
     def render(code, title=None, text=None):
+        if code >= 500:
+            try:  # nach einem DB-Fehler ist die Sitzung unbrauchbar – sonst scheitert auch die Fehlerseite
+                db.session.rollback()
+            except Exception:  # noqa: BLE001
+                pass
         t, x = ERRORS.get(code, ("Fehler", "Es ist ein Fehler aufgetreten."))
         back = "/admin/" if request.path.startswith("/admin") else "/app/"
         return render_template("error.html", code=code, title=title or t, text=text or x, back=back), code

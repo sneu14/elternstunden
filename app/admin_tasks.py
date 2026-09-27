@@ -76,13 +76,19 @@ def tasks():
 @staff_required
 def task_new():
     t = Task(kita_id=request.args.get("kita", type=int))
-    src = db.session.get(Task, request.args.get("von", type=int) or 0)
-    if src and (src.status != Task.DONE or g.admin.is_full_admin):  # als Vorlage kopieren
-        t.title, t.description, t.kita_id = src.title, src.description, src.kita_id
-        t.estimated_hours, t.tags = src.estimated_hours, list(src.tags)
+    selected = set()
+    if request.method == "GET":
+        # Vorlage (⧉ bzw. "ähnliche anlegen") füllt nur das Formular vor. Die Gruppen werden bewusst nicht
+        # an das neue Objekt gehängt – sonst landet es vorzeitig in der DB-Sitzung.
+        src = db.session.get(Task, request.args.get("von", type=int) or 0)
+        if src and (src.status != Task.DONE or g.admin.is_full_admin):
+            t.title, t.description, t.kita_id, t.estimated_hours = src.title, src.description, src.kita_id, src.estimated_hours
+            selected = {tg.id for tg in src.tags}
     if request.method == "POST":
+        selected = set(request.form.getlist("tags", type=int))
         try:
-            _task_from_form(t, request.form)
+            with db.session.no_autoflush:
+                _task_from_form(t, request.form)
             t.created_by = g.admin.username
             db.session.add(t)
             db.session.commit()
@@ -93,7 +99,7 @@ def task_new():
         except FormError as e:
             db.session.rollback()
             flash(str(e), "error")
-    return render_template("admin/task_form.html", t=t, **_form_ctx())
+    return render_template("admin/task_form.html", t=t, selected_tags=selected, **_form_ctx())
 
 
 def _form_ctx():
@@ -107,14 +113,16 @@ def task_edit(tid):
     t = _get_editable(tid)
     if request.method == "POST":
         try:
-            _task_from_form(t, request.form)
+            with db.session.no_autoflush:
+                _task_from_form(t, request.form)
             db.session.commit()
             flash("Tätigkeit gespeichert.", "ok")
             return _back(url_for("admin.tasks"))
         except FormError as e:
             db.session.rollback()
             flash(str(e), "error")
-    return render_template("admin/task_form.html", t=t, **_form_ctx())
+    selected = set(request.form.getlist("tags", type=int)) if request.method == "POST" else {tg.id for tg in t.tags}
+    return render_template("admin/task_form.html", t=t, selected_tags=selected, **_form_ctx())
 
 
 @bp.post("/taetigkeiten/<int:tid>/loeschen")

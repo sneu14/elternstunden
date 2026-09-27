@@ -345,3 +345,37 @@ def test_admin_sets_password_of_other_user(app, admin, worker):
     assert any("eigene Passwort" in f for f in flashes(r))
     assert c.post("/admin/benutzer", data={"action": "set_password", "id": me, "new_password": "x" * 12}).status_code == 403
     assert "Passwort…" in admin.get("/admin/benutzer").data.decode()
+
+
+def test_same_title_with_same_and_different_groups(app, worker):
+    """Regression: gleiche Tätigkeit mehrfach anlegen – auch über die Vorlage mit geänderten Gruppen."""
+    with app.app_context():
+        db.session.add_all([Tag(name="A", color="#ff0000"), Tag(name="B", color="#00ff00")])
+        db.session.commit()
+        a, b = [t.id for t in Tag.query.order_by(Tag.name)]
+    combos = [[a], [a], [b], [a, b], [], [b]]
+    for tags in combos:
+        r = worker.post("/admin/taetigkeiten/neu", data={"title": "Sandkasten", "tags": [str(i) for i in tags], "family_id": ""})
+        assert r.status_code == 302
+    with app.app_context():
+        first = Task.query.order_by(Task.id).first().id
+    # Vorlage öffnen: Gruppen der Vorlage sind vorausgewählt
+    h = worker.get(f"/admin/taetigkeiten/neu?von={first}").data.decode()
+    assert f'name="tags" value="{a}" checked' in h and f'name="tags" value="{b}" checked' not in h
+    # mit Vorlage speichern und dabei Gruppen ändern (vorher 500)
+    for tags in ([b], [], [a, b]):
+        r = worker.post(f"/admin/taetigkeiten/neu?von={first}", data={"title": "Sandkasten", "tags": [str(i) for i in tags],
+                                                                     "family_id": ""})
+        assert r.status_code == 302
+    r = worker.post(f"/admin/taetigkeiten/neu?von={first}", data={"title": "Sandkasten", "tags": [str(b)], "family_id": "1",
+                                                                 "again": "1"})
+    assert r.status_code == 302 and "von=" in r.headers["Location"]
+    with app.app_context():
+        got = [sorted(tg.name for tg in t.tags) for t in Task.query.order_by(Task.id)]
+        assert got == [["A"], ["A"], ["B"], ["A", "B"], [], ["B"], ["B"], [], ["A", "B"], ["B"]]
+        assert Task.query.order_by(Task.id.desc()).first().family_id == 1
+    # Fehler im Formular: Auswahl bleibt erhalten, keine halbe Tätigkeit gespeichert
+    r = worker.post(f"/admin/taetigkeiten/neu?von={first}", data={"title": "", "tags": [str(b)], "family_id": ""})
+    assert r.status_code == 200 and f'name="tags" value="{b}" checked' in r.data.decode()
+    with app.app_context():
+        assert Task.query.count() == 10
