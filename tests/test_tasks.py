@@ -317,7 +317,7 @@ def test_poster_lists_open_tasks_with_qr(app, admin):
     reader = pypdf.PdfReader(io.BytesIO(pdf))
     text = "\n".join(p.extract_text() for p in reader.pages)
     assert len(reader.pages) == 2 and "Offene Tätigkeiten" in text
-    assert "Sandkasten auffüllen" in text and "Hecke schneiden" in text and "nur für: Garten" in text
+    assert "Sandkasten auffüllen" in text and "Hecke schneiden" in text and "nur für:" in text and "Garten" in text
     assert "Schon vergeben" not in text and "Noch frei: 2 Tätigkeiten" in text
     assert "Müller" not in text  # keine Familiennamen
     pdf = admin.get("/admin/aushang.pdf?taetigkeiten=0").data
@@ -379,3 +379,23 @@ def test_same_title_with_same_and_different_groups(app, worker):
     assert r.status_code == 200 and f'name="tags" value="{b}" checked' in r.data.decode()
     with app.app_context():
         assert Task.query.count() == 10
+
+
+def test_poster_task_group_colors(app, admin):
+    """Gruppen der Tätigkeiten erscheinen im Aushang farbig (Chip + Streifen) und mit lesbarer Schrift."""
+    import io
+    import pypdf
+    with app.app_context():
+        g1, g2 = Tag(name="Garten", color="#43a047"), Tag(name="Beirat", color="#fdd835")
+        db.session.add(Task(title="Mit Gruppen", tags=[g1, g2]))
+        db.session.commit()
+        assert g1.text_color == "#ffffff" and g2.text_color == "#000000"  # volle Hex-Form (ReportLab)
+    pdf = admin.get("/admin/aushang.pdf").data
+    page = pypdf.PdfReader(io.BytesIO(pdf)).pages[1]
+    text = page.extract_text()
+    assert "Garten" in text and "Beirat" in text and "nur für:" in text
+    content = page.get_contents().get_data().decode("latin-1")
+    # Füllfarben der Gruppen kommen im Seiteninhalt vor (RGB 0..1)
+    assert ".262745 .627451 .278431 rg" in content  # #43a047
+    assert ".992157 .847059 .207843 rg" in content  # #fdd835
+    assert "1 1 1 rg" in content  # weiße Schrift auf dem grünen Chip

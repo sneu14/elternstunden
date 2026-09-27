@@ -302,6 +302,13 @@ def _task_pages(c, kita, tasks, base_url):
             y = header(False)
         c.setFillColor(HexColor("#f3f5f8"))
         c.roundRect(M, y - row_h + 2 * mm, bw, row_h - 3 * mm, 3 * mm, fill=1, stroke=0)
+        if t.tags:  # Farbstreifen links im Kasten, in den Farben der Gruppen untereinander aufgeteilt
+            top, bottom = y - 3 * mm, y - row_h + 4 * mm
+            sh = (top - bottom) / len(t.tags)
+            for i, tg in enumerate(t.tags):
+                c.setFillColor(HexColor(tg.color))
+                c.roundRect(M + 1.5 * mm, top - (i + 1) * sh, 2 * mm, sh - (0.6 * mm if i < len(t.tags) - 1 else 0),
+                            1 * mm, fill=1, stroke=0)
         renderPDF.draw(_qr(f"{base_url}/app/taetigkeiten/{t.id}", qr), c, W - M - qr - 3 * mm, y - row_h + 3.5 * mm)
         tx, tw = M + 5 * mm, bw - qr - 14 * mm
         title = t.title
@@ -311,10 +318,23 @@ def _task_pages(c, kita, tasks, base_url):
             meta.append(f"ca. {fmt_h(t.estimated_hours)} h")
         if t.due_date:
             meta.append(f"bis {t.due_date.strftime('%d.%m.%Y')}")
-        if t.tags:
-            meta.append("nur für: " + ", ".join(tg.name for tg in t.tags))
+        mx = tx
         if meta:
-            _text(c, tx, y - 11.5 * mm, "  ·  ".join(meta), 9, "Helvetica-Bold", primary)
+            line = "  ·  ".join(meta)
+            _text(c, tx, y - 11.5 * mm, line, 9, "Helvetica-Bold", primary)
+            mx += c.stringWidth(line, "Helvetica-Bold", 9) + 4 * mm
+        if t.tags:  # Gruppen als farbige Chips wie in der App
+            _text(c, mx, y - 11.5 * mm, "nur für:", 8.5, "Helvetica", HexColor("#555555"))
+            mx += c.stringWidth("nur für:", "Helvetica", 8.5) + 2 * mm
+            for tg in t.tags:
+                cw = c.stringWidth(tg.name, "Helvetica-Bold", 8) + 5 * mm
+                if mx + cw > tx + tw:  # kein Platz mehr: Rest zusammenfassen
+                    _text(c, mx, y - 11.5 * mm, f"+{len(t.tags) - t.tags.index(tg)}", 8.5, "Helvetica-Bold", HexColor("#555555"))
+                    break
+                c.setFillColor(HexColor(tg.color))
+                c.roundRect(mx, y - 13 * mm, cw, 4.6 * mm, 2.3 * mm, fill=1, stroke=0)
+                _text(c, mx + cw / 2, y - 11.6 * mm, tg.name, 8, "Helvetica-Bold", HexColor(tg.text_color), "center")
+                mx += cw + 1.5 * mm
         if t.description:
             lines = simpleSplit(t.description.replace("\n", " "), "Helvetica", 8.5, tw)[:3]
             ly = y - 16 * mm

@@ -42,7 +42,7 @@ def test_tags_shown_in_lists_and_filter(app, admin):
         fam.tags.append(t)
         db.session.commit()
         tid = t.id
-    chip = 'class="tag" style="background:#1e88e5;color:#fff"'
+    chip = 'class="tag" style="background:#1e88e5;color:#ffffff"'
     for url in ["/admin/familien", "/admin/", "/admin/familien/1", "/admin/familien/1/bearbeiten"]:
         assert chip in admin.get(url).data.decode(), url
     h = admin.get(f"/admin/familien?gruppe={tid}").data.decode()
@@ -99,7 +99,7 @@ def test_tag_xss_and_contrast(app, admin):
     admin.post("/admin/einstellungen", data={"action": "tag_save", "tag_name": "<b>x</b>", "tag_color": "#fdd835"})
     with app.app_context():
         t = Tag.query.one()
-        assert t.text_color == "#000"  # heller Hintergrund -> schwarze Schrift
+        assert t.text_color == "#000000"  # heller Hintergrund -> schwarze Schrift
         fam = db.session.get(Family, 1)
         fam.tags.append(t)
         db.session.commit()

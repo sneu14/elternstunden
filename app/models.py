@@ -214,9 +214,9 @@ class Tag(db.Model):
         try:
             r, g, b = (int(self.color[i:i + 2], 16) / 255 for i in (1, 3, 5))
         except (TypeError, ValueError):
-            return "#fff"
+            return "#ffffff"
         lum = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4  # noqa: E731
-        return "#000" if 0.2126 * lum(r) + 0.7152 * lum(g) + 0.0722 * lum(b) > 0.4 else "#fff"
+        return "#000000" if 0.2126 * lum(r) + 0.7152 * lum(g) + 0.0722 * lum(b) > 0.4 else "#ffffff"
 
 
 class Family(db.Model):
