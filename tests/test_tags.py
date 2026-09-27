@@ -120,3 +120,64 @@ def test_csv_formula_injection(app, admin):
         db.session.commit()
     csv = admin.get("/admin/familien/export.csv").data.decode("utf-8-sig")
     assert ";'=HYPERLINK(1);" in csv
+
+
+def _setup_two_groups(app):
+    from datetime import date
+    from app.models import WorkEntry
+    with app.app_context():
+        garten, vorstand = Tag(name="Garten", color="#43a047"), Tag(name="Vorstand", color="#1e88e5")
+        mueller, schmidt = db.session.get(Family, 1), db.session.get(Family, 2)
+        mueller.tags.append(garten)
+        schmidt.tags.append(vorstand)
+        db.session.add_all([
+            WorkEntry(family=mueller, work_date=date.today(), hours=1, description="Hecke", status="pending"),
+            WorkEntry(family=schmidt, work_date=date.today(), hours=2, description="Protokoll", status="pending"),
+        ])
+        db.session.commit()
+        return garten.id, vorstand.id
+
+
+def test_groups_in_own_column(app, admin):
+    # ohne Gruppen keine (leere) Spalte
+    assert '<th class="tags-col">Gruppen</th>' not in admin.get("/admin/familien").data.decode()
+    _setup_two_groups(app)
+    from app.calc import period_for
+    with app.app_context():
+        last_year = period_for(db.session.get(Family, 1).kita).year - 1
+    for url in ["/admin/familien", "/admin/freigaben", f"/admin/?jahr={last_year}"]:  # Vorjahr: Rückstand vorhanden
+        h = admin.get(url).data.decode()
+        assert '<th class="tags-col">Gruppen</th>' in h, url
+        # Chip steht in eigener Zelle, nicht mehr neben dem Namen
+        assert re.search(r'<td class="tags-col"><span class="tags"><span class="tag"[^>]*>Garten</span>', h), url
+    admin.post("/admin/familien/1/mail")
+    assert '<td class="tags-col"><span class="tags">' in admin.get("/admin/mail").data.decode()
+    # Familie ohne Gruppe: leere Zelle, damit die Spalten ausgerichtet bleiben
+    with app.app_context():
+        fam = db.session.get(Family, 2)
+        fam.tags = []
+        db.session.commit()
+    assert '<td class="tags-col"></td>' in admin.get("/admin/familien").data.decode()
+
+
+def test_approvals_group_filter(app, admin):
+    garten, vorstand = _setup_two_groups(app)
+    h = admin.get(f"/admin/freigaben?gruppe={garten}").data.decode()
+    assert "Hecke" in h and "Protokoll" not in h and "1 von 2 offenen Einträgen" in h
+    assert 'name="gruppe"' in h and f'<option value="{garten}" selected' in h
+    h = admin.get("/admin/freigaben").data.decode()
+    assert "Hecke" in h and "Protokoll" in h
+
+
+def test_approve_keeps_group_filter(app, admin):
+    from app.models import WorkEntry
+    garten, _ = _setup_two_groups(app)
+    with app.app_context():
+        eid = WorkEntry.query.filter_by(description="Hecke").one().id
+    back = f"/admin/freigaben?gruppe={garten}"
+    r = admin.post(f"/admin/eintraege/{eid}/status", data={"action": "approve", "back": back})
+    assert r.headers["Location"] == back
+    r = admin.post("/admin/freigaben/sammel", data={"ids": [str(eid)], "action": "approve", "back": back})
+    assert r.headers["Location"] == back
+    r = admin.post("/admin/freigaben/sammel", data={"ids": ["1"], "action": "approve", "back": "https://evil.example/"})
+    assert r.headers["Location"] == "/admin/freigaben"  # kein Open Redirect

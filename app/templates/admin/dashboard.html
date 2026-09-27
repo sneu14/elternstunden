@@ -45,10 +45,10 @@
     <h2>Größter Rückstand</h2>
     {% if worst %}
     <div class="table-wrap"><table>
-      <tr><th>Familie</th><th class="num">Soll bisher</th><th class="num">Ist</th><th class="num">Diff.</th></tr>
+      <tr><th>Familie</th>{{ m.tags_th() }}<th class="num">Soll bisher</th><th class="num">Ist</th><th class="num">Diff.</th></tr>
       {% for s in worst %}
       <tr class="st-{{ s.status }}">
-        <td><a href="{{ url_for('admin.family', fid=s.family.id) }}">{{ s.family.name }}</a> {{ m.tags(s.family) }}</td>
+        <td><a href="{{ url_for('admin.family', fid=s.family.id) }}">{{ s.family.name }}</a></td>{{ m.tags_td(s.family) }}
         <td class="num">{{ s.target_to_date|hours }}</td><td class="num">{{ s.done|hours }}</td>
         <td class="num"><b>{{ s.diff|hours(sign=true) }}</b></td>
       </tr>

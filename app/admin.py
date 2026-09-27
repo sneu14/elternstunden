@@ -55,6 +55,7 @@ def _start_session(user):
 def inject():
     ctx = {"STATUS": STATUS}
     if getattr(g, "admin", None):
+        ctx["has_tags"] = db.session.query(Tag.id).first() is not None
         ctx["pending_count"] = WorkEntry.query.filter_by(status=WorkEntry.PENDING).count()
     return ctx
 
@@ -476,11 +477,16 @@ def _review(entries, status, note=None):
 @bp.get("/freigaben")
 @login_required
 def approvals():
-    entries = (WorkEntry.query.filter_by(status=WorkEntry.PENDING)
-               .join(Family).order_by(WorkEntry.created_at).all())
-    recent = (WorkEntry.query.filter(WorkEntry.status != WorkEntry.PENDING, WorkEntry.source == "family")
-              .order_by(WorkEntry.reviewed_at.desc()).limit(15).all())
-    return render_template("admin/approvals.html", entries=entries, recent=recent)
+    tag_id, tag, tags = _tag_filter()
+    pending = WorkEntry.query.filter_by(status=WorkEntry.PENDING).join(Family)
+    recent = WorkEntry.query.filter(WorkEntry.status != WorkEntry.PENDING, WorkEntry.source == "family").join(Family)
+    total_pending = pending.count()
+    if tag_id:
+        pending = pending.filter(Family.tags.any(Tag.id == tag_id))
+        recent = recent.filter(Family.tags.any(Tag.id == tag_id))
+    return render_template("admin/approvals.html", entries=pending.order_by(WorkEntry.created_at).all(),
+                           recent=recent.order_by(WorkEntry.reviewed_at.desc()).limit(15).all(),
+                           tags=tags, tag=tag, total_pending=total_pending)
 
 
 @bp.post("/eintraege/<int:eid>/status")
@@ -504,11 +510,11 @@ def approvals_bulk():
     status = {"approve": WorkEntry.APPROVED, "reject": WorkEntry.REJECTED}.get(action)
     if not ids or not status:
         flash("Keine Einträge ausgewählt.", "error")
-        return redirect(url_for("admin.approvals"))
+        return _back(url_for("admin.approvals"))
     entries = WorkEntry.query.filter(WorkEntry.id.in_(ids), WorkEntry.status == WorkEntry.PENDING).all()
     _review(entries, status)
     flash(f"{len(entries)} Einträge {'freigegeben' if status == WorkEntry.APPROVED else 'abgelehnt'}.", "ok")
-    return redirect(url_for("admin.approvals"))
+    return _back(url_for("admin.approvals"))
 
 
 # ---------------------------------------------------------------- CSV-Import

@@ -36,14 +36,15 @@
 <div class="card" style="padding:0">
 <div class="table-wrap"><table>
   <tr>
-    <th>Familie</th><th class="hide-sm">Kita</th>
+    <th>Familie</th>{{ m.tags_th() }}<th class="hide-sm">Kita</th>
     <th class="num">Jahressoll</th><th class="num">Soll bisher</th><th class="num">Geleistet</th>
     <th class="num hide-sm">Offen</th><th class="num">Differenz</th><th class="num" title="Betrag für die bis heute fehlenden Stunden">Betrag bisher</th><th>Status</th>
   </tr>
   {% for s in statuses %}
   <tr class="st-{{ s.status }} {{ 'inactive' if not s.family.active }}">
-    <td><a href="{{ url_for('admin.family', fid=s.family.id, jahr=year) }}"><b>{{ s.family.name }}</b></a> {{ m.tags(s.family) }}
+    <td><a href="{{ url_for('admin.family', fid=s.family.id, jahr=year) }}"><b>{{ s.family.name }}</b></a>
       {% if s.family.children %}<div class="small muted">{{ s.family.children }}</div>{% endif %}</td>
+    {{ m.tags_td(s.family) }}
     <td class="hide-sm">{{ s.family.kita.name }}</td>
     <td class="num">{{ s.yearly_target|hours }}</td>
     <td class="num">{{ s.target_to_date|hours }}</td>
@@ -54,7 +55,7 @@
     <td>{{ m.pill(s.status) }}</td>
   </tr>
   {% else %}
-  <tr><td colspan="9" class="muted">Keine Familien gefunden.</td></tr>
+  <tr><td colspan="{{ 10 if has_tags else 9 }}" class="muted">Keine Familien gefunden.</td></tr>
   {% endfor %}
 </table></div>
 </div>

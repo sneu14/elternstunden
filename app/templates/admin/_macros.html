@@ -43,6 +43,10 @@
   {% if f.tags %}<span class="tags">{% for t in f.tags %}{{ tag(t) }}{% endfor %}</span>{% endif %}
 {%- endmacro %}
 
+{# Eigene Spalte für Gruppen, damit die Farben in allen Zeilen untereinander stehen #}
+{% macro tags_th() -%}{% if has_tags %}<th class="tags-col">Gruppen</th>{% endif %}{%- endmacro %}
+{% macro tags_td(f) -%}{% if has_tags %}<td class="tags-col">{% if f %}{{ tags(f) }}{% endif %}</td>{% endif %}{%- endmacro %}
+
 {% macro tag_filter(tags, current) -%}
   {% if tags %}
   <form method="get" class="row">

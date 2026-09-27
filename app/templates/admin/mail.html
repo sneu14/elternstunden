@@ -39,13 +39,13 @@
   </div>
   <p class="small muted" style="margin:0 1rem .5rem">0 = alle Einträge anzeigen.</p>
   <div class="table-wrap"><table class="small">
-    <tr><th>Zeit</th><th>Familie</th><th>Empfänger</th><th>Monat</th><th>Ergebnis</th></tr>
+    <tr><th>Zeit</th><th>Familie</th>{{ m.tags_th() }}<th>Empfänger</th><th>Monat</th><th>Ergebnis</th></tr>
     {% for l in logs %}
     <tr><td class="nowrap">{{ l.sent_at.strftime('%d.%m.%Y %H:%M') }}</td>
-      <td>{% if l.family %}<a href="{{ url_for('admin.family', fid=l.family.id) }}">{{ l.family.name }}</a> {{ m.tags(l.family) }}{% endif %}</td>
+      <td>{% if l.family %}<a href="{{ url_for('admin.family', fid=l.family.id) }}">{{ l.family.name }}</a>{% endif %}</td>{{ m.tags_td(l.family) }}
       <td>{{ l.recipients }}</td><td>{{ l.period_key or ('manuell' if l.manual else '') }}</td>
       <td>{% if l.success %}<span class="pill green">gesendet</span>{% else %}<span class="pill red">Fehler</span> {{ l.error }}{% endif %}</td></tr>
-    {% else %}<tr><td colspan="5" class="muted">Noch keine Mails versendet.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="{{ 6 if has_tags else 5 }}" class="muted">Noch keine Mails versendet.</td></tr>{% endfor %}
   </table></div>
 </div>
 {% endblock %}

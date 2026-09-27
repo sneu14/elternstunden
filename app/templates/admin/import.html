@@ -74,13 +74,14 @@
 
 <div class="card" style="padding:0">
   <div class="table-wrap"><table>
-    <tr><th class="num">Zeile</th><th>Familie</th><th>Datum</th><th class="num">Std.</th><th>Tätigkeit</th><th>Ergebnis</th></tr>
+    <tr><th class="num">Zeile</th><th>Familie</th>{{ m.tags_th() }}<th>Datum</th><th class="num">Std.</th><th>Tätigkeit</th><th>Ergebnis</th></tr>
     {% for r in res.rows %}
     <tr class="{{ 'st-red' if r.error else ('st-neutral' if r.duplicate else 'st-green') }}">
       <td class="num muted">{{ r.line }}</td>
-      <td>{% if r.family %}<a href="{{ url_for('admin.family', fid=r.family.id) }}">{{ r.family.name }}</a> {{ m.tags(r.family) }}
+      <td>{% if r.family %}<a href="{{ url_for('admin.family', fid=r.family.id) }}">{{ r.family.name }}</a>
           {% if kitas|length > 1 %}<div class="small muted">{{ r.family.kita.name }}</div>{% endif %}
           {% else %}{{ r.name or r.raw[0] }}{% endif %}</td>
+      {{ m.tags_td(r.family) }}
       <td class="nowrap">{{ r.work_date|d if r.work_date else (r.raw[1] if r.raw|length > 1 else '') }}</td>
       <td class="num">{{ r.hours|hours if r.hours else (r.raw[2] if r.raw|length > 2 else '') }}</td>
       <td>{{ r.description }}</td>
@@ -88,7 +89,7 @@
         {% elif r.duplicate %}übersprungen: {{ r.duplicate }}{% else %}<span style="color:var(--green)">✓ wird importiert</span>{% endif %}</td>
     </tr>
     {% else %}
-    <tr><td colspan="6" class="muted">Keine Datenzeilen gefunden.</td></tr>
+    <tr><td colspan="{{ 7 if has_tags else 6 }}" class="muted">Keine Datenzeilen gefunden.</td></tr>
     {% endfor %}
   </table></div>
 </div>
