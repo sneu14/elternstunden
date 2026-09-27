@@ -19,6 +19,16 @@
     <div><label>Austritt</label><input type="date" name="exit_date" value="{{ f.exit_date or '' }}"></div>
   </div>
   <p class="small muted">Bei Ein-/Austritt im laufenden Kita-Jahr wird das Soll anteilig pro Monat berechnet (Stichtag 15.).</p>
+  <label>Gruppen</label>
+  <div>
+    {% for t in all_tags %}
+      <label class="tag-check"><input type="checkbox" name="tags" value="{{ t.id }}" {{ 'checked' if t in f.tags }}> {{ m.tag(t) }}</label>
+    {% else %}
+      <span class="small muted">Noch keine Gruppen vorhanden.</span>
+    {% endfor %}
+  </div>
+  <input type="text" name="new_tags" maxlength="300" placeholder="Neue Gruppe(n) anlegen, durch Komma getrennt – z.B. Gartengruppe, Vorstand" style="margin-top:.4rem">
+  <p class="small muted" style="margin:.2rem 0 0">Farben und Namen der Gruppen lassen sich unter <a href="{{ url_for('admin.settings') }}#gruppen">Einstellungen → Gruppen</a> ändern.</p>
   <label>Notiz (intern)</label><textarea name="note">{{ f.note or '' }}</textarea>
   <label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if f.active }}> aktiv</label>
   <label class="check"><input type="checkbox" name="send_mail" value="1" {{ 'checked' if f.send_mail }}> monatliche Status-Mail senden</label>

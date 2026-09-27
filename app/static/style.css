@@ -171,3 +171,10 @@ body.app input, body.app select, body.app textarea { font-size: 16px; } /* verhi
 .privacy-table td:first-child { min-width: 180px; }
 .footer-links { text-align: center; font-size: .85rem; margin: 1rem 0; }
 .footer-links a { color: var(--muted); }
+
+/* Gruppen / Tags */
+.tags { display: inline-flex; flex-wrap: wrap; gap: .25rem; vertical-align: middle; }
+.tag { display: inline-block; padding: .02rem .5rem; border-radius: 999px; font-size: .75rem; font-weight: 600;
+       line-height: 1.5; white-space: nowrap; border: 1px solid rgba(0,0,0,.08); }
+td .tags { margin-top: .15rem; }
+.tag-check { display: inline-flex; align-items: center; gap: .35rem; margin: .2rem .8rem .2rem 0; font-weight: normal; }

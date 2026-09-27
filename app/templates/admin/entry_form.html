@@ -14,7 +14,7 @@
       {% for f in families %}<option value="{{ f.id }}" {{ 'selected' if e.family_id == f.id }}>{{ f.name }}{% if f.children %} ({{ f.children }}){% endif %} – {{ f.kita.name }}</option>{% endfor %}
     </select>
   {% else %}
-    <p><b>{{ e.family.name }}</b> · <span class="pill {{ e.status }}">{{ e.status_label }}</span></p>
+    <p><b>{{ e.family.name }}</b> {{ m.tags(e.family) }} · <span class="pill {{ e.status }}">{{ e.status_label }}</span></p>
   {% endif %}
   <div class="form-grid">
     <div><label>Datum *</label><input type="date" name="work_date" value="{{ request.form.work_date or e.work_date or '' }}" required></div>

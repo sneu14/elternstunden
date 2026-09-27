@@ -19,6 +19,15 @@ Python/Flask-Anwendung mit PostgreSQL. Läuft komplett per Docker Compose inklus
 * **Auswahl des Kita-Jahres:** Übersicht, Familienliste, CSV-Export und Familienansicht haben eine Jahresauswahl. In vergangenen Jahren erscheinen auch inzwischen ausgeschiedene (inaktive) Familien, sofern sie damals Mitglied waren oder Stunden hatten.
 * **Ist** = nur **freigegebene** Stunden. Von Eltern eingereichte Stunden sind zunächst „offen“. Vom Admin erfasste Stunden gelten sofort als freigegeben.
 
+### Gruppen
+
+Familien lassen sich einer oder mehreren **Gruppen** zuordnen, z. B. „Gartengruppe“, „Vorstand“ oder „Elternbeirat“. Jede Gruppe hat einen Namen, eine Farbe und optional eine Beschreibung.
+
+* **Zuordnen:** im Formular der Familie per Häkchen; neue Gruppen lassen sich dort direkt eintippen (durch Komma getrennt) und bekommen automatisch eine freie Farbe.
+* **Verwalten:** unter **Einstellungen → Gruppen** Namen, Farben und Beschreibungen ändern, Gruppen anlegen oder löschen. Beim Löschen einer Gruppe bleiben die Familien erhalten.
+* **Anzeige:** Die farbigen Gruppen-Chips erscheinen in allen Listen: Familienliste, Übersicht, Familienansicht, Freigaben, Stundenerfassung und Mail-Protokoll. Die Schriftfarbe (schwarz/weiß) passt sich automatisch an die Hintergrundfarbe an.
+* **Filtern:** Familienliste, Übersicht, CSV-Export und QR-Druck lassen sich nach Gruppe filtern. Die Übersicht zeigt zusätzlich eine Auswertung „Nach Gruppe“.
+
 ### Logo und Farben
 Unter **Admin → Einstellungen**:
 * **Logo** (PNG, JPEG, GIF, WebP oder SVG, max. 1 MB). Es wird in der Datenbank gespeichert und ist damit im DB-Backup enthalten. Angezeigt wird es in der Kopfzeile des Admins, in der Eltern-App (auch als App-Symbol), auf den QR-Karten, den Anmelde- und Fehlerseiten und in der Monats-Mail. In der Mail wird es direkt eingebettet (nur PNG, JPEG und GIF, weil viele Mailprogramme SVG und WebP nicht anzeigen).
@@ -104,6 +113,16 @@ Stehen `SECRET_KEY`, `POSTGRES_PASSWORD` und `ADMIN_PASSWORD` bereits in `.env`,
 2. Unter **Kitas** das Kontingent, den Start des Kita-Jahres und den Betrag pro fehlender Stunde einstellen. Unter **Einstellungen** bei Bedarf die Farbgrenzen anpassen.
 3. Familien anlegen, danach **Familien → QR-Codes drucken**.
 4. Unter **E-Mail** eine Testmail senden, um die SMTP-Einstellungen zu prüfen.
+
+## Tests
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+pytest tests
+```
+
+Die Tests laufen mit SQLite im Speicher und fangen den Mailversand ab; Docker oder PostgreSQL sind dafür nicht nötig.
 
 ## Nützliche Befehle
 

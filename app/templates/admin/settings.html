@@ -66,6 +66,44 @@
     {{ m.legend() }}
   </div>
 
+  <div class="card" id="gruppen">
+    <h2>Gruppen</h2>
+    <p class="small muted">Familien lassen sich einer oder mehreren Gruppen zuordnen (z.B. „Gartengruppe“, „Vorstand“, „Elternbeirat“).
+      Die Farbe erscheint in allen Listen. Familienliste, Übersicht und CSV-Export lassen sich nach Gruppe filtern.</p>
+    {% if all_tags %}
+    <div class="table-wrap"><table>
+      <tr><th>Farbe</th><th>Name</th><th>Beschreibung</th><th class="num">Familien</th><th></th></tr>
+      {% for t in all_tags %}
+      <tr>
+        <td colspan="3" style="padding:0">
+          <form method="post" class="row" style="padding:.45rem .55rem;flex-wrap:nowrap">
+            {{ m.csrf() }}<input type="hidden" name="tag_id" value="{{ t.id }}">
+            <input type="color" name="tag_color" value="{{ t.color }}" aria-label="Farbe" style="width:44px;height:34px;padding:2px;border:1px solid var(--border);border-radius:6px;flex:none">
+            <input type="text" name="tag_name" value="{{ t.name }}" maxlength="40" required style="max-width:180px">
+            <input type="text" name="tag_description" value="{{ t.description or '' }}" maxlength="200" placeholder="optional">
+            <button class="sec sm" name="action" value="tag_save">Speichern</button>
+          </form>
+        </td>
+        <td class="num"><a href="{{ url_for('admin.families', gruppe=t.id) }}">{{ t.families|length }}</a></td>
+        <td class="right">
+          <form method="post" class="inline" onsubmit="return confirm({{ ('Gruppe ' ~ t.name ~ ' löschen? Die Familien bleiben erhalten.')|tojson|forceescape }})">
+            {{ m.csrf() }}<input type="hidden" name="tag_id" value="{{ t.id }}">
+            <button class="danger sm" name="action" value="tag_delete" title="Gruppe löschen">✗</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </table></div>
+    {% endif %}
+    <form method="post" class="row" style="margin-top:.75rem">
+      {{ m.csrf() }}
+      <input type="color" name="tag_color" value="{{ next_tag_color }}" aria-label="Farbe" style="width:44px;height:34px;padding:2px;border:1px solid var(--border);border-radius:6px">
+      <input type="text" name="tag_name" maxlength="40" placeholder="Neue Gruppe" required style="max-width:200px">
+      <input type="text" name="tag_description" maxlength="200" placeholder="Beschreibung (optional)" style="max-width:260px">
+      <button name="action" value="tag_save">Anlegen</button>
+    </form>
+  </div>
+
   <form method="post" class="card" id="privacy">
     {{ m.csrf() }}
     <h2>Datenschutzhinweise</h2>

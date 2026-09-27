@@ -96,6 +96,39 @@ class Setting(db.Model):
     value = db.Column(db.String(500))
 
 
+# Zuordnung Familie <-> Gruppe (viele-zu-viele)
+family_tag = db.Table(
+    "family_tag",
+    db.Column("family_id", db.Integer, db.ForeignKey("family.id", ondelete="CASCADE"), primary_key=True),
+    db.Column("tag_id", db.Integer, db.ForeignKey("tag.id", ondelete="CASCADE"), primary_key=True),
+)
+
+# Farben für neu angelegte Gruppen (werden der Reihe nach vergeben)
+TAG_PALETTE = ["#1e88e5", "#43a047", "#fb8c00", "#8e24aa", "#e53935", "#00897b",
+               "#6d4c41", "#3949ab", "#c0ca33", "#d81b60", "#546e7a", "#fdd835"]
+
+
+class Tag(db.Model):
+    """Gruppe bzw. Tag mit Farbe, z.B. "Gartengruppe" (grün) oder "Vorstand" (blau)."""
+    __tablename__ = "tag"
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(40), unique=True, nullable=False)
+    color = db.Column(db.String(7), nullable=False, default="#546e7a")
+    description = db.Column(db.String(200))
+
+    families = db.relationship("Family", secondary=family_tag, back_populates="tags")
+
+    @property
+    def text_color(self):
+        """Schwarz oder Weiß – je nachdem, was auf der Farbe besser lesbar ist."""
+        try:
+            r, g, b = (int(self.color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        except (TypeError, ValueError):
+            return "#fff"
+        lum = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4  # noqa: E731
+        return "#000" if 0.2126 * lum(r) + 0.7152 * lum(g) + 0.0722 * lum(b) > 0.4 else "#fff"
+
+
 class Family(db.Model):
     __tablename__ = "family"
     id = db.Column(db.Integer, primary_key=True)
@@ -117,6 +150,7 @@ class Family(db.Model):
     token_created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
 
     kita = db.relationship("Kita", back_populates="families")
+    tags = db.relationship("Tag", secondary=family_tag, back_populates="families", order_by="Tag.name")
     entries = db.relationship(
         "WorkEntry", back_populates="family", cascade="all, delete-orphan",
         order_by="desc(WorkEntry.work_date)",

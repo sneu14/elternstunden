@@ -16,7 +16,7 @@
     {% for e in entries %}
     <tr>
       <td><input class="sel" type="checkbox" name="ids" value="{{ e.id }}" form="bulk"></td>
-      <td><a href="{{ url_for('admin.family', fid=e.family.id) }}">{{ e.family.name }}</a><div class="small muted">{{ e.family.kita.name }}</div></td>
+      <td><a href="{{ url_for('admin.family', fid=e.family.id) }}">{{ e.family.name }}</a> {{ m.tags(e.family) }}<div class="small muted">{{ e.family.kita.name }}</div></td>
       <td class="nowrap">{{ e.work_date|d }}</td>
       <td class="num"><b>{{ e.hours|hours }}</b></td>
       <td>{{ e.description }}{% if e.person %}<div class="small muted">{{ e.person }}</div>{% endif %}</td>
@@ -52,7 +52,7 @@
   <h2>Zuletzt bearbeitet</h2>
   <div class="table-wrap"><table class="small">
     {% for e in recent %}
-    <tr><td>{{ e.reviewed_at.strftime('%d.%m.%y') if e.reviewed_at }}</td><td>{{ e.family.name }}</td><td class="num">{{ e.hours|hours }}</td>
+    <tr><td>{{ e.reviewed_at.strftime('%d.%m.%y') if e.reviewed_at }}</td><td>{{ e.family.name }} {{ m.tags(e.family) }}</td><td class="num">{{ e.hours|hours }}</td>
       <td>{{ e.description }}</td><td>{{ m.entry_pill(e) }}</td><td class="muted">{{ e.reviewed_by or '' }}</td>
       <td class="right"><form class="inline" method="post" action="{{ url_for('admin.entry_status', eid=e.id) }}">{{ m.csrf() }}
         <input type="hidden" name="back" value="{{ request.path }}"><button class="sec sm" name="action" value="reset">rückgängig</button></form></td></tr>

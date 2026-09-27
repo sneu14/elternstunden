@@ -4,7 +4,7 @@
 {% block title %}{{ f.name }}{% endblock %}
 {% block content %}
 <div class="row" style="margin-bottom:.75rem">
-  <h1 style="margin:0">{{ f.name }}</h1> {{ m.pill(s.status) }}
+  <h1 style="margin:0">{{ f.name }}</h1> {{ m.tags(f) }} {{ m.pill(s.status) }}
   {% if not f.active %}<span class="pill neutral">inaktiv</span>{% endif %}
   <span class="spacer"></span>
   <a class="btn" href="{{ url_for('admin.entry_new', family=f.id, back=request.path) }}">+ Stunden</a>

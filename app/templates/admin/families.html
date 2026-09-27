@@ -7,16 +7,18 @@
   <h1 style="margin:0">Familien</h1>
   <span class="spacer"></span>
   <a class="btn" href="{{ url_for('admin.family_new', kita=kita.id if kita else None) }}">+ Familie</a>
-  <a class="btn sec" href="{{ url_for('admin.qr_print', kita=kita.id if kita else None) }}" target="_blank">QR-Codes drucken</a>
-  <a class="btn sec" href="{{ url_for('admin.families_csv', kita=kita.id if kita else None, jahr=year) }}">CSV</a>
+  <a class="btn sec" href="{{ url_for('admin.qr_print', kita=kita.id if kita else None, gruppe=tag.id if tag else None) }}" target="_blank">QR-Codes drucken</a>
+  <a class="btn sec" href="{{ url_for('admin.families_csv', kita=kita.id if kita else None, jahr=year, gruppe=tag.id if tag else None) }}">CSV</a>
 </div>
 
 <div class="filters">
   {{ m.year_filter(years, year, cur_year) }}
   {{ m.kita_filter(kitas, kita, 'admin.families') }}
+  {{ m.tag_filter(tags, tag) }}
   <form method="get" class="row">
     {% if kita %}<input type="hidden" name="kita" value="{{ kita.id }}">{% endif %}
     {% if year %}<input type="hidden" name="jahr" value="{{ year }}">{% endif %}
+    {% if tag %}<input type="hidden" name="gruppe" value="{{ tag.id }}">{% endif %}
     <select name="status" onchange="this.form.submit()">
       <option value="">Alle Status</option>
       {% for k, v in STATUS.items() %}<option value="{{ k }}" {{ 'selected' if status_filter == k }}>{{ v[0] }}</option>{% endfor %}
@@ -40,7 +42,7 @@
   </tr>
   {% for s in statuses %}
   <tr class="st-{{ s.status }} {{ 'inactive' if not s.family.active }}">
-    <td><a href="{{ url_for('admin.family', fid=s.family.id, jahr=year) }}"><b>{{ s.family.name }}</b></a>
+    <td><a href="{{ url_for('admin.family', fid=s.family.id, jahr=year) }}"><b>{{ s.family.name }}</b></a> {{ m.tags(s.family) }}
       {% if s.family.children %}<div class="small muted">{{ s.family.children }}</div>{% endif %}</td>
     <td class="hide-sm">{{ s.family.kita.name }}</td>
     <td class="num">{{ s.yearly_target|hours }}</td>

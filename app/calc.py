@@ -19,8 +19,9 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from sqlalchemy import func
+from sqlalchemy.orm import selectinload
 
-from .models import Family, Kita, KitaYear, WorkEntry, db
+from .models import Family, Kita, Tag, KitaYear, WorkEntry, db
 from .settings import colors, thresholds
 
 MONTH_NAMES = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
@@ -287,13 +288,15 @@ def monthly_series(statuses, ref=None):
     return {"labels": labels, "soll": soll, "ist": ist, "soll_cum": soll_cum, "ist_cum": ist_cum}
 
 
-def families_for_year(kita_id=None, start_year=None, include_inactive=False):
+def families_for_year(kita_id=None, start_year=None, include_inactive=False, tag_id=None):
     """Familien für eine Kita-Jahres-Ansicht.
     Aktuelles Jahr: aktive Familien (optional auch inaktive). Frühere/künftige Jahre: alle Familien,
     die in dem Jahr Mitglied waren oder Stunden erfasst haben – auch wenn sie inzwischen inaktiv sind."""
-    q = Family.query.join(Kita)
+    q = Family.query.join(Kita).options(selectinload(Family.tags))
     if kita_id:
         q = q.filter(Family.kita_id == kita_id)
+    if tag_id:
+        q = q.filter(Family.tags.any(Tag.id == tag_id))
     fams = q.order_by(Kita.name, Family.name).all()
     current = start_year is None or start_year in {period_for(k).year for k in {f.kita for f in fams}}
     if current and not include_inactive:

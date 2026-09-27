@@ -9,11 +9,12 @@ from functools import wraps
 
 from flask import (Blueprint, Response, abort, current_app, flash, g, redirect,
                    render_template, request, session, url_for)
+from sqlalchemy import func
 
 from .calc import (STATUS, active_families, available_years, compute_status, compute_statuses, default_start,
                    families_for_year, monthly_series, period_for, school_year_label, year_start)
 from .mailer import error_text, render_status_mail, send_monthly, send_status_mail, smtp_send
-from .models import AdminUser, Family, Kita, KitaPeriod, KitaYear, MailLog, WorkEntry, db, utcnow
+from .models import TAG_PALETTE, AdminUser, Family, Kita, KitaPeriod, KitaYear, MailLog, Tag, WorkEntry, db, utcnow
 from .qr import login_url, qr_inline, qr_svg
 from .security import (RateLimited, check_and_record, clear, client_ip, dummy_password_check, is_limited, minutes,
                        password_fingerprint, record, safe_admin_path)
@@ -111,6 +112,25 @@ def _kita_filter():
     return kid, (db.session.get(Kita, kid) if kid else None)
 
 
+def _tag_filter():
+    """Gruppenfilter (?gruppe=<id>) und Liste aller Gruppen für die Auswahl."""
+    tags = Tag.query.order_by(Tag.name).all()
+    tid = request.args.get("gruppe", type=int)
+    tag = next((t for t in tags if t.id == tid), None)
+    return (tag.id if tag else None), tag, tags
+
+
+def _csv_text(value):
+    """Schutz vor Formel-Injection beim Öffnen der CSV in Excel/LibreOffice."""
+    value = value or ""
+    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
+def _next_tag_color():
+    used = {t.color for t in Tag.query.all()}
+    return next((c for c in TAG_PALETTE if c not in used), TAG_PALETTE[Tag.query.count() % len(TAG_PALETTE)])
+
+
 def _year_filter(kita_id):
     """Ausgewähltes Kita-Jahr (?jahr=2025) oder None für das aktuelle, plus Auswahlliste."""
     years = available_years(kita_id)
@@ -143,7 +163,8 @@ def _back(default):
 def dashboard():
     kita_id, kita = _kita_filter()
     year, years = _year_filter(kita_id)
-    statuses = families_for_year(kita_id, year)
+    tag_id, tag, tags = _tag_filter()
+    statuses = families_for_year(kita_id, year, tag_id=tag_id)
     series = monthly_series(statuses)
     counts = {k: 0 for k in STATUS}
     for s in statuses:
@@ -163,8 +184,17 @@ def dashboard():
         "offen": sum(s.pending for s in statuses),
         "betrag": sum(s.amount_to_date for s in statuses),
     }
+    per_tag = {}
+    for s in statuses:
+        for t in s.family.tags:
+            d = per_tag.setdefault(t.id, {"tag": t, "n": 0, "soll_bisher": 0, "ist": 0, "offen": 0})
+            d["n"] += 1
+            d["soll_bisher"] += s.target_to_date
+            d["ist"] += s.done
+            d["offen"] += s.pending
+    per_tag = sorted(per_tag.values(), key=lambda d: d["tag"].name.lower())
     worst = sorted([s for s in statuses if s.deficit > 0], key=lambda s: -s.deficit)[:10]
-    return render_template("admin/dashboard.html", statuses=statuses, series=series, counts=counts,
+    return render_template("admin/dashboard.html", tags=tags, tag=tag, per_tag=per_tag, statuses=statuses, series=series, counts=counts,
                            per_kita=per_kita, totals=totals, worst=worst, kitas=Kita.query.order_by(Kita.name).all(),
                            kita=kita, years=years, year=year, cur_year=_current_year(kita_id),
                            periods=sorted({s.period.label for s in statuses}), school_year_label=school_year_label)
@@ -183,14 +213,15 @@ def families():
     kita_id, kita = _kita_filter()
     year, years = _year_filter(kita_id)
     show_inactive = request.args.get("inaktiv") == "1"
-    statuses = families_for_year(kita_id, year, include_inactive=show_inactive)
+    tag_id, tag, tags = _tag_filter()
+    statuses = families_for_year(kita_id, year, include_inactive=show_inactive, tag_id=tag_id)
     status_filter = request.args.get("status")
     if status_filter in STATUS:
         statuses = [s for s in statuses if s.status == status_filter]
     sort = request.args.get("sort")
     if sort == "rueckstand":
         statuses.sort(key=lambda s: -s.deficit)
-    return render_template("admin/families.html", statuses=statuses, kitas=Kita.query.order_by(Kita.name).all(),
+    return render_template("admin/families.html", tags=tags, tag=tag, statuses=statuses, kitas=Kita.query.order_by(Kita.name).all(),
                            kita=kita, show_inactive=show_inactive, status_filter=status_filter, sort=sort,
                            years=years, year=year, cur_year=_current_year(kita_id), school_year_label=school_year_label)
 
@@ -200,12 +231,14 @@ def families():
 def families_csv():
     kita_id, _ = _kita_filter()
     year, _years = _year_filter(kita_id)
+    tag_id, _tag, _tags = _tag_filter()
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
-    w.writerow(["Kita-Jahr", "Kita", "Familie", "E-Mail", "Jahressoll", "Soll bisher", "Geleistet", "Offen (nicht freigegeben)",
+    w.writerow(["Kita-Jahr", "Kita", "Familie", "Gruppen", "E-Mail", "Jahressoll", "Soll bisher", "Geleistet", "Offen (nicht freigegeben)",
                 "Differenz", "Satz €/h", "Betrag bisher €", "Status"])
-    for s in families_for_year(kita_id, year):
-        w.writerow([s.period.label, s.family.kita.name, s.family.name, s.family.email or "",
+    for s in families_for_year(kita_id, year, tag_id=tag_id):
+        w.writerow([s.period.label, _csv_text(s.family.kita.name), _csv_text(s.family.name),
+                    _csv_text(", ".join(t.name for t in s.family.tags)), _csv_text(s.family.email),
                     *[f"{v:.2f}".replace(".", ",") for v in (s.yearly_target, s.target_to_date, s.done, s.pending, s.diff,
                                                                   s.rate, s.amount_to_date)],
                     s.status_label])
@@ -231,6 +264,20 @@ def _family_from_form(f, form):
     f.active = form.get("active") == "1"
     f.send_mail = form.get("send_mail") == "1"
     f.note = (form.get("note") or "").strip() or None
+    # Gruppen: ausgewählte vorhandene + neu eingegebene (durch Komma getrennt)
+    selected = set(form.getlist("tags", type=int))
+    tags = Tag.query.filter(Tag.id.in_(selected)).all() if selected else []
+    for name in [n.strip()[:40] for n in (form.get("new_tags") or "").split(",")]:
+        if not name:
+            continue
+        existing = Tag.query.filter(func.lower(Tag.name) == name.lower()).first()
+        if not existing:
+            existing = Tag(name=name, color=_next_tag_color())
+            db.session.add(existing)
+            db.session.flush()
+        if existing not in tags:
+            tags.append(existing)
+    f.tags = sorted(tags, key=lambda t: t.name.lower())
 
 
 @bp.route("/familien/neu", methods=["GET", "POST"])
@@ -251,7 +298,7 @@ def family_new():
         except FormError as e:
             db.session.rollback()
             flash(str(e), "error")
-    return render_template("admin/family_form.html", f=f, kitas=kitas)
+    return render_template("admin/family_form.html", f=f, kitas=kitas, all_tags=Tag.query.order_by(Tag.name).all())
 
 
 @bp.route("/familien/<int:fid>/bearbeiten", methods=["GET", "POST"])
@@ -267,7 +314,8 @@ def family_edit(fid):
         except FormError as e:
             db.session.rollback()
             flash(str(e), "error")
-    return render_template("admin/family_form.html", f=f, kitas=Kita.query.order_by(Kita.name).all())
+    return render_template("admin/family_form.html", f=f, kitas=Kita.query.order_by(Kita.name).all(),
+                           all_tags=Tag.query.order_by(Tag.name).all())
 
 
 @bp.post("/familien/<int:fid>/loeschen")
@@ -326,10 +374,11 @@ def family_qr_svg(fid):
 def qr_print():
     ids = request.args.getlist("id", type=int)
     kita_id, _ = _kita_filter()
+    tag_id, _tag, _tags = _tag_filter()
     if ids:
         fams = Family.query.filter(Family.id.in_(ids)).order_by(Family.name).all()
     else:
-        fams = active_families(kita_id)
+        fams = [f for f in active_families(kita_id) if not tag_id or any(t.id == tag_id for t in f.tags)]
     cards = [(f, qr_inline(f), login_url(f)) for f in fams]
     return render_template("admin/qr_print.html", cards=cards)
 
@@ -636,6 +685,32 @@ def settings():
                     raise FormError(f"Höchstens {PRIVACY_MAX} Zeichen pro Feld: " + ", ".join(too_long))
                 save_privacy(request.form)
                 flash("Datenschutzhinweise gespeichert.", "ok")
+            elif action == "tag_save":
+                tid = request.form.get("tag_id", type=int)
+                t = db.session.get(Tag, tid) if tid else Tag()
+                if tid and not t:
+                    raise FormError("Gruppe nicht gefunden.")
+                name = (request.form.get("tag_name") or "").strip()
+                color = (request.form.get("tag_color") or "").strip().lower()
+                if not 1 <= len(name) <= 40:
+                    raise FormError("Der Gruppenname muss 1 bis 40 Zeichen lang sein.")
+                if not HEX.match(color):
+                    color = _next_tag_color()
+                dup = Tag.query.filter(func.lower(Tag.name) == name.lower(), Tag.id != (t.id or 0)).first()
+                if dup:
+                    raise FormError(f"Eine Gruppe „{dup.name}“ gibt es bereits.")
+                t.name, t.color = name, color
+                t.description = (request.form.get("tag_description") or "").strip()[:200] or None
+                db.session.add(t)
+                db.session.commit()
+                flash(f"Gruppe „{t.name}“ gespeichert.", "ok")
+            elif action == "tag_delete":
+                t = db.session.get(Tag, request.form.get("tag_id", type=int))
+                if t:
+                    name = t.name
+                    db.session.delete(t)
+                    db.session.commit()
+                    flash(f"Gruppe „{name}“ gelöscht. Die Familien selbst bleiben erhalten.", "ok")
             elif action == "logo_delete":
                 delete_logo()
                 flash("Logo entfernt.", "ok")
@@ -644,12 +719,14 @@ def settings():
         except FormError as e:
             db.session.rollback()
             flash(str(e), "error")
-        return redirect(url_for("admin.settings") + "#" + action.split("_")[0])
+        anchor = {"tag": "gruppen"}.get(action.split("_")[0], action.split("_")[0])
+        return redirect(url_for("admin.settings") + "#" + anchor)
     defaults = {"green": current_app.config["THRESHOLD_GREEN"], "yellow": current_app.config["THRESHOLD_YELLOW"],
                 "red": current_app.config["THRESHOLD_RED"]}
     return render_template("admin/settings.html", t=thresholds(), defaults=defaults, color_fields=COLORS,
                            current_colors=colors(), logo=logo_info(), privacy=privacy(),
-                           privacy_fields=PRIVACY_FIELDS, privacy_max=PRIVACY_MAX)
+                           privacy_fields=PRIVACY_FIELDS, privacy_max=PRIVACY_MAX,
+                           all_tags=Tag.query.order_by(Tag.name).all(), next_tag_color=_next_tag_color())
 
 
 # ---------------------------------------------------------------- Mail

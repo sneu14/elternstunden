@@ -4,10 +4,11 @@
 {% block title %}Übersicht{% endblock %}
 {% block content %}
 <div class="row" style="margin-bottom:.5rem">
-  <h1 style="margin:0">Übersicht{% if kita %} – {{ kita.name }}{% endif %}</h1>
+  <h1 style="margin:0">Übersicht{% if kita %} – {{ kita.name }}{% endif %}{% if tag %} {{ m.tag(tag) }}{% endif %}</h1>
   <span class="spacer"></span>
   {{ m.year_filter(years, year, cur_year) }}
   {{ m.kita_filter(kitas, kita, 'admin.dashboard') }}
+  {{ m.tag_filter(tags, tag) }}
 </div>
 {% if statuses %}
 <p class="muted small">Kita-Jahr {{ periods|join(' bzw. ') }} · Soll zählt abgeschlossene Kita-Monate · nur freigegebene Stunden werden angerechnet.
@@ -47,7 +48,7 @@
       <tr><th>Familie</th><th class="num">Soll bisher</th><th class="num">Ist</th><th class="num">Diff.</th></tr>
       {% for s in worst %}
       <tr class="st-{{ s.status }}">
-        <td><a href="{{ url_for('admin.family', fid=s.family.id) }}">{{ s.family.name }}</a></td>
+        <td><a href="{{ url_for('admin.family', fid=s.family.id) }}">{{ s.family.name }}</a> {{ m.tags(s.family) }}</td>
         <td class="num">{{ s.target_to_date|hours }}</td><td class="num">{{ s.done|hours }}</td>
         <td class="num"><b>{{ s.diff|hours(sign=true) }}</b></td>
       </tr>
@@ -65,6 +66,22 @@
     {% for name, k in per_kita.items() %}
     <tr><td>{{ name }}</td><td class="num">{{ k.n }}</td><td class="num">{{ k.soll|hours }}</td><td class="num">{{ k.soll_bisher|hours }}</td>
       <td class="num">{{ k.ist|hours }}</td><td class="num">{{ k.offen|hours }}</td><td class="num"><b>{{ (k.ist - k.soll_bisher)|hours(sign=true) }}</b></td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+{% endif %}
+{% if per_tag %}
+<div class="card">
+  <h2>Nach Gruppe</h2>
+  <p class="small muted">Familien in mehreren Gruppen zählen in jeder ihrer Gruppen.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Gruppe</th><th class="num">Familien</th><th class="num">Soll bisher</th><th class="num">Ist</th><th class="num">Offen</th><th class="num">Diff.</th></tr>
+    {% for d in per_tag %}
+    <tr style="box-shadow: inset 5px 0 0 {{ d.tag.color }}">
+      <td><a href="{{ url_for('admin.dashboard', gruppe=d.tag.id, jahr=year, kita=kita.id if kita else None) }}">{{ m.tag(d.tag) }}</a></td>
+      <td class="num">{{ d.n }}</td><td class="num">{{ d.soll_bisher|hours }}</td><td class="num">{{ d.ist|hours }}</td>
+      <td class="num">{{ d.offen|hours }}</td><td class="num"><b>{{ (d.ist - d.soll_bisher)|hours(sign=true) }}</b></td>
+    </tr>
     {% endfor %}
   </table></div>
 </div>

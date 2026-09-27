@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Sebastian Neu
+"""Grundlegende Abläufe: Seiten, Berechnung, Eltern-App, Mail, Sicherheit."""
+from datetime import date
+
+import pytest
+
+from app.calc import compute_status, period_for
+from app.models import Family, KitaPeriod, WorkEntry, db
+from conftest import flashes
+
+ADMIN_PAGES = ["/admin/", "/admin/?jahr=2024", "/admin/familien", "/admin/familien?inaktiv=1", "/admin/familien/1",
+               "/admin/familien/1/bearbeiten", "/admin/familien/neu", "/admin/eintraege/neu", "/admin/freigaben",
+               "/admin/kitas", "/admin/mail", "/admin/benutzer", "/admin/einstellungen", "/admin/qr-druck",
+               "/admin/familien/1/mail-vorschau", "/admin/familien/export.csv"]
+
+
+@pytest.mark.parametrize("url", ADMIN_PAGES)
+def test_admin_pages(admin, url):
+    assert admin.get(url).status_code == 200
+
+
+def test_soll_standard_and_custom_start(app):
+    with app.app_context():
+        f = db.session.get(Family, 1)
+        s = compute_status(f, ref=date(2025, 10, 1), start_year=2025)
+        assert (s.target_to_date, s.months_done) == (2.0, 1)
+        db.session.add(KitaPeriod(kita=f.kita, start_year=2025, start_date=date(2025, 8, 15)))
+        db.session.commit()
+        db.session.expire_all()
+        p = period_for(db.session.get(Family, 1).kita, start_year=2025)
+        assert (p.start, p.last_day, len(p.months)) == (date(2025, 8, 15), date(2026, 8, 31), 13)
+
+
+def test_family_app_submit_and_approve(app, admin):
+    with app.app_context():
+        tok = db.session.get(Family, 1).token
+    fam = app.test_client()
+    fam.environ_base["HTTP_X_FORWARDED_FOR"] = "10.0.0.2"
+    assert fam.get(f"/app/login/{tok}").status_code == 302
+    r = fam.post("/app/", data={"work_date": date.today().isoformat(), "hours": "2,5", "description": "Garten"},
+                 follow_redirects=True)
+    assert "eingereicht" in r.data.decode()
+    with app.app_context():
+        e = WorkEntry.query.one()
+        assert e.status == "pending"
+    admin.post(f"/admin/eintraege/{e.id}/status", data={"action": "approve"})
+    with app.app_context():
+        assert compute_status(db.session.get(Family, 1)).done == 2.5
+
+
+def test_status_mail(app, admin):
+    from conftest import FakeSMTP
+    r = admin.post("/admin/familien/1/mail", follow_redirects=True)
+    assert any("gesendet" in f for f in flashes(r))
+    body = FakeSMTP.sent[-1].get_body(("plain",)).get_content()
+    assert body.startswith("Liebe Familie Müller") and "https://stunden.test/datenschutz" in body
+
+
+def test_privacy_page_public(app):
+    h = app.test_client().get("/datenschutz").data.decode()
+    assert "ausschließlich zur Verwaltung der Elternarbeitsstunden" in h and "niemals an Dritte weitergegeben" in h
+
+
+def test_login_lockout(app):
+    c = app.test_client()
+    c.environ_base["HTTP_X_FORWARDED_FOR"] = "10.9.9.9"
+    for _ in range(10):
+        c.post("/admin/login", data={"username": "admin", "password": "falsch"})
+    assert c.post("/admin/login", data={"username": "admin", "password": "richtig-passwort"}).status_code == 429
+
+
+def test_invalid_token_rejected(app):
+    assert app.test_client().get("/app/login/" + "A" * 43).status_code == 403
