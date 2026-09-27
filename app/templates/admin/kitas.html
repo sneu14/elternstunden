@@ -51,7 +51,7 @@
                  placeholder="wie Vorjahr" style="max-width:120px"></td>
       <td class="num">{{ r.effective_rate|euro }}</td>
       <td class="small">
-        {% if r.closing %}<span class="pill green">abgeschlossen</span><div class="muted">{{ r.closing.closed_at.strftime('%d.%m.%Y') }}{% if r.closing.closed_by %}, {{ r.closing.closed_by }}{% endif %}</div>
+        {% if r.closing %}<span class="pill green">abgeschlossen</span><div class="muted">{{ r.closing.closed_at|dt('%d.%m.%Y') }}{% if r.closing.closed_by %}, {{ r.closing.closed_by }}{% endif %}</div>
           <a href="{{ url_for('admin.kita_close', kid=k.id, year=r.year) }}">erneut durchführen…</a>
         {% elif r.over %}<a class="btn sm" href="{{ url_for('admin.kita_close', kid=k.id, year=r.year) }}">Jahresabschluss…</a>
         {% else %}<span class="muted">läuft noch</span>{% endif %}</td>

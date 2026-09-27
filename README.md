@@ -19,6 +19,11 @@ Python/Flask-Anwendung mit PostgreSQL. Läuft komplett per Docker Compose inklus
 * **Auswahl des Kita-Jahres:** Übersicht, Familienliste, CSV-Export und Familienansicht haben eine Jahresauswahl. In vergangenen Jahren erscheinen auch inzwischen ausgeschiedene (inaktive) Familien, sofern sie damals Mitglied waren oder Stunden hatten.
 * **Ist** = nur **freigegebene** Stunden. Von Eltern eingereichte Stunden sind zunächst „offen“. Vom Admin erfasste Stunden gelten sofort als freigegeben.
 
+### PDF-Ausgaben
+
+* **Aushang für alle Eltern** (Übersicht → „PDF-Aushang“): eine A4-Seite je Kita mit dem Stand der ganzen Kita – vor oder hinter dem Plan, Kennzahlen, Fortschritt zum Jahresziel, Verlauf und eine anonyme Verteilung der Familien nach Ampel. Optional mit eigenem Hinweistext (z. B. nächste Aktion). Der Aushang enthält **keine Angaben zu einzelnen Familien**.
+* **Datenauskunft einer Familie** (Familienansicht → „Daten als PDF“): alle zu der Familie gespeicherten Daten – Stammdaten, Gruppen, interne Notiz, Einstellungen, Stand je Kita-Jahr mit Überträgen und Beträgen, sämtliche Stundeneinträge mit Prüfvermerken und das Versandprotokoll. Geeignet für eine Auskunft nach Art. 15 DSGVO. Der persönliche Zugangscode wird aus Sicherheitsgründen nicht abgedruckt; das Erstellen wird protokolliert.
+
 ### Übertrag von Mehrstunden und Jahresabschluss
 
 * **Mehrstunden** (geleistet + Übertrag − Jahressoll, nur wenn positiv) werden ins nächste Kita-Jahr übertragen. Rückstände werden nicht übertragen, sondern über den Betrag abgerechnet.

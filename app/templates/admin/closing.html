@@ -15,7 +15,7 @@
     <li>Von Hand eingetragene Überträge im Kita-Jahr {{ next_label }} bleiben unverändert.</li>
     <li>Rückstände werden nicht übertragen, sondern über den Betrag pro fehlender Stunde abgerechnet.</li>
   </ul>
-  {% if closing %}<p class="small">Zuletzt abgeschlossen am <b>{{ closing.closed_at.strftime('%d.%m.%Y %H:%M') }}</b>
+  {% if closing %}<p class="small">Zuletzt abgeschlossen am <b>{{ closing.closed_at|dt }}</b>
     {% if closing.closed_by %}von {{ closing.closed_by }}{% endif %} ({{ closing.families }} Familien, {{ closing.hours|hours }} h).</p>{% endif %}
   {% if pending %}<p style="color:var(--red)"><b>{{ pending }} Einträge aus diesem Kita-Jahr warten noch auf Freigabe</b> –
     sie zählen erst nach Freigabe. <a href="{{ url_for('admin.approvals') }}">Zu den Freigaben</a></p>{% endif %}

@@ -41,7 +41,7 @@
   <div class="table-wrap"><table class="small">
     <tr><th>Zeit</th><th>Familie</th>{{ m.tags_th() }}<th>Empfänger</th><th>Monat</th><th>Ergebnis</th></tr>
     {% for l in logs %}
-    <tr><td class="nowrap">{{ l.sent_at.strftime('%d.%m.%Y %H:%M') }}</td>
+    <tr><td class="nowrap">{{ l.sent_at|dt }}</td>
       <td>{% if l.family %}<a href="{{ url_for('admin.family', fid=l.family.id) }}">{{ l.family.name }}</a>{% endif %}</td>{{ m.tags_td(l.family) }}
       <td>{{ l.recipients }}</td><td>{{ l.period_key or ('manuell' if l.manual else '') }}</td>
       <td>{% if l.success %}<span class="pill green">gesendet</span>{% else %}<span class="pill red">Fehler</span> {{ l.error }}{% endif %}</td></tr>

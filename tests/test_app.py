@@ -72,3 +72,15 @@ def test_login_lockout(app):
 
 def test_invalid_token_rejected(app):
     assert app.test_client().get("/app/login/" + "A" * 43).status_code == 403
+
+
+def test_timestamps_shown_in_local_timezone(app, admin):
+    from datetime import datetime, timezone
+    from app.models import MailLog
+    with app.app_context():
+        # 12:00 UTC im Sommer = 14:00 in Berlin, im Winter = 13:00
+        db.session.add_all([MailLog(family_id=1, recipients="s@x.de", success=True, sent_at=datetime(2026, 7, 1, 12, 0, tzinfo=timezone.utc)),
+                            MailLog(family_id=1, recipients="w@x.de", success=True, sent_at=datetime(2026, 1, 15, 12, 0))])
+        db.session.commit()
+    h = admin.get("/admin/mail").data.decode()
+    assert "01.07.2026 14:00" in h and "15.01.2026 13:00" in h

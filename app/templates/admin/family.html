@@ -9,6 +9,8 @@
   <span class="spacer"></span>
   <a class="btn" href="{{ url_for('admin.entry_new', family=f.id, back=request.path) }}">+ Stunden</a>
   <a class="btn sec" href="{{ url_for('admin.family_edit', fid=f.id) }}">Bearbeiten</a>
+  <a class="btn sec" href="{{ url_for('admin.family_datasheet', fid=f.id) }}" target="_blank"
+     title="Alle gespeicherten Daten der Familie als PDF (z.B. für eine Auskunft nach Art. 15 DSGVO)">Daten als PDF</a>
 </div>
 
 <div class="grid grid-2">
@@ -53,7 +55,7 @@
     <div class="row" style="align-items:flex-start">
       <div class="qr" style="width:180px">{{ qr }}</div>
       <div style="flex:1;min-width:200px">
-        <p class="small muted">Erstellt am {{ f.token_created_at.strftime('%d.%m.%Y %H:%M') if f.token_created_at }}.
+        <p class="small muted">Erstellt am {{ f.token_created_at|dt }}.
           Wer den Code scannt, kann die Stunden dieser Familie sehen und eintragen.</p>
         <p class="row">
           <a class="btn sec sm" href="{{ url_for('admin.qr_print', id=f.id) }}" target="_blank">Drucken</a>
@@ -76,7 +78,7 @@
     </div>
     {% if mails %}
     <ul class="small muted">
-      {% for l in mails %}<li>{{ l.sent_at.strftime('%d.%m.%Y %H:%M') }} – {{ 'gesendet' if l.success else 'Fehler: ' ~ l.error }}{% if l.manual %} (manuell){% endif %}</li>{% endfor %}
+      {% for l in mails %}<li>{{ l.sent_at|dt }} – {{ 'gesendet' if l.success else 'Fehler: ' ~ l.error }}{% if l.manual %} (manuell){% endif %}</li>{% endfor %}
     </ul>
     {% endif %}
   </div>
@@ -128,7 +130,7 @@
       <td class="num"><b>{{ e.hours|hours }}</b></td>
       <td>{{ e.description }}{% if e.person %}<div class="small muted">{{ e.person }}</div>{% endif %}
           {% if e.review_note %}<div class="small" style="color:var(--red)">{{ e.review_note }}</div>{% endif %}</td>
-      <td class="small muted hide-sm">{{ {'family': 'Eltern', 'import': 'CSV-Import'}.get(e.source, 'Admin') }}, {{ e.created_at.strftime('%d.%m.%y') }}
+      <td class="small muted hide-sm">{{ {'family': 'Eltern', 'import': 'CSV-Import'}.get(e.source, 'Admin') }}, {{ e.created_at|dt('%d.%m.%y') }}
           {% if e.reviewed_by %}<br>geprüft: {{ e.reviewed_by }}{% endif %}</td>
       <td>{{ m.entry_pill(e) }}</td>
       <td class="nowrap right">

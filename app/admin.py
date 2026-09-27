@@ -443,6 +443,18 @@ def family_carry(fid):
     return redirect(back)
 
 
+@bp.get("/familien/<int:fid>/daten.pdf")
+@login_required
+def family_datasheet(fid):
+    """PDF mit allen gespeicherten Daten der Familie (Auskunft nach Art. 15 DSGVO)."""
+    from .datasheet import build_datasheet
+    f = db.get_or_404(Family, fid)
+    pdf = build_datasheet(f, g.admin.username)
+    current_app.logger.info("Datenauskunft für Familie %s (id %s) erstellt durch %s", f.name, f.id, g.admin.username)
+    name = re.sub(r"[^A-Za-z0-9._-]+", "_", f"datenauskunft_{f.name}_{date.today()}.pdf")
+    return Response(pdf, mimetype="application/pdf", headers={"Content-Disposition": f'inline; filename="{name}"'})
+
+
 @bp.post("/familien/<int:fid>/token")
 @login_required
 def family_token(fid):

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 Sebastian Neu
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
+from zoneinfo import ZoneInfo
 
 
 class FormError(ValueError):
@@ -67,3 +68,18 @@ def check_work_date(d, allow_future_days=0):
     if (date.today() - d).days > 3 * 365:
         raise FormError("Das Datum liegt zu weit in der Vergangenheit.")
     return d
+
+
+def to_local(dt):
+    """Zeitpunkt (in der DB als UTC gespeichert) in die eingestellte Zeitzone (TZ) umrechnen."""
+    if dt is None:
+        return None
+    from flask import current_app
+    tz = ZoneInfo(current_app.config.get("TIMEZONE") or "Europe/Berlin")
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(tz)
+
+
+def now_local():
+    return to_local(datetime.now(timezone.utc))

@@ -27,7 +27,7 @@
       <td class="nowrap">{{ e.work_date|d }}</td>
       <td class="num"><b>{{ e.hours|hours }}</b></td>
       <td>{{ e.description }}{% if e.person %}<div class="small muted">{{ e.person }}</div>{% endif %}</td>
-      <td class="small muted hide-sm nowrap">{{ e.created_at.strftime('%d.%m.%y %H:%M') }}</td>
+      <td class="small muted hide-sm nowrap">{{ e.created_at|dt('%d.%m.%y %H:%M') }}</td>
       <td class="nowrap right">
         <form class="inline" method="post" action="{{ url_for('admin.entry_status', eid=e.id) }}">{{ m.csrf() }}
           <input type="hidden" name="back" value="{{ back }}">
@@ -61,7 +61,7 @@
   <h2>Zuletzt bearbeitet</h2>
   <div class="table-wrap"><table class="small">
     {% for e in recent %}
-    <tr><td>{{ e.reviewed_at.strftime('%d.%m.%y') if e.reviewed_at }}</td><td>{{ e.family.name }}</td>{{ m.tags_td(e.family) }}<td class="num">{{ e.hours|hours }}</td>
+    <tr><td>{{ e.reviewed_at|dt('%d.%m.%y') }}</td><td>{{ e.family.name }}</td>{{ m.tags_td(e.family) }}<td class="num">{{ e.hours|hours }}</td>
       <td>{{ e.description }}</td><td>{{ m.entry_pill(e) }}</td><td class="muted">{{ e.reviewed_by or '' }}</td>
       <td class="right"><form class="inline" method="post" action="{{ url_for('admin.entry_status', eid=e.id) }}">{{ m.csrf() }}
         <input type="hidden" name="back" value="{{ back }}"><button class="sec sm" name="action" value="reset">rückgängig</button></form></td></tr>
