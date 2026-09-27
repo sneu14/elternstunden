@@ -17,7 +17,17 @@
               {% for key, label in roles.items() %}<option value="{{ key }}" {{ 'selected' if u.role == key }}>{{ label }}</option>{% endfor %}
             </select></form>
           {% else %}<span class="small">{{ roles[u.role] }}</span>{% endif %}</td>
-        <td class="right">{% if u.id != g.admin.id %}
+        <td class="right nowrap">{% if u.id != g.admin.id %}
+          <details class="pw-reset" style="display:inline-block;text-align:left">
+            <summary class="btn sec sm" style="list-style:none">Passwort…</summary>
+            <form method="post" class="card" style="position:absolute;right:0;z-index:5;width:260px;margin-top:.3rem;box-shadow:0 6px 24px rgba(0,0,0,.15)">
+              {{ m.csrf() }}<input type="hidden" name="id" value="{{ u.id }}">
+              <label style="margin-top:0">Neues Passwort für {{ u.username }}</label>
+              <input type="password" name="new_password" minlength="10" autocomplete="new-password" required>
+              <p class="small muted" style="margin:.3rem 0">Mind. 10 Zeichen. {{ u.username }} wird auf allen Geräten abgemeldet.</p>
+              <button class="sm" name="action" value="set_password">Passwort setzen</button>
+            </form>
+          </details>
           <form class="inline" method="post" onsubmit="return confirm({{ ('Benutzer ' ~ u.username ~ ' löschen?')|tojson|forceescape }})">{{ m.csrf() }}
             <input type="hidden" name="id" value="{{ u.id }}"><button class="danger sm" name="action" value="delete">Löschen</button></form>
         {% endif %}</td></tr>

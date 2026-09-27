@@ -324,3 +324,24 @@ def test_poster_lists_open_tasks_with_qr(app, admin):
     assert len(pypdf.PdfReader(io.BytesIO(pdf)).pages) == 1
     pdf = admin.get("/admin/aushang.pdf?taetigkeiten=0&taetigkeiten=1").data  # Formular mit Häkchen
     assert len(pypdf.PdfReader(io.BytesIO(pdf)).pages) == 2
+
+
+def test_admin_sets_password_of_other_user(app, admin, worker):
+    with app.app_context():
+        uid = AdminUser.query.filter_by(username="helfer").one().id
+        me = AdminUser.query.filter_by(username="admin").one().id
+    assert worker.get("/admin/taetigkeiten").status_code == 200
+    r = admin.post("/admin/benutzer", data={"action": "set_password", "id": uid, "new_password": "kurz"}, follow_redirects=True)
+    assert any("mind. 10 Zeichen" in f for f in flashes(r))
+    r = admin.post("/admin/benutzer", data={"action": "set_password", "id": uid, "new_password": "ganz-neues-passwort"},
+                   follow_redirects=True)
+    assert any("Neues Passwort für helfer gesetzt" in f for f in flashes(r))
+    assert worker.get("/admin/taetigkeiten").status_code == 302  # alte Sitzung ist abgemeldet
+    c = app.test_client()
+    c.environ_base["HTTP_X_FORWARDED_FOR"] = "10.2.2.2"
+    assert c.post("/admin/login", data={"username": "helfer", "password": "ganz-neues-passwort"}).status_code == 302
+    # eigenes Passwort nicht über diesen Weg; Tätigkeiten-Benutzer darf gar nicht
+    r = admin.post("/admin/benutzer", data={"action": "set_password", "id": me, "new_password": "x" * 12}, follow_redirects=True)
+    assert any("eigene Passwort" in f for f in flashes(r))
+    assert c.post("/admin/benutzer", data={"action": "set_password", "id": me, "new_password": "x" * 12}).status_code == 403
+    assert "Passwort…" in admin.get("/admin/benutzer").data.decode()

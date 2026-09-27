@@ -1048,6 +1048,18 @@ def users():
                 db.session.add(u)
                 db.session.commit()
                 flash(f"Benutzer {name} ({AdminUser.ROLES[u.role]}) angelegt.", "ok")
+        elif action == "set_password":
+            u = db.session.get(AdminUser, request.form.get("id", type=int))
+            pw = request.form.get("new_password") or ""
+            if not u or u.id == g.admin.id:
+                flash("Das eigene Passwort bitte rechts unter „Eigenes Passwort ändern“ ändern.", "error")
+            elif not 10 <= len(pw) <= 1024:
+                flash("Das neue Passwort muss mind. 10 Zeichen haben.", "error")
+            else:
+                u.set_password(pw)  # alle Sitzungen dieses Benutzers werden damit ungültig
+                db.session.commit()
+                current_app.logger.info("Passwort von %s geändert durch %s", u.username, g.admin.username)
+                flash(f"Neues Passwort für {u.username} gesetzt. {u.username} wurde auf allen Geräten abgemeldet.", "ok")
         elif action == "role":
             u = db.session.get(AdminUser, request.form.get("id", type=int))
             role = request.form.get("role")
