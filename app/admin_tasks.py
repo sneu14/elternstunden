@@ -82,7 +82,8 @@ def task_new():
         # an das neue Objekt gehängt – sonst landet es vorzeitig in der DB-Sitzung.
         src = db.session.get(Task, request.args.get("von", type=int) or 0)
         if src and (src.status != Task.DONE or g.admin.is_full_admin):
-            t.title, t.description, t.kita_id, t.estimated_hours = src.title, src.description, src.kita_id, src.estimated_hours
+            t.title, t.description, t.kita_id = src.title, src.description, src.kita_id
+            t.estimated_hours, t.due_date = src.estimated_hours, src.due_date
             selected = {tg.id for tg in src.tags}
     if request.method == "POST":
         selected = set(request.form.getlist("tags", type=int))

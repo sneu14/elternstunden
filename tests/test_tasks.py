@@ -399,3 +399,21 @@ def test_poster_task_group_colors(app, admin):
     assert ".262745 .627451 .278431 rg" in content  # #43a047
     assert ".992157 .847059 .207843 rg" in content  # #fdd835
     assert "1 1 1 rg" in content  # weiße Schrift auf dem grünen Chip
+
+
+def test_copy_keeps_all_fields_including_due_date(app, worker):
+    due = date.today() + timedelta(days=14)
+    with app.app_context():
+        g = Tag(name="Garten", color="#43a047")
+        db.session.add(Task(title="Vorlage", description="Beschreibung", kita_id=1, estimated_hours=2.5,
+                            due_date=due, tags=[g]))
+        db.session.commit()
+        tid, gid = Task.query.one().id, g.id
+    h = worker.get(f"/admin/taetigkeiten/neu?von={tid}").data.decode()
+    assert 'value="Vorlage"' in h and "Beschreibung" in h and 'value="2,5"' in h
+    assert f'name="due_date" value="{due.isoformat()}"' in h
+    assert f'name="tags" value="{gid}" checked' in h
+    # "Speichern & ähnliche anlegen" führt zur Vorlage der gerade gespeicherten Tätigkeit – ebenfalls mit Datum
+    r = worker.post("/admin/taetigkeiten/neu", data={"title": "Neu", "due_date": due.isoformat(), "family_id": "", "again": "1"})
+    h = worker.get(r.headers["Location"]).data.decode()
+    assert f'name="due_date" value="{due.isoformat()}"' in h
