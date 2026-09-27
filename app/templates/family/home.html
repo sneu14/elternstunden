@@ -29,7 +29,7 @@
     {% if s.pending %}<p class="small" style="margin-bottom:0">+ {{ s.pending|hours }} h warten noch auf Freigabe</p>{% endif %}
     {% if s.carry_in %}<p class="small" style="margin-bottom:0">Darin enthalten: <b>{{ s.carry_in|hours }} h Übertrag</b> aus dem Vorjahr.</p>{% endif %}
     {% if s.carry_out %}<p class="small" style="margin-bottom:0;color:var(--green)"><b>{{ s.carry_out|hours }} h</b> über dem Jahressoll –
-      {{ 'werden' if s.period.is_over else 'diese Mehrstunden werden' }} ins nächste Kita-Jahr übertragen.</p>
+      diese Mehrstunden werden beim Jahresabschluss ins nächste Kita-Jahr übertragen.</p>
     {% else %}    <p class="small muted" style="margin-bottom:0">Noch {{ s.remaining_year|hours }} h bis zum Jahressoll.</p>{% endif %}
   </section>
 

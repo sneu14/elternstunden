@@ -89,6 +89,19 @@ class KitaPeriod(db.Model):
     kita = db.relationship("Kita", back_populates="periods")
 
 
+class KitaClosing(db.Model):
+    """Jahresabschluss eines Kita-Jahres: dabei werden die Überträge ins Folgejahr gebildet."""
+    __tablename__ = "kita_closing"
+    __table_args__ = (db.UniqueConstraint("kita_id", "start_year"),)
+    id = db.Column(db.Integer, primary_key=True)
+    kita_id = db.Column(db.Integer, db.ForeignKey("kita.id", ondelete="CASCADE"), nullable=False)
+    start_year = db.Column(db.Integer, nullable=False)
+    closed_at = db.Column(db.DateTime(timezone=True), default=utcnow, nullable=False)
+    closed_by = db.Column(db.String(80))
+    families = db.Column(db.Integer)       # Anzahl Familien mit Übertrag
+    hours = db.Column(db.Numeric(9, 2))    # Summe der übertragenen Stunden
+
+
 class Setting(db.Model):
     """Globale, im Admin änderbare Einstellungen (Schlüssel/Wert)."""
     __tablename__ = "setting"
@@ -174,10 +187,9 @@ class Family(db.Model):
 class FamilyYear(db.Model):
     """Werte einer Familie pro Kita-Jahr, die unabhängig von den Einzel-Einträgen gespeichert werden.
 
-    carry_in      Übertrag an Mehrstunden aus dem Vorjahr in dieses Kita-Jahr.
-                  None = automatisch aus dem Vorjahr berechnen.
+    carry_in      Übertrag an Mehrstunden aus dem Vorjahr in dieses Kita-Jahr (None = kein Übertrag).
     carry_manual  True = von Hand eingetragen (z.B. aus einem früheren System), hat immer Vorrang;
-                  False = automatisch berechnet und beim Jahreswechsel festgeschrieben.
+                  False = beim Jahresabschluss des Vorjahres gebildet.
     archived_done Summe freigegebener Stunden dieses Jahres, deren Einzel-Einträge gelöscht wurden.
     """
     __tablename__ = "family_year"

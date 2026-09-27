@@ -13,9 +13,10 @@ from flask import (Blueprint, Response, abort, current_app, flash, g, redirect,
 from sqlalchemy import func
 
 from .calc import (STATUS, active_families, available_years, compute_status, compute_statuses, default_start,
-                   families_for_year, monthly_series, period_for, purge_year, school_year_label, year_start)
+                   families_for_year, monthly_series, pending_closings, period_for, purge_allowed, purge_year,
+                   school_year_label, year_start, close_year, closing_for, closing_preview)
 from .mailer import error_text, render_status_mail, send_monthly, send_status_mail, smtp_send
-from .models import TAG_PALETTE, AdminUser, Asset, Family, FamilyYear, Kita, KitaPeriod, KitaYear, MailLog, Tag, WorkEntry, db, utcnow
+from .models import TAG_PALETTE, AdminUser, Asset, Family, FamilyYear, Kita, KitaClosing, KitaPeriod, KitaYear, MailLog, Tag, WorkEntry, db, utcnow
 from .qr import login_url, qr_inline, qr_svg
 from .security import (RateLimited, check_and_record, clear, client_ip, dummy_password_check, is_limited, minutes,
                        password_fingerprint, record, safe_admin_path)
@@ -198,7 +199,7 @@ def dashboard():
             d["offen"] += s.pending
     per_tag = sorted(per_tag.values(), key=lambda d: d["tag"].name.lower())
     worst = sorted([s for s in statuses if s.deficit > 0], key=lambda s: -s.deficit)[:10]
-    return render_template("admin/dashboard.html", tags=tags, tag=tag, per_tag=per_tag, statuses=statuses, series=series, counts=counts,
+    return render_template("admin/dashboard.html", tags=tags, tag=tag, per_tag=per_tag, open_closings=pending_closings(), statuses=statuses, series=series, counts=counts,
                            per_kita=per_kita, totals=totals, worst=worst, kitas=Kita.query.order_by(Kita.name).all(),
                            kita=kita, years=years, year=year, cur_year=_current_year(kita_id),
                            periods=sorted({s.period.label for s in statuses}), school_year_label=school_year_label)
@@ -364,7 +365,8 @@ def family(fid):
     carry_rows = [compute_status(f, start_year=y) for y in carry_years]
     return render_template("admin/family.html", f=f, s=s, entries=entries, years=years, mails=mails,
                            qr=qr_inline(f), login_url=login_url(f), carry_rows=carry_rows,
-                           notes={r.start_year: r.note for r in f.years})
+                           notes={r.start_year: r.note for r in f.years},
+                           closed_years={c.start_year for c in KitaClosing.query.filter_by(kita_id=f.kita_id)})
 
 
 @bp.post("/familien/<int:fid>/uebertrag")
@@ -378,12 +380,19 @@ def family_carry(fid):
     back = url_for("admin.family", fid=f.id, jahr=request.form.get("jahr") or None) + "#uebertrag"
     try:
         if request.form.get("action") == "reset":
+            # manuellen Wert verwerfen; war das Vorjahr schon abgeschlossen, gilt wieder dessen Ergebnis
+            closed = closing_for(f.kita_id, year - 1)
+            value = compute_status(f, start_year=year - 1).carry_out if closed else 0
             if row:
-                row.carry_in, row.carry_manual, row.note = None, False, None
-                if row.archived_done is None:
+                row.carry_manual, row.note = False, None
+                row.carry_in = value or None
+                if row.carry_in is None and row.archived_done is None:
                     db.session.delete(row)
+            elif value:
+                db.session.add(FamilyYear(family_id=f.id, start_year=year, carry_in=value, carry_manual=False))
             db.session.commit()
-            flash(f"Übertrag {school_year_label(year)} wird wieder automatisch berechnet.", "ok")
+            flash(f"Manueller Übertrag {school_year_label(year)} entfernt" +
+                  (f" – es gilt wieder der Jahresabschluss ({value} h)." if closed else "."), "ok")
             return redirect(back)
         value = parse_decimal(request.form.get("carry"), required=True)
         if value > 1000:
@@ -675,6 +684,8 @@ def _kita_years(k):
             "start": starts.get(year), "default_start": default_start(k, year),
             "effective_start": p.start, "last_day": p.last_day, "months": len(p.months),
             "over": p.end <= date.today(),
+            "closing": closing_for(k.id, year),
+            "purge_blocked": purge_allowed(k, year),
             "entries": WorkEntry.query.join(Family).filter(Family.kita_id == k.id, WorkEntry.work_date >= p.start,
                                                             WorkEntry.work_date < p.end).count(),
         })
@@ -744,13 +755,35 @@ def kita_years(kid):
     return redirect(url_for("admin.kitas") + f"#kita-{k.id}")
 
 
+@bp.route("/kitas/<int:kid>/jahre/<int:year>/abschluss", methods=["GET", "POST"])
+@login_required
+def kita_close(kid, year):
+    k = db.get_or_404(Kita, kid)
+    p = period_for(k, start_year=year)
+    if p.end > date.today():
+        flash(f"Das Kita-Jahr {school_year_label(year)} läuft noch bis {p.last_day.strftime('%d.%m.%Y')}.", "error")
+        return redirect(url_for("admin.kitas") + f"#kita-{k.id}")
+    if request.method == "POST":
+        n, hours = close_year(k, year, g.admin.username)
+        current_app.logger.info("Jahresabschluss %s %s durch %s: %s Familien, %s h", k.name, year, g.admin.username, n, hours)
+        flash(f"Jahresabschluss {school_year_label(year)} durchgeführt: {n} Familien übertragen zusammen {hours} h "
+              f"ins Kita-Jahr {school_year_label(year + 1)}.", "ok")
+        return redirect(url_for("admin.kitas") + f"#kita-{k.id}")
+    pending = (WorkEntry.query.join(Family).filter(Family.kita_id == k.id, WorkEntry.status == WorkEntry.PENDING,
+                                                    WorkEntry.work_date >= p.start, WorkEntry.work_date < p.end).count())
+    return render_template("admin/closing.html", k=k, p=p, year=year, label=school_year_label(year),
+                           next_label=school_year_label(year + 1), rows=closing_preview(k, year),
+                           closing=closing_for(k.id, year), next_closing=closing_for(k.id, year + 1), pending=pending)
+
+
 @bp.route("/kitas/<int:kid>/jahre/<int:year>/bereinigen", methods=["GET", "POST"])
 @login_required
 def kita_purge(kid, year):
     k = db.get_or_404(Kita, kid)
     p = period_for(k, start_year=year)
-    if p.end > date.today():
-        flash("Nur abgeschlossene Kita-Jahre können bereinigt werden.", "error")
+    reason = purge_allowed(k, year)
+    if reason:
+        flash(reason, "error")
         return redirect(url_for("admin.kitas") + f"#kita-{k.id}")
     q = WorkEntry.query.join(Family).filter(Family.kita_id == k.id, WorkEntry.work_date >= p.start,
                                             WorkEntry.work_date < p.end)
@@ -761,8 +794,8 @@ def kita_purge(kid, year):
         else:
             n = purge_year(k, year)
             current_app.logger.info("Kita-Jahr %s von %s bereinigt durch %s: %s Einträge", year, k.name, g.admin.username, n)
-            flash(f"{n} Einträge aus dem Kita-Jahr {school_year_label(year)} gelöscht. Summen und Überträge sind "
-                  "festgeschrieben.", "ok")
+            flash(f"{n} Einträge aus dem Kita-Jahr {school_year_label(year)} gelöscht. Die Jahressummen bleiben "
+                  "gespeichert.", "ok")
             return redirect(url_for("admin.kitas") + f"#kita-{k.id}")
     return render_template("admin/purge.html", k=k, p=p, year=year, label=school_year_label(year), counts=counts)
 

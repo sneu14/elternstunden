@@ -13,11 +13,8 @@
     {% if counts.pending %}<li style="color:var(--red)"><b>{{ counts.pending }} noch offene Einträge</b> – diese sollten vorher unter
       <a href="{{ url_for('admin.approvals') }}">Freigaben</a> geprüft werden, sonst gehen sie verloren.</li>{% endif %}
   </ul>
-  <p>Vorher werden für jede Familie festgeschrieben:</p>
-  <ul>
-    <li>die <b>Summe der freigegebenen Stunden</b> dieses Kita-Jahres – Stand, Soll und Betrag des Jahres bleiben einsehbar,</li>
-    <li>der <b>Übertrag</b> in dieses und in das folgende Kita-Jahr – spätere Jahre ändern sich dadurch nicht.</li>
-  </ul>
+  <p>Vorher wird für jede Familie die <b>Summe der freigegebenen Stunden</b> dieses Kita-Jahres gespeichert. Stand, Soll, Betrag
+    und die Überträge aus dem Jahresabschluss bleiben dadurch unverändert einsehbar.</p>
   <p class="small muted">Nicht mehr sichtbar sind danach nur die einzelnen Tätigkeiten (Datum, Beschreibung). Das entspricht in der Regel
     der Speicherfrist aus den Datenschutzhinweisen.</p>
   <form method="post" class="row">

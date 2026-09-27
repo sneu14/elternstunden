@@ -1,16 +1,22 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 Sebastian Neu
-"""Übertrag von Mehrstunden ins nächste Kita-Jahr."""
+"""Übertrag von Mehrstunden, Jahresabschluss und Bereinigen alter Kita-Jahre."""
 from datetime import date
 
-from app.calc import compute_status, freeze_all, freeze_carry, period_for, purge_year
-from app.models import Family, FamilyYear, Kita, WorkEntry, db
+import pytest
+
+from app.calc import close_year, closing_for, compute_status, pending_closings, period_for, purge_allowed, purge_year
+from app.models import Family, FamilyYear, Kita, KitaClosing, WorkEntry, db
 from conftest import flashes
 
 
 def cur_year(app):
     with app.app_context():
         return period_for(db.session.get(Kita, 1)).year
+
+
+def label(y):
+    return f"{y}/{(y + 1) % 100:02d}"
 
 
 def add_hours(family_id, year, hours, month=10, status="approved"):
@@ -25,30 +31,115 @@ def st(app, year, fid=1):
         return compute_status(db.session.get(Family, fid), start_year=year)
 
 
-def test_surplus_carried_to_next_year(app):
+def close(app, year):
+    with app.app_context():
+        return close_year(db.session.get(Kita, 1), year, "test")
+
+
+def test_no_carry_without_closing(app):
+    y = cur_year(app) - 1
+    with app.app_context():
+        add_hours(1, y, 30)  # Jahressoll 24 -> 6 h Mehrstunden
+        db.session.commit()
+    assert st(app, y).carry_out == 6
+    s = st(app, y + 1)
+    assert (s.carry_in, s.carry_source) == (0, "none")  # erst nach dem Jahresabschluss
+
+
+def test_closing_creates_carry_and_chain(app):
     y = cur_year(app) - 2
     with app.app_context():
-        add_hours(1, y, 30)          # Jahressoll 24 -> 6 h Überschuss
-        add_hours(1, y + 1, 20)      # + 6 Übertrag = 26 -> 2 h Überschuss
+        add_hours(1, y, 30)       # 6 h Mehrstunden
+        add_hours(1, y + 1, 20)   # 20 + 6 = 26 -> 2 h Mehrstunden
         db.session.commit()
-    s1, s2, s3 = st(app, y), st(app, y + 1), st(app, y + 2)
-    assert (s1.carry_in, s1.carry_out) == (0, 6)
-    assert (s2.carry_in, s2.carry_source, s2.total, s2.carry_out) == (6, "auto", 26, 2)
+    assert close(app, y) == (1, 6)
+    s2 = st(app, y + 1)
+    assert (s2.carry_in, s2.carry_source, s2.total, s2.carry_out) == (6, "closing", 26, 2)
     assert s2.diff == 2 and s2.amount_to_date == 0
+    assert st(app, y + 2).carry_in == 0  # Folgejahr noch nicht abgeschlossen
+    close(app, y + 1)
+    assert st(app, y + 2).carry_in == 2
+
+
+def test_reclose_after_correction(app, admin):
+    y = cur_year(app) - 1
     with app.app_context():
-        assert s2.status == "green"
-    assert (s3.carry_in, s3.carry_source) == (2, "auto")
+        add_hours(1, y, 30)
+        db.session.commit()
+    close(app, y)
+    assert st(app, y + 1).carry_in == 6
+    with app.app_context():  # Korrektur: 4 h waren zu viel
+        e = WorkEntry.query.one()
+        e.hours = 26
+        db.session.commit()
+    assert st(app, y + 1).carry_in == 6  # gespeicherter Wert bleibt bis zum erneuten Abschluss
+    r = admin.post(f"/admin/kitas/1/jahre/{y}/abschluss", follow_redirects=True)
+    assert any("1 Familien übertragen zusammen 2" in f for f in flashes(r))
+    assert st(app, y + 1).carry_in == 2
+    with app.app_context():  # jetzt gar keine Mehrstunden mehr -> Übertrag entfällt
+        WorkEntry.query.one().hours = 20
+        db.session.commit()
+    close(app, y)
+    assert st(app, y + 1).carry_in == 0
+    with app.app_context():
+        assert FamilyYear.query.count() == 0 and KitaClosing.query.count() == 1
 
 
 def test_deficit_is_not_carried(app):
-    y = cur_year(app) - 2
+    y = cur_year(app) - 1
     with app.app_context():
         add_hours(1, y, 10)
         db.session.commit()
+    assert close(app, y) == (0, 0)
     assert st(app, y + 1).carry_in == 0
 
 
-def test_manual_carry_has_priority(app, admin):
+def test_closing_keeps_manual_carry(app):
+    y = cur_year(app) - 1
+    with app.app_context():
+        db.session.add(FamilyYear(family_id=1, start_year=y + 1, carry_in=9, carry_manual=True))
+        add_hours(1, y, 30)
+        add_hours(2, y, 30)
+        db.session.commit()
+    assert close(app, y) == (1, 6)  # nur Familie 2
+    assert st(app, y + 1, 1).carry_in == 9 and st(app, y + 1, 2).carry_in == 6
+
+
+def test_closing_running_year_refused(app, admin):
+    y = cur_year(app)
+    r = admin.get(f"/admin/kitas/1/jahre/{y}/abschluss", follow_redirects=True)
+    assert any("läuft noch" in f for f in flashes(r))
+    with app.app_context(), pytest.raises(ValueError):
+        close_year(db.session.get(Kita, 1), y)
+
+
+def test_closing_preview_page(app, admin):
+    y = cur_year(app) - 1
+    with app.app_context():
+        add_hours(1, y, 30)
+        add_hours(2, y, 1, status="pending")
+        db.session.commit()
+    h = admin.get(f"/admin/kitas/1/jahre/{y}/abschluss").data.decode()
+    assert "Vorschau: Überträge ins Kita-Jahr" in h and "Müller" in h and "wird gebucht" in h
+    assert "1 Einträge aus diesem Kita-Jahr warten noch auf Freigabe" in h
+    with app.app_context():
+        assert FamilyYear.query.count() == 0  # Vorschau bucht nichts
+
+
+def test_pending_closing_hint(app, admin):
+    y = cur_year(app) - 1
+    with app.app_context():
+        assert [p.year for _, p in pending_closings()] == [y]
+    assert f"Jahresabschluss {label(y)}</b> für Sonnenschein steht noch aus" in admin.get("/admin/").data.decode()
+    assert "ausstehend" in admin.get("/admin/familien/1").data.decode()
+    close(app, y)
+    with app.app_context():
+        assert pending_closings() == []
+    assert "steht noch aus" not in admin.get("/admin/").data.decode()
+    assert "abgeschlossen" in admin.get("/admin/kitas").data.decode()
+
+
+def test_manual_carry_and_reset(app, admin):
     y = cur_year(app)
     r = admin.post("/admin/familien/1/uebertrag", data={"year": y, "carry": "7,5", "note": "aus Excel-Liste"},
                    follow_redirects=True)
@@ -56,21 +147,23 @@ def test_manual_carry_has_priority(app, admin):
     s = st(app, y)
     assert (s.carry_in, s.carry_source, s.total) == (7.5, "manual", 7.5)
     assert "aus Excel-Liste" in admin.get(f"/admin/familien/1?jahr={y}").data.decode()
-    # zurücksetzen -> automatisch (keine Daten im Vorjahr -> 0)
     admin.post("/admin/familien/1/uebertrag", data={"year": y, "action": "reset"})
-    s = st(app, y)
-    assert (s.carry_in, s.carry_source) == (0, "none")
+    assert (st(app, y).carry_in, st(app, y).carry_source) == (0, "none")
     with app.app_context():
         assert FamilyYear.query.count() == 0
 
 
-def test_manual_start_carry_propagates(app):
+def test_reset_restores_closing_value(app, admin):
     y = cur_year(app) - 1
     with app.app_context():
-        db.session.add(FamilyYear(family_id=1, start_year=y, carry_in=10, carry_manual=True))
-        add_hours(1, y, 20)  # 20 + 10 - 24 = 6
+        add_hours(1, y, 30)
         db.session.commit()
-    assert st(app, y + 1).carry_in == 6
+    close(app, y)
+    admin.post("/admin/familien/1/uebertrag", data={"year": y + 1, "carry": "1"})
+    assert st(app, y + 1).carry_in == 1
+    r = admin.post("/admin/familien/1/uebertrag", data={"year": y + 1, "action": "reset"}, follow_redirects=True)
+    assert any("es gilt wieder der Jahresabschluss (6.0 h)" in f for f in flashes(r))
+    assert (st(app, y + 1).carry_in, st(app, y + 1).carry_source) == (6, "closing")
 
 
 def test_start_carry_when_creating_family(app, admin):
@@ -93,29 +186,19 @@ def test_invalid_carry_rejected(app, admin):
     assert admin.post("/admin/familien/1/uebertrag", data={"year": "1800", "carry": "1"}).status_code == 400
 
 
-def test_freeze_makes_carry_independent_of_old_entries(app):
-    y = cur_year(app) - 1
+def test_purge_keeps_current_and_previous_year(app, admin):
+    cy = cur_year(app)
     with app.app_context():
-        add_hours(1, y, 30)
+        k = db.session.get(Kita, 1)
+        for y in (cy - 1, cy - 2):
+            db.session.add(KitaClosing(kita_id=1, start_year=y))
         db.session.commit()
-        assert freeze_all() >= 1  # Übertrag ins aktuelle Jahr festschreiben
-    s = st(app, y + 1)
-    assert (s.carry_in, s.carry_source) == (6, "stored")
-    with app.app_context():
-        WorkEntry.query.delete()
-        db.session.commit()
-    assert st(app, y + 1).carry_in == 6  # bleibt erhalten
-
-
-def test_freeze_is_idempotent_and_keeps_manual(app):
-    y = cur_year(app)
-    with app.app_context():
-        db.session.add(FamilyYear(family_id=1, start_year=y, carry_in=9, carry_manual=True))
-        add_hours(2, y - 1, 30)
-        db.session.commit()
-        assert freeze_carry(db.session.get(Kita, 1), y) == 1   # nur Familie 2
-        assert freeze_carry(db.session.get(Kita, 1), y) == 0   # schon gespeichert
-    assert st(app, y, 1).carry_in == 9 and st(app, y, 2).carry_in == 6
+        assert "aktuellen und des vorherigen" in purge_allowed(k, cy)
+        assert "aktuellen und des vorherigen" in purge_allowed(k, cy - 1)
+        assert purge_allowed(k, cy - 2) is None
+        assert "Jahresabschluss" in purge_allowed(k, cy - 3)  # noch nicht abgeschlossen
+    r = admin.get(f"/admin/kitas/1/jahre/{cy - 1}/bereinigen", follow_redirects=True)
+    assert any("aufbewahrt" in f for f in flashes(r))
 
 
 def test_purge_old_year_keeps_totals(app, admin):
@@ -126,31 +209,23 @@ def test_purge_old_year_keeps_totals(app, admin):
         add_hours(1, y, 3, status="rejected")
         add_hours(1, y + 1, 10)
         db.session.commit()
-    before = [(s.done, s.carry_in, s.carry_out, s.amount_to_date) for s in (st(app, y), st(app, y + 1), st(app, y + 2))]
+    close(app, y)
+    before = [(s.done, s.carry_in, s.carry_out, s.amount_to_date) for s in (st(app, y), st(app, y + 1))]
     h = admin.get(f"/admin/kitas/1/jahre/{y}/bereinigen").data.decode()
     assert "2 freigegebene Einträge" in h and "1 abgelehnte Einträge" in h
     r = admin.post(f"/admin/kitas/1/jahre/{y}/bereinigen", data={"confirm": "falsch"}, follow_redirects=True)
     assert any("Zur Bestätigung" in f for f in flashes(r))
-    r = admin.post(f"/admin/kitas/1/jahre/{y}/bereinigen",
-                   data={"confirm": f"{y}/{(y + 1) % 100:02d}"}, follow_redirects=True)
+    r = admin.post(f"/admin/kitas/1/jahre/{y}/bereinigen", data={"confirm": label(y)}, follow_redirects=True)
     assert any("3 Einträge aus dem Kita-Jahr" in f for f in flashes(r))
-    after = [(s.done, s.carry_in, s.carry_out, s.amount_to_date) for s in (st(app, y), st(app, y + 1), st(app, y + 2))]
+    after = [(s.done, s.carry_in, s.carry_out, s.amount_to_date) for s in (st(app, y), st(app, y + 1))]
     assert after == before
-    s = st(app, y)
-    assert s.archived == 30 and s.done == 30
+    assert st(app, y).archived == 30
     with app.app_context():
-        assert WorkEntry.query.filter(WorkEntry.work_date < date(y + 1, 9, 1)).count() == 0
-        assert WorkEntry.query.count() == 1  # Folgejahr unberührt
-
-
-def test_purge_current_year_refused(app, admin):
-    y = cur_year(app)
-    r = admin.get(f"/admin/kitas/1/jahre/{y}/bereinigen", follow_redirects=True)
-    assert any("Nur abgeschlossene" in f for f in flashes(r))
-    with app.app_context():
-        import pytest
+        assert WorkEntry.query.count() == 1  # Vorjahr (y + 1) bleibt erhalten
+        # erneuter Jahresabschluss nach dem Bereinigen verwendet die archivierte Summe
+        assert close_year(db.session.get(Kita, 1), y, "test") == (1, 6)
         with pytest.raises(ValueError):
-            purge_year(db.session.get(Kita, 1), y)
+            purge_year(db.session.get(Kita, 1), y + 1)
 
 
 def test_carry_shown_in_views(app, admin):
@@ -159,6 +234,7 @@ def test_carry_shown_in_views(app, admin):
         add_hours(1, y - 1, 30)
         db.session.commit()
         tok = db.session.get(Family, 1).token
+    close(app, y - 1)
     assert "Überträge je Kita-Jahr" in admin.get("/admin/familien/1").data.decode()
     assert "+6" in admin.get("/admin/familien").data.decode()
     assert "Übertrag aus Vorjahr" in admin.get("/admin/").data.decode()
@@ -171,9 +247,8 @@ def test_carry_shown_in_views(app, admin):
     from conftest import FakeSMTP
     admin.post("/admin/familien/1/mail")
     assert "Übertrag aus Vorjahr:     6 h" in FakeSMTP.sent[-1].get_body(("plain",)).get_content()
-    # Vorjahr: Mehrstunden werden übertragen
-    fam_prev = admin.get(f"/admin/familien/1?jahr={y - 1}").data.decode()
-    assert "6 h</b> Mehrstunden werden ins nächste Kita-Jahr übertragen" in fam_prev
+    prev = admin.get(f"/admin/familien/1?jahr={y - 1}").data.decode()
+    assert "6 h</b> Mehrstunden werden beim Jahresabschluss ins nächste Kita-Jahr übertragen" in prev
 
 
 def test_family_delete_removes_years(app, admin):
@@ -183,3 +258,4 @@ def test_family_delete_removes_years(app, admin):
     admin.post("/admin/familien/1/loeschen", data={"confirm": "Müller"})
     with app.app_context():
         assert FamilyYear.query.count() == 0
+        assert closing_for(1, 2025) is None

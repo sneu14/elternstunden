@@ -19,13 +19,14 @@ Python/Flask-Anwendung mit PostgreSQL. Läuft komplett per Docker Compose inklus
 * **Auswahl des Kita-Jahres:** Übersicht, Familienliste, CSV-Export und Familienansicht haben eine Jahresauswahl. In vergangenen Jahren erscheinen auch inzwischen ausgeschiedene (inaktive) Familien, sofern sie damals Mitglied waren oder Stunden hatten.
 * **Ist** = nur **freigegebene** Stunden. Von Eltern eingereichte Stunden sind zunächst „offen“. Vom Admin erfasste Stunden gelten sofort als freigegeben.
 
-### Übertrag von Mehrstunden
+### Übertrag von Mehrstunden und Jahresabschluss
 
-* **Automatisch:** Wer im Kita-Jahr mehr leistet als das Jahressoll, bekommt die Mehrstunden ins nächste Kita-Jahr übertragen (geleistet + Übertrag − Jahressoll, nur wenn positiv). Rückstände werden nicht übertragen, sondern über den Betrag abgerechnet.
-* **Gespeichert pro Familie und Kita-Jahr:** Sobald ein Kita-Jahr endet, schreibt der Scheduler den Übertrag ins neue Jahr fest (täglich 02:30). Spätere Jahre hängen dann nicht mehr von den alten Einträgen ab.
-* **Manuell / aus einem früheren System:** Beim Anlegen einer Familie lässt sich ein Start-Übertrag eintragen. In der Familienansicht unter **Überträge je Kita-Jahr** kann für jedes Jahr ein Übertrag von Hand gesetzt werden; er hat immer Vorrang. „↺ automatisch“ verwirft den gespeicherten Wert wieder.
+* **Mehrstunden** (geleistet + Übertrag − Jahressoll, nur wenn positiv) werden ins nächste Kita-Jahr übertragen. Rückstände werden nicht übertragen, sondern über den Betrag abgerechnet.
+* **Nur per Jahresabschluss:** Überträge entstehen erst, wenn unter **Kitas → Kita-Jahre** der **Jahresabschluss** für ein beendetes Kita-Jahr durchgeführt wird. Eine Vorschau zeigt vorher für jede Familie den neuen Übertrag. So können bis dahin noch Stunden korrigiert oder freigegeben werden. Der Abschluss lässt sich nach Korrekturen **erneut durchführen**; die Überträge werden dann neu berechnet. Solange er aussteht, weist die Übersicht darauf hin, und der Übertrag wird nur als „Stand heute“ angezeigt.
+* **Gespeichert pro Familie und Kita-Jahr:** Das Ergebnis des Jahresabschlusses bleibt gespeichert und hängt nicht mehr von den einzelnen Einträgen ab.
+* **Manuell / aus einem früheren System:** Beim Anlegen einer Familie lässt sich ein Start-Übertrag eintragen. In der Familienansicht unter **Überträge je Kita-Jahr** kann für jedes Jahr ein Übertrag von Hand gesetzt werden; er hat immer Vorrang, auch bei einem erneuten Jahresabschluss. „↺ entfernen“ verwirft ihn wieder.
 * **Anzeige:** Der Übertrag zählt zu den angerechneten Stunden (Stand, Ampel, Betrag) und erscheint in Familienliste, Übersicht, Familienansicht, Eltern-App, Monats-Mail und CSV-Export.
-* **Alte Tätigkeiten löschen:** Unter **Kitas → Kita-Jahre** gibt es für abgeschlossene Jahre „bereinigen…“. Dabei werden zuerst die Jahressumme jeder Familie und die Überträge festgeschrieben, dann die einzelnen Einträge des Jahres gelöscht. Stand, Soll, Betrag und Überträge bleiben unverändert einsehbar.
+* **Aufbewahrung der Tätigkeiten:** Die einzelnen Einträge des **aktuellen und des vorherigen Kita-Jahres** bleiben immer erhalten. Ältere, abgeschlossene Jahre lassen sich unter **Kitas → Kita-Jahre → bereinigen…** löschen. Dabei bleibt die Jahressumme jeder Familie gespeichert, sodass Stand, Soll, Betrag und Überträge unverändert einsehbar sind.
 
 ### CSV-Import von Stunden
 

@@ -17,6 +17,10 @@
 <p class="muted">Für dieses Kita-Jahr liegen keine Familien vor.</p>
 {% endif %}
 
+{% for ck, cp in open_closings %}
+<div class="flash error">Der <b>Jahresabschluss {{ cp.school_year }}</b> für {{ ck.name }} steht noch aus – erst danach werden
+  Mehrstunden ins laufende Kita-Jahr übertragen. <a href="{{ url_for('admin.kita_close', kid=ck.id, year=cp.year) }}">Jetzt prüfen und abschließen</a></div>
+{% endfor %}
 <div class="kpis">
   <div class="kpi"><div class="v">{{ statuses|length }}</div><div class="l">aktive Familien</div></div>
   <div class="kpi"><div class="v">{{ totals.ist|hours }}</div><div class="l">geleistete Stunden</div></div>

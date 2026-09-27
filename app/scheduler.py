@@ -18,15 +18,6 @@ def job():
         send_monthly()
 
 
-def freeze_job():
-    """Überträge ins laufende Kita-Jahr festschreiben, sobald das Vorjahr abgeschlossen ist."""
-    from .calc import freeze_all
-    with app.app_context():
-        n = freeze_all()
-        if n:
-            logging.info("Überträge festgeschrieben: %s", n)
-
-
 def cleanup_job():
     from .security import cleanup
     with app.app_context():
@@ -42,9 +33,6 @@ def main():
     sched.add_job(job, CronTrigger.from_crontab(cron, timezone=app.config["TIMEZONE"]),
                   id="monthly", misfire_grace_time=12 * 3600, coalesce=True)
     sched.add_job(cleanup_job, "interval", hours=6, id="rate-cleanup")
-    sched.add_job(freeze_job, CronTrigger(hour=2, minute=30, timezone=app.config["TIMEZONE"]), id="freeze-carry",
-                  misfire_grace_time=12 * 3600, coalesce=True)
-    freeze_job()
     # Nachholen, falls der Container am Versandtag nicht lief (Versand ist pro Monat idempotent)
     from datetime import date
     if date.today().day <= int(app.config.get("MAIL_CATCHUP_DAYS", 3)):

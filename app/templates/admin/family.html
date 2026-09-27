@@ -33,7 +33,7 @@
       {% if s.yearly_target %}<div class="mark" style="left:{{ [100, 100 * s.target_to_date / s.yearly_target]|min }}%" title="Soll bis heute"></div>{% endif %}
     </div>
     <p class="small muted">Balken = geleistet{{ ' + Übertrag' if s.carry_in }}, Strich = Soll bis heute.
-      {% if s.carry_out %}<b>{{ s.carry_out|hours }} h</b> Mehrstunden {{ 'werden' if s.period.is_over else 'würden nach heutigem Stand' }} ins nächste Kita-Jahr übertragen.{% endif %}
+      {% if s.carry_out %}<b>{{ s.carry_out|hours }} h</b> Mehrstunden {{ 'werden' if s.period.is_over else 'würden nach heutigem Stand' }} beim Jahresabschluss ins nächste Kita-Jahr übertragen.{% endif %}
       {% if s.pending %}<b>{{ s.pending|hours }} h</b> warten noch auf Freigabe.{% endif %}
       Betrag: {{ s.missing_to_date|hours }} fehlende h (gegenüber Soll bis heute) × {{ s.rate|euro }}{% if s.pending and s.amount_after_pending != s.amount_to_date %}
       (nach Freigabe der offenen Stunden: {{ s.amount_after_pending|euro }}){% endif %}.</p>
@@ -84,8 +84,8 @@
 
 <div class="card" id="uebertrag">
   <h2>Überträge je Kita-Jahr</h2>
-  <p class="small muted">Mehrstunden (geleistet + Übertrag − Jahressoll) werden automatisch ins nächste Kita-Jahr übertragen und beim
-    Jahreswechsel festgeschrieben. Ein Übertrag aus einem früheren System wird hier manuell eingetragen und hat immer Vorrang.
+  <p class="small muted">Mehrstunden (geleistet + Übertrag − Jahressoll) werden beim <a href="{{ url_for('admin.kitas') }}#kita-{{ f.kita_id }}">Jahresabschluss</a>
+    ins nächste Kita-Jahr übertragen. Ein Übertrag aus einem früheren System wird hier manuell eingetragen und hat immer Vorrang.
     Rückstände werden nicht übertragen, sondern über den Betrag abgerechnet.</p>
   <div class="table-wrap"><table>
     <tr><th>Kita-Jahr</th><th class="num">Übertrag rein</th><th>Herkunft</th><th class="num">geleistet</th><th class="num">Jahressoll</th>
@@ -94,10 +94,10 @@
     <tr {% if r.period.year == s.period.year %}style="background:var(--primary-l)"{% endif %}>
       <td class="nowrap"><a href="{{ url_for('admin.family', fid=f.id, jahr=r.period.year) }}#uebertrag">{{ r.period.school_year }}</a></td>
       <td class="num"><b>{{ r.carry_in|hours }}</b></td>
-      <td class="small">{{ r.carry_label }}{% if notes.get(r.period.year) %}<div class="muted">{{ notes[r.period.year] }}</div>{% endif %}</td>
+      <td class="small">{% if r.carry_source == 'none' and (r.period.year - 1) not in closed_years and r.period.start <= today() %}<span style="color:var(--yellow)">Jahresabschluss {{ r.period.year - 1 }}/{{ '%02d'|format(r.period.year % 100) }} ausstehend</span>{% else %}{{ r.carry_label }}{% endif %}{% if notes.get(r.period.year) %}<div class="muted">{{ notes[r.period.year] }}</div>{% endif %}</td>
       <td class="num">{{ r.done|hours }}{% if r.archived %}<div class="small muted">archiviert</div>{% endif %}</td>
       <td class="num">{{ r.yearly_target|hours }}</td>
-      <td class="num">{{ r.carry_out|hours }}{% if not r.period.is_over and r.carry_out %}<div class="small muted">vorläufig</div>{% endif %}</td>
+      <td class="num">{{ r.carry_out|hours }}{% if r.carry_out and not r.period.is_over %}<div class="small muted">Stand heute</div>{% endif %}</td>
       <td>
         <form method="post" action="{{ url_for('admin.family_carry', fid=f.id) }}" class="row" style="flex-wrap:nowrap">
           {{ m.csrf() }}<input type="hidden" name="year" value="{{ r.period.year }}"><input type="hidden" name="jahr" value="{{ s.period.year }}">
@@ -106,8 +106,8 @@
           <input type="text" name="note" placeholder="Notiz (optional)" maxlength="255" style="min-width:9rem"
                  value="{{ notes.get(r.period.year) or '' if r.carry_source == 'manual' else '' }}">
           <button class="sec sm" name="action" value="save">Speichern</button>
-          {% if r.carry_source in ('manual', 'stored') %}<button class="sec sm" name="action" value="reset"
-            title="Gespeicherten Wert verwerfen und wieder aus dem Vorjahr berechnen">↺ automatisch</button>{% endif %}
+          {% if r.carry_source == 'manual' %}<button class="sec sm" name="action" value="reset"
+            title="Manuellen Wert verwerfen – es gilt dann wieder das Ergebnis des Jahresabschlusses">↺ entfernen</button>{% endif %}
         </form>
       </td>
     </tr>

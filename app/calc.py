@@ -12,9 +12,9 @@ Regeln:
   Bei Beginn am 1.9. zeigt die E-Mail am 1. Oktober also das Soll für September.
 * Ist = Summe aller *freigegebenen* Einträge im Kita-Jahr.
 * Übertrag: Mehrstunden (geleistet + Übertrag - Jahressoll, nur positiv) gehen ins nächste
-  Kita-Jahr. Der Übertrag wird pro Familie und Jahr in FamilyYear gespeichert: manuell (Vorrang)
-  oder automatisch beim Jahreswechsel festgeschrieben. Ohne gespeicherten Wert wird er live aus dem
-  Vorjahr berechnet. Rückstände werden nicht übertragen, sondern über den Betrag abgerechnet.
+  Kita-Jahr – aber erst, wenn der Jahresabschluss des Vorjahres manuell durchgeführt wurde
+  (close_year). Gespeichert wird pro Familie und Jahr in FamilyYear: manuell (Vorrang) oder aus dem
+  Jahresabschluss. Rückstände werden nicht übertragen, sondern über den Betrag abgerechnet.
 * Angezeigt wird der Betrag für die bis heute fehlenden Stunden (Soll bis heute - Ist)
   × Stundensatz des Kita-Jahres; am Jahresende ist das der fällige Betrag. Ist für ein Jahr kein Satz
   hinterlegt, gilt der Satz des letzten vorherigen Jahres (sonst 0 €).
@@ -25,7 +25,7 @@ from datetime import date, timedelta
 from sqlalchemy import func
 from sqlalchemy.orm import selectinload
 
-from .models import Family, FamilyYear, Kita, KitaYear, Tag, WorkEntry, db
+from .models import Family, FamilyYear, Kita, KitaClosing, KitaYear, Tag, WorkEntry, db, utcnow
 from .settings import colors, thresholds
 
 MONTH_NAMES = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
@@ -158,11 +158,10 @@ class FamilyStatus:
     rate: float = 0.0           # Euro pro fehlender Stunde in diesem Kita-Jahr
     monthly: dict = field(default_factory=dict)  # "YYYY-MM" -> freigegebene Stunden
     carry_in: float = 0.0       # Übertrag aus dem Vorjahr
-    carry_source: str = "none"  # none | auto (live berechnet) | stored (festgeschrieben) | manual
+    carry_source: str = "none"  # none | closing (aus Jahresabschluss) | manual
     archived: float = 0.0       # davon Stunden, deren Einzel-Einträge gelöscht wurden
 
-    CARRY_LABELS = {"none": "–", "auto": "automatisch (vorläufig)", "stored": "automatisch, festgeschrieben",
-                    "manual": "manuell eingetragen"}
+    CARRY_LABELS = {"none": "–", "closing": "aus Jahresabschluss", "manual": "manuell eingetragen"}
 
     @property
     def carry_label(self):
@@ -175,7 +174,8 @@ class FamilyStatus:
 
     @property
     def carry_out(self):
-        """Mehrstunden, die ins nächste Kita-Jahr übertragen werden (bei laufendem Jahr: Stand heute)."""
+        """Mehrstunden über dem Jahressoll – werden beim Jahresabschluss ins nächste Kita-Jahr übertragen
+        (bei laufendem Jahr: Stand heute)."""
         return max(0.0, round(self.total - self.yearly_target, 2))
 
     @property
@@ -242,27 +242,9 @@ def _hours_by_family_month(family_ids, start, end, status):
     return out
 
 
-def _first_years(families):
-    """Frühestes Kita-Jahr je Familie, in dem Daten vorliegen (Einträge oder gespeicherte Jahreswerte)."""
-    ids = [f.id for f in families]
-    if not ids:
-        return {}
-    by_id = {f.id: f for f in families}
-    first = {}
-    for fid, d in (db.session.query(WorkEntry.family_id, func.min(WorkEntry.work_date))
-                   .filter(WorkEntry.family_id.in_(ids), WorkEntry.status == WorkEntry.APPROVED)
-                   .group_by(WorkEntry.family_id)):
-        first[fid] = period_for(by_id[fid].kita, d).year
-    for fid, y in (db.session.query(FamilyYear.family_id, func.min(FamilyYear.start_year))
-                   .filter(FamilyYear.family_id.in_(ids)).group_by(FamilyYear.family_id)):
-        first[fid] = min(first.get(fid, y), y)
-    return first
-
-
-def compute_statuses(families, ref=None, start_year=None, _first=None):
+def compute_statuses(families, ref=None, start_year=None):
     """Berechnet FamilyStatus für mehrere Familien (wenige Queries pro Kita)."""
     ref = ref or date.today()
-    first = _first if _first is not None else _first_years(families)
     by_kita = {}
     for f in families:
         by_kita.setdefault(f.kita_id, []).append(f)
@@ -278,20 +260,14 @@ def compute_statuses(families, ref=None, start_year=None, _first=None):
         n_months = len(period.months) or 12
         rows = {r.family_id: r for r in FamilyYear.query.filter(FamilyYear.family_id.in_(ids),
                                                                 FamilyYear.start_year == period.year)}
-        # Übertrag: gespeichert (manuell/festgeschrieben) oder live aus dem Vorjahr berechnen
+        # Übertrag: nur gespeicherte Werte zählen (manuell oder aus dem Jahresabschluss des Vorjahres)
         carry = {}
-        need_prev = []
         for f in fams:
             r = rows.get(f.id)
             if r is not None and r.carry_in is not None:
-                carry[f.id] = (float(r.carry_in), "manual" if r.carry_manual else "stored")
-            elif f.id in first and first[f.id] < period.year:
-                need_prev.append(f)
+                carry[f.id] = (float(r.carry_in), "manual" if r.carry_manual else "closing")
             else:
                 carry[f.id] = (0.0, "none")
-        if need_prev:
-            for ps in compute_statuses(need_prev, ref, period.year - 1, _first=first):
-                carry[ps.family.id] = (ps.carry_out, "auto")
         for f in fams:
             per_month = f.yearly_hours / n_months
             member_months = [m for m in period.months if is_member(f, m)]
@@ -391,41 +367,85 @@ def active_families(kita_id=None):
     return q.order_by(Kita.name, Family.name).all()
 
 
-# ---------------------------------------------------------------- Übertrag festschreiben / Jahre bereinigen
+# ---------------------------------------------------------------- Jahresabschluss / Jahre bereinigen
 
-def freeze_carry(kita, year, ref=None):
-    """Schreibt den automatisch berechneten Übertrag ins Kita-Jahr `year` für alle Familien der Kita fest.
-    Manuelle Werte bleiben unverändert. Rückgabe: Anzahl gespeicherter Werte."""
-    n = 0
-    for s in compute_statuses(Family.query.filter_by(kita_id=kita.id).all(), ref, year):
-        if s.carry_source != "auto":
-            continue
-        row = FamilyYear.query.filter_by(family_id=s.family.id, start_year=year).first() \
-            or FamilyYear(family_id=s.family.id, start_year=year)
-        row.carry_in, row.carry_manual = s.carry_in, False
-        db.session.add(row)
-        n += 1
-    db.session.commit()
-    return n
+def closing_for(kita_id, year):
+    return KitaClosing.query.filter_by(kita_id=kita_id, start_year=year).first()
 
 
-def freeze_all(ref=None):
-    """Täglich (Scheduler): für jede Kita den Übertrag ins aktuelle Kita-Jahr festschreiben –
-    das Vorjahr ist dann abgeschlossen."""
+def pending_closings(ref=None):
+    """Abgelaufene Kita-Jahre (Vorjahr), deren Jahresabschluss noch aussteht: [(kita, period)]."""
     ref = ref or date.today()
-    return sum(freeze_carry(k, period_for(k, ref).year, ref) for k in Kita.query.all())
+    out = []
+    for k in Kita.query.order_by(Kita.name):
+        prev = period_for(k, ref, period_for(k, ref).year - 1)
+        if prev.end <= ref and not closing_for(k.id, prev.year) \
+                and db.session.query(Family.id).filter_by(kita_id=k.id).first():
+            out.append((k, prev))
+    return out
+
+
+def closing_preview(kita, year, ref=None):
+    """Was ein Jahresabschluss bewirken würde: [(status, bisheriger Übertrag im Folgejahr, manuell?)]."""
+    rows = {r.family_id: r for r in FamilyYear.query.join(Family)
+            .filter(Family.kita_id == kita.id, FamilyYear.start_year == year + 1)}
+    out = []
+    for s in compute_statuses(Family.query.filter_by(kita_id=kita.id).all(), ref, year):
+        r = rows.get(s.family.id)
+        current = float(r.carry_in) if r is not None and r.carry_in is not None else 0.0
+        manual = bool(r is not None and r.carry_manual and r.carry_in is not None)
+        if s.carry_out or current:
+            out.append((s, current, manual))
+    return out
+
+
+def close_year(kita, year, admin_name=None, ref=None):
+    """Jahresabschluss: bildet für jede Familie der Kita den Übertrag ins Folgejahr (= Mehrstunden).
+    Kann nach Korrekturen erneut ausgeführt werden; manuell eingetragene Überträge bleiben erhalten."""
+    ref = ref or date.today()
+    if period_for(kita, start_year=year).end > ref:
+        raise ValueError("Nur beendete Kita-Jahre können abgeschlossen werden.")
+    n, total = 0, 0.0
+    for s, _current, manual in closing_preview(kita, year, ref):
+        if manual:
+            continue
+        row = FamilyYear.query.filter_by(family_id=s.family.id, start_year=year + 1).first()
+        if s.carry_out:
+            row = row or FamilyYear(family_id=s.family.id, start_year=year + 1)
+            row.carry_in, row.carry_manual = s.carry_out, False
+            db.session.add(row)
+            n += 1
+            total += s.carry_out
+        elif row is not None:  # Übertrag ist nach Korrektur entfallen
+            row.carry_in = None
+            if row.archived_done is None:
+                db.session.delete(row)
+    c = closing_for(kita.id, year) or KitaClosing(kita_id=kita.id, start_year=year)
+    c.closed_at, c.closed_by, c.families, c.hours = utcnow(), admin_name, n, round(total, 2)
+    db.session.add(c)
+    db.session.commit()
+    return n, round(total, 2)
+
+
+def purge_allowed(kita, year, ref=None):
+    """Einzel-Einträge bleiben für das aktuelle und das vorherige Kita-Jahr erhalten; ältere Jahre können
+    gelöscht werden, sobald ihr Jahresabschluss durchgeführt wurde. Rückgabe: None oder Grund."""
+    ref = ref or date.today()
+    if year > period_for(kita, ref).year - 2:
+        return "Die Tätigkeiten des aktuellen und des vorherigen Kita-Jahres werden aufbewahrt."
+    if not closing_for(kita.id, year):
+        return "Bitte zuerst den Jahresabschluss für dieses Kita-Jahr durchführen."
+    return None
 
 
 def purge_year(kita, year, ref=None):
-    """Löscht die Einzel-Einträge eines abgeschlossenen Kita-Jahres. Vorher werden die Summe der
-    freigegebenen Stunden (archived_done) und die Überträge in dieses und das Folgejahr festgeschrieben,
-    damit alle Jahre korrekt bleiben. Rückgabe: Anzahl gelöschter Einträge."""
-    ref = ref or date.today()
+    """Löscht die Einzel-Einträge eines alten, abgeschlossenen Kita-Jahres. Vorher wird die Summe der
+    freigegebenen Stunden je Familie (archived_done) gespeichert, damit Stand, Betrag und Überträge des
+    Jahres erhalten bleiben. Rückgabe: Anzahl gelöschter Einträge."""
+    reason = purge_allowed(kita, year, ref)
+    if reason:
+        raise ValueError(reason)
     period = period_for(kita, start_year=year)
-    if period.end > ref:
-        raise ValueError("Nur abgeschlossene Kita-Jahre können bereinigt werden.")
-    freeze_carry(kita, year, ref)
-    freeze_carry(kita, year + 1, ref)
     fams = Family.query.filter_by(kita_id=kita.id).all()
     for s in compute_statuses(fams, ref, year):
         if not s.done:
