@@ -2,3 +2,4 @@
 # Copyright (C) 2026 Sebastian Neu
 # Zusätzlich für die Tests: pip install -r requirements.txt -r requirements-dev.txt
 pytest>=8
+pypdf>=4

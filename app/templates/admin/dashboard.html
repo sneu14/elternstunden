@@ -9,6 +9,18 @@
   {{ m.year_filter(years, year, cur_year) }}
   {{ m.kita_filter(kitas, kita, 'admin.dashboard') }}
   {{ m.tag_filter(tags, tag) }}
+  <details class="poster-menu">
+    <summary class="btn sec">PDF-Aushang</summary>
+    <form method="get" action="{{ url_for('admin.poster_pdf') }}" target="_blank" class="card poster-form">
+      {% if kita %}<input type="hidden" name="kita" value="{{ kita.id }}">{% endif %}
+      {% if year %}<input type="hidden" name="jahr" value="{{ year }}">{% endif %}
+      <p class="small" style="margin-top:0">Aushang für alle Eltern mit dem Stand {{ 'der Kita ' ~ kita.name if kita else 'je Kita (eine Seite pro Kita)' }}.
+        Enthält <b>keine Angaben zu einzelnen Familien</b>{% if tag %}; der Gruppenfilter wird dafür nicht verwendet{% endif %}.</p>
+      <label for="hinweis">Hinweis auf dem Aushang (optional)</label>
+      <textarea id="hinweis" name="hinweis" maxlength="300" rows="3" placeholder="z.B. Nächste Gartenaktion am Samstag, 10. Oktober, 10 Uhr – helfende Hände willkommen!"></textarea>
+      <p style="margin-bottom:0"><button>PDF erstellen</button></p>
+    </form>
+  </details>
 </div>
 {% if statuses %}
 <p class="muted small">Kita-Jahr {{ periods|join(' bzw. ') }} · Soll zählt abgeschlossene Kita-Monate · nur freigegebene Stunden werden angerechnet.

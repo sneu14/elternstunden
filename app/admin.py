@@ -223,6 +223,22 @@ def dashboard():
                            periods=sorted({s.period.label for s in statuses}), school_year_label=school_year_label)
 
 
+@bp.get("/aushang.pdf")
+@login_required
+def poster_pdf():
+    """PDF-Aushang mit dem Stand der ganzen Kita (ohne Angaben zu einzelnen Familien)."""
+    from .poster import build_poster
+    kita_id, kita = _kita_filter()
+    year, _years = _year_filter(kita_id)
+    note = (request.args.get("hinweis") or "").strip()[:300]
+    kitas = [kita] if kita else Kita.query.order_by(Kita.name).all()
+    pdf = build_poster(kitas, year, note)
+    name = "elternstunden_aushang" + (f"_{kita.name}" if kita else "") + f"_{date.today()}.pdf"
+    name = re.sub(r"[^A-Za-z0-9._-]+", "_", name)
+    return Response(pdf, mimetype="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="{name}"'})
+
+
 def _current_year(kita_id=None):
     kitas = [db.session.get(Kita, kita_id)] if kita_id else Kita.query.all()
     return max((period_for(k).year for k in kitas if k), default=date.today().year)

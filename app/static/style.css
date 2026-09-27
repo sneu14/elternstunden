@@ -184,3 +184,10 @@ td.tags-col .tags { margin-top: 0; }
 /* Übersicht: breite Tabelle + schmale Spalte daneben */
 .grid-wide { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
 @media (max-width: 900px) { .grid-wide { grid-template-columns: 1fr; } }
+
+/* PDF-Aushang-Menü in der Übersicht */
+.poster-menu { position: relative; }
+.poster-menu > summary { list-style: none; cursor: pointer; }
+.poster-menu > summary::-webkit-details-marker { display: none; }
+.poster-form { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 10; width: min(360px, 90vw);
+               box-shadow: 0 6px 24px rgba(0,0,0,.15); margin: 0; }

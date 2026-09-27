@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Sebastian Neu
+"""PDF-Aushang für die ganze Kita."""
+import io
+from datetime import date, timedelta
+
+import pypdf
+
+from app.calc import period_for
+from app.models import Family, Kita, WorkEntry, db
+
+
+def _pdf_text(data):
+    return "\n".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(data)).pages)
+
+
+def _setup(app):
+    with app.app_context():
+        k = db.session.get(Kita, 1)
+        y = period_for(k).year - 1  # Vorjahr: volles Soll, eindeutige Zahlen
+        db.session.add_all([
+            WorkEntry(family_id=1, work_date=date(y, 10, 5), hours=30, description="Garten", status="approved"),
+            WorkEntry(family_id=2, work_date=date(y, 11, 5), hours=6, description="Kuchen", status="approved"),
+        ])
+        db.session.commit()
+        return y
+
+
+def test_poster_pdf(app, admin):
+    y = _setup(app)
+    r = admin.get(f"/admin/aushang.pdf?jahr={y}&hinweis=Gartenaktion am Samstag")
+    assert r.status_code == 200 and r.mimetype == "application/pdf" and r.data.startswith(b"%PDF")
+    assert "inline" in r.headers["Content-Disposition"]
+    text = _pdf_text(r.data)
+    assert "Sonnenschein" in text and f"Kita-Jahr {y}/{(y + 1) % 100:02d}" in text
+    assert "Uns fehlen noch 12 Stunden zum Plan" in text      # 36 von 48 Stunden
+    assert "36 von 48 geplanten Stunden" in text and "75 %" in text
+    assert "Gartenaktion am Samstag" in text
+    assert "keine Angaben zu einzelnen Familien" in text
+    # Datenschutz: keine Familiennamen auf dem Aushang
+    assert "Müller" not in text and "Schmidt" not in text
+
+
+def test_poster_ahead_of_plan(app, admin):
+    with app.app_context():
+        y = period_for(db.session.get(Kita, 1)).year - 1
+        for fid in (1, 2):
+            db.session.add(WorkEntry(family_id=fid, work_date=date(y, 10, 5), hours=30, description="x", status="approved"))
+        db.session.commit()
+    text = _pdf_text(admin.get(f"/admin/aushang.pdf?jahr={y}").data)
+    assert "Wir liegen 12 Stunden vor dem Plan!" in text
+
+
+def test_poster_one_page_per_kita(app, admin):
+    with app.app_context():
+        k2 = Kita(name="Regenbogen")
+        db.session.add_all([k2, Family(name="Dritte", kita=k2), Kita(name="Leer")])
+        db.session.commit()
+        k2_id = k2.id
+    r = admin.get("/admin/aushang.pdf")
+    reader = pypdf.PdfReader(io.BytesIO(r.data))
+    assert len(reader.pages) == 2  # Kita ohne Familien wird ausgelassen
+    text = _pdf_text(admin.get(f"/admin/aushang.pdf?kita={k2_id}").data)
+    assert "Regenbogen" in text and "Sonnenschein" not in text
+
+
+def test_poster_with_logo_and_long_note(app, admin):
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (400, 160), (30, 120, 200)).save(buf, "PNG")
+    admin.post("/admin/einstellungen", data={"action": "logo_upload", "logo": (io.BytesIO(buf.getvalue()), "logo.png")},
+               content_type="multipart/form-data")
+    r = admin.get("/admin/aushang.pdf?hinweis=" + "Sehr langer Hinweis " * 40)
+    assert r.status_code == 200 and b"/Image" in r.data
+
+
+def test_poster_button_on_dashboard(admin):
+    h = admin.get("/admin/").data.decode()
+    assert "PDF-Aushang" in h and 'action="/admin/aushang.pdf"' in h
+
+
+def test_poster_requires_login(app):
+    assert app.test_client().get("/admin/aushang.pdf").status_code == 302
+
+
+def test_poster_at_start_of_year(app, admin):
+    # Kita-Jahr gerade begonnen: noch kein Monat abgeschlossen -> kein "x von 0 geplanten Stunden"
+    with app.app_context():
+        db.session.add(WorkEntry(family_id=1, work_date=date.today(), hours=3, description="x", status="approved"))
+        db.session.commit()
+        started = period_for(db.session.get(Kita, 1)).months[0][1] > date.today()
+    text = _pdf_text(admin.get("/admin/aushang.pdf").data)
+    if started:
+        assert "von 0 geplanten" not in text and "Toller Start: schon 3 Stunden!" in text
