@@ -204,3 +204,4 @@ td.tags-col .tags { margin-top: 0; }
 .app-tabs a.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 .app-tabs .badge { background: var(--primary); }
 .app-tabs a.active .badge { background: #fff; color: var(--primary); }
+.task:target { background: var(--primary-l); border-radius: 8px; padding: .8rem; margin: 0 -.8rem; }

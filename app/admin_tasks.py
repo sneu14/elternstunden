@@ -4,8 +4,8 @@
 from flask import abort, flash, g, redirect, render_template, request, url_for
 
 from .admin import bp, safe_admin_path, staff_required
-from .models import Kita, Tag, Task, db
-from .tasks import release
+from .models import Family, Kita, Tag, Task, db
+from .tasks import assign, free_summary, release
 from .utils import FormError, parse_date, parse_hours
 
 
@@ -22,6 +22,14 @@ def _task_from_form(t, form):
     t.due_date = parse_date(form.get("due_date"), required=False)
     ids = set(form.getlist("tags", type=int))
     t.tags = Tag.query.filter(Tag.id.in_(ids)).order_by(Tag.name).all() if ids else []
+    if "family_id" in form and t.status != Task.DONE:
+        fid = form.get("family_id", type=int)
+        fam = db.session.get(Family, fid) if fid else None
+        if fid and not fam:
+            raise FormError("Unbekannte Familie.")
+        if fam and t.kita_id and fam.kita_id != t.kita_id:
+            raise FormError(f"Familie {fam.name} gehört nicht zur gewählten Kita.")
+        assign(t, fam)
 
 
 def _get_editable(tid):
@@ -60,7 +68,8 @@ def tasks():
         items = q.order_by(Task.status.desc(), Task.due_date.is_(None), Task.due_date, Task.created_at).all()
     counts = {s: Task.query.filter_by(status=s).count() for s in (Task.OPEN, Task.BOOKED)}
     return render_template("admin/tasks.html", items=items, kitas=kitas, tags=tags, tag=tag, kita_id=kita_id,
-                           status=status, show_done=show_done, counts=counts)
+                           status=status, show_done=show_done, counts=counts,
+                           free=free_summary(kita_id, tag.id if tag else None))
 
 
 @bp.route("/taetigkeiten/neu", methods=["GET", "POST"])
@@ -77,15 +86,19 @@ def task_new():
             t.created_by = g.admin.username
             db.session.add(t)
             db.session.commit()
-            flash(f"Tätigkeit „{t.title}“ angelegt.", "ok")
+            flash(f"Tätigkeit „{t.title}“ angelegt" + (f" und Familie {t.family.name} zugeordnet." if t.family else "."), "ok")
             if request.form.get("again"):
                 return redirect(url_for("admin.task_new", von=t.id))
             return redirect(url_for("admin.tasks"))
         except FormError as e:
             db.session.rollback()
             flash(str(e), "error")
-    return render_template("admin/task_form.html", t=t, kitas=Kita.query.order_by(Kita.name).all(),
-                           all_tags=Tag.query.order_by(Tag.name).all())
+    return render_template("admin/task_form.html", t=t, **_form_ctx())
+
+
+def _form_ctx():
+    return {"kitas": Kita.query.order_by(Kita.name).all(), "all_tags": Tag.query.order_by(Tag.name).all(),
+            "families": Family.query.filter_by(active=True).join(Kita).order_by(Kita.name, Family.name).all()}
 
 
 @bp.route("/taetigkeiten/<int:tid>/bearbeiten", methods=["GET", "POST"])
@@ -101,8 +114,7 @@ def task_edit(tid):
         except FormError as e:
             db.session.rollback()
             flash(str(e), "error")
-    return render_template("admin/task_form.html", t=t, kitas=Kita.query.order_by(Kita.name).all(),
-                           all_tags=Tag.query.order_by(Tag.name).all())
+    return render_template("admin/task_form.html", t=t, **_form_ctx())
 
 
 @bp.post("/taetigkeiten/<int:tid>/loeschen")

@@ -70,7 +70,12 @@ def family_required(view):
                                        (render_template("family/no_login.html", invalid=True), 401)))
                 resp.delete_cookie(_cookie_name(), path="/", secure=current_app.config["SESSION_COOKIE_SECURE"])
                 return resp
-            return render_template("family/no_login.html"), 401
+            resp = make_response(render_template("family/no_login.html", task_link=request.path.startswith("/app/taetigkeiten/")), 401)
+            if request.method == "GET" and re.fullmatch(r"/app/taetigkeiten/\d+", request.path):
+                # Ziel merken: nach dem Scannen des persönlichen QR-Codes direkt zur Tätigkeit
+                resp.set_cookie("after_login", request.path, max_age=3600, path="/app/", httponly=True,
+                                secure=current_app.config["SESSION_COOKIE_SECURE"], samesite="Lax")
+            return resp
         return view(*args, **kwargs)
     return wrapped
 
@@ -84,7 +89,9 @@ def login(token):
     if not f:
         _token_failed(token)
         return render_template("family/no_login.html", invalid=True), 403
-    resp = redirect(url_for("family.home"))
+    target = request.cookies.get("after_login", "")
+    resp = redirect(target if re.fullmatch(r"/app/taetigkeiten/\d+", target) else url_for("family.home"))
+    resp.delete_cookie("after_login", path="/app/")
     resp.set_cookie(_cookie_name(), f.token, max_age=current_app.config["FAMILY_COOKIE_DAYS"] * 86400,
                     path="/", httponly=True, secure=current_app.config["SESSION_COOKIE_SECURE"], samesite="Lax")
     return resp
@@ -185,6 +192,22 @@ def _task_action_allowed(f):
     except RateLimited as rl:
         flash(f"Zu viele Aktionen in kurzer Zeit. Bitte in {minutes(rl.retry_after)} erneut versuchen.", "error")
         return False
+
+
+@bp.get("/taetigkeiten/<int:tid>")
+@family_required
+def task_link(tid):
+    """Direktaufruf einer Tätigkeit, z.B. über den QR-Code auf dem Aushang."""
+    from .models import Task
+    from .tasks import _visible_filter
+    t = db.session.get(Task, tid)
+    if t and t.status == Task.BOOKED and t.family_id == g.family.id:
+        return redirect(url_for("family.tasks") + f"#t{tid}")
+    if not t or t.status != Task.OPEN or not _visible_filter(Task.query.filter(Task.id == tid), g.family).first():
+        flash("Diese Tätigkeit ist nicht mehr verfügbar – vielleicht hat sie schon jemand übernommen. "
+              "Hier sehen Sie alle offenen Tätigkeiten.", "error")
+        return redirect(url_for("family.tasks"))
+    return redirect(url_for("family.tasks") + f"#t{tid}")
 
 
 @bp.post("/taetigkeiten/<int:tid>/uebernehmen")

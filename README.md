@@ -27,11 +27,14 @@ Die Kita kann anfallende Arbeiten als **Tätigkeiten** anbieten (Admin → **Tä
 * **Sichtbarkeit:** Eine Tätigkeit kann optional einer Kita und einer oder mehreren Gruppen zugeordnet werden. Familien sehen nur Tätigkeiten ohne Gruppe sowie die ihrer eigenen Gruppen (jeweils ihrer Kita).
 * **Übernehmen:** In der Eltern-App (Reiter „Tätigkeiten“) übernimmt eine Familie eine Tätigkeit. Sie ist ab dann für alle anderen Familien unsichtbar; auch bei gleichzeitigen Klicks bekommt sie nur eine Familie. Eine Familie kann höchstens 5 Tätigkeiten gleichzeitig übernehmen (`TASK_MAX_BOOKED`) und sie wieder zurückgeben. Die Verwaltung sieht, welche Familie übernommen hat, und kann die Buchung aufheben.
 * **Erledigen:** Nach Erledigung trägt die Familie Datum und Stunden ein. Daraus entsteht ein normaler Stundeneintrag, der unter **Freigaben** geprüft wird. Die Tätigkeit ist dann erledigt und für die Tätigkeiten-Verwaltung ausgeblendet; Admins finden sie unter „Erledigte anzeigen“.
+* **Direkt zuordnen:** Beim Anlegen oder Bearbeiten kann die Tätigkeit optional gleich einer Familie zugeordnet werden. Sie gilt dann als übernommen, die Familie findet sie in der App unter „Von Ihnen übernommen“.
+* **Noch frei:** Übersicht und Tätigkeiten-Seite zeigen, wie viele Tätigkeiten mit zusammen wie vielen (geschätzten) Stunden noch zu vergeben sind – passend zu Kita- und Gruppenfilter.
+* **Auf dem Aushang:** Der PDF-Aushang listet die offenen Tätigkeiten mit je einem QR-Code. Er öffnet die Tätigkeit direkt in der Eltern-App (`/app/taetigkeiten/<id>`). Wer noch nicht angemeldet ist, scannt zuerst seinen persönlichen QR-Code und landet danach direkt bei der Tätigkeit.
 * „⧉“ legt eine neue Tätigkeit mit einer bestehenden als Vorlage an.
 
 ### PDF-Ausgaben
 
-* **Aushang für alle Eltern** (Übersicht → „PDF-Aushang“): eine A4-Seite je Kita mit dem Stand der ganzen Kita – vor oder hinter dem Plan, Kennzahlen, Fortschritt zum Jahresziel, Verlauf und eine anonyme Verteilung der Familien nach Ampel. Optional mit eigenem Hinweistext (z. B. nächste Aktion). Der Aushang enthält **keine Angaben zu einzelnen Familien**.
+* **Aushang für alle Eltern** (Übersicht → „PDF-Aushang“): eine A4-Seite je Kita mit dem Stand der ganzen Kita – vor oder hinter dem Plan, Kennzahlen, Fortschritt zum Jahresziel, Verlauf und eine anonyme Verteilung der Familien nach Ampel. Optional mit eigenem Hinweistext (z. B. nächste Aktion) und – standardmäßig – mit einer Liste der offenen Tätigkeiten samt QR-Code zum direkten Übernehmen. Der Aushang enthält **keine Angaben zu einzelnen Familien**.
 * **Datenauskunft einer Familie** (Familienansicht → „Daten als PDF“): alle zu der Familie gespeicherten Daten – Stammdaten, Gruppen, interne Notiz, Einstellungen, Stand je Kita-Jahr mit Überträgen und Beträgen, sämtliche Stundeneinträge mit Prüfvermerken und das Versandprotokoll. Geeignet für eine Auskunft nach Art. 15 DSGVO. Der persönliche Zugangscode wird aus Sicherheitsgründen nicht abgedruckt; das Erstellen wird protokolliert.
 
 ### Übertrag von Mehrstunden und Jahresabschluss

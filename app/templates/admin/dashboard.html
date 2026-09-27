@@ -18,6 +18,8 @@
         Enthält <b>keine Angaben zu einzelnen Familien</b>{% if tag %}; der Gruppenfilter wird dafür nicht verwendet{% endif %}.</p>
       <label for="hinweis">Hinweis auf dem Aushang (optional)</label>
       <textarea id="hinweis" name="hinweis" maxlength="300" rows="3" placeholder="z.B. Nächste Gartenaktion am Samstag, 10. Oktober, 10 Uhr – helfende Hände willkommen!"></textarea>
+      <input type="hidden" name="taetigkeiten" value="0">
+      <label class="check"><input type="checkbox" name="taetigkeiten" value="1" checked> offene Tätigkeiten mit QR-Code anhängen</label>
       <p style="margin-bottom:0"><button>PDF erstellen</button></p>
     </form>
   </details>
@@ -42,6 +44,8 @@
   <div class="kpi"><div class="v">{{ totals.soll|hours }}</div><div class="l">Jahressoll gesamt</div></div>
   <div class="kpi"><div class="v" style="color:{{ 'var(--green)' if totals.total >= totals.soll_bisher else 'var(--red)' }}">{{ (totals.total - totals.soll_bisher)|hours(sign=true) }}</div><div class="l">Differenz zum Soll</div></div>
   <a class="kpi" href="{{ url_for('admin.families', sort='rueckstand') }}"><div class="v">{{ totals.betrag|euro }}</div><div class="l">Beträge nach bisherigem Stand</div></a>
+  <a class="kpi" href="{{ url_for('admin.tasks', status='open', kita=kita.id if kita else None, gruppe=tag.id if tag else None) }}">
+    <div class="v">{{ free.count }} · {{ free.hours|hours }} h</div><div class="l">Tätigkeiten / Stunden noch frei{% if free.unestimated %} ({{ free.unestimated }} ohne Schätzung){% endif %}</div></a>
   <a class="kpi" href="{{ url_for('admin.approvals') }}"><div class="v">{{ totals.offen|hours }}</div><div class="l">h warten auf Freigabe</div></a>
 </div>
 

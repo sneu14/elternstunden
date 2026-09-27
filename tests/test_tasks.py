@@ -231,3 +231,96 @@ def test_family_tabs_and_datasheet(app, admin):
     pdf = admin.get("/admin/familien/1/daten.pdf").data
     text = "\n".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(pdf)).pages)
     assert "Übernommene Tätigkeiten (1)" in text and "Erledigt X" in text
+
+
+# ---------------------------------------------------------------- Direkt zuordnen, Aushang, Kennzahl
+
+def test_assign_family_when_creating_and_editing(app, worker):
+    r = new_task(worker, title="Zugeordnet", family_id="2")
+    assert any("Familie Schmidt zugeordnet" in f for f in flashes(r))
+    with app.app_context():
+        t = Task.query.one()
+        assert (t.status, t.family_id) == ("booked", 2) and t.booked_at
+        tid = t.id
+    h = fam_client(app, 2, "10.0.0.2").get("/app/taetigkeiten").data.decode()
+    assert "Von Ihnen übernommen" in h and "Zugeordnet" in h
+    assert "Zugeordnet" not in fam_client(app, 1, "10.0.0.1").get("/app/taetigkeiten").data.decode()
+    worker.post(f"/admin/taetigkeiten/{tid}/bearbeiten", data={"title": "Zugeordnet", "family_id": "1"})
+    with app.app_context():
+        assert db.session.get(Task, tid).family_id == 1
+    worker.post(f"/admin/taetigkeiten/{tid}/bearbeiten", data={"title": "Zugeordnet", "family_id": ""})
+    with app.app_context():
+        t = db.session.get(Task, tid)
+        assert (t.status, t.family_id) == ("open", None)
+
+
+def test_assign_family_of_other_kita_rejected(app, worker):
+    with app.app_context():
+        k2 = Kita(name="Regenbogen")
+        db.session.add_all([k2, Family(name="Fremd", kita=k2)])
+        db.session.commit()
+    r = new_task(worker, title="X", kita_id="1", family_id="3")
+    assert any("gehört nicht zur gewählten Kita" in f for f in flashes(r))
+    with app.app_context():
+        assert Task.query.count() == 0
+
+
+def test_free_summary_on_dashboard_and_tasks_page(app, admin):
+    with app.app_context():
+        g = Tag(name="Garten", color="#43a047")
+        db.session.add_all([Task(title="A", estimated_hours=2), Task(title="B", estimated_hours=1.5, tags=[g]),
+                            Task(title="C"), Task(title="D", estimated_hours=5, status="booked", family_id=1),
+                            Task(title="E", estimated_hours=9, status="done", family_id=1)])
+        db.session.commit()
+        gid = g.id
+    h = admin.get("/admin/").data.decode()
+    assert "3 · 3,5 h" in h and "Tätigkeiten / Stunden noch frei" in h and "(1 ohne Schätzung)" in h
+    h = admin.get("/admin/taetigkeiten").data.decode()
+    assert '<div class="v">3</div><div class="l">Tätigkeiten frei' in h and "3,5 h" in h
+    # Gruppenfilter: Tätigkeiten ohne Gruppe + der Gruppe
+    assert "3 · 3,5 h" in admin.get(f"/admin/?gruppe={gid}").data.decode()
+
+
+def test_task_link_direct_and_after_login(app):
+    with app.app_context():
+        db.session.add(Task(title="Direkt"))
+        db.session.commit()
+        tid = Task.query.one().id
+        tok = db.session.get(Family, 1).token
+    a = fam_client(app, 1, "10.0.0.1")
+    assert a.get(f"/app/taetigkeiten/{tid}").headers["Location"] == f"/app/taetigkeiten#t{tid}"
+    # nicht angemeldet: Hinweis, Ziel wird gemerkt und nach dem Login angesprungen
+    c = app.test_client()
+    c.environ_base["HTTP_X_FORWARDED_FOR"] = "10.0.0.9"
+    r = c.get(f"/app/taetigkeiten/{tid}")
+    assert r.status_code == 401 and "Sie möchten eine Tätigkeit übernehmen?" in r.data.decode()
+    r = c.get(f"/app/login/{tok}")
+    assert r.headers["Location"] == f"/app/taetigkeiten/{tid}"
+    assert c.get("/app/login/" + tok).headers["Location"] == "/app/"  # Ziel nur einmal
+    # bereits vergeben -> Hinweis
+    b = fam_client(app, 2, "10.0.0.2")
+    b.post(f"/app/taetigkeiten/{tid}/uebernehmen")
+    r = a.get(f"/app/taetigkeiten/{tid}", follow_redirects=True)
+    assert "nicht mehr verfügbar" in r.data.decode()
+
+
+def test_poster_lists_open_tasks_with_qr(app, admin):
+    import io
+    import pypdf
+    with app.app_context():
+        g = Tag(name="Garten", color="#43a047")
+        db.session.add_all([Task(title="Sandkasten auffüllen", estimated_hours=2, kita_id=1),
+                            Task(title="Hecke schneiden", tags=[g]),
+                            Task(title="Schon vergeben", status="booked", family_id=1)])
+        db.session.commit()
+    pdf = admin.get("/admin/aushang.pdf").data
+    reader = pypdf.PdfReader(io.BytesIO(pdf))
+    text = "\n".join(p.extract_text() for p in reader.pages)
+    assert len(reader.pages) == 2 and "Offene Tätigkeiten" in text
+    assert "Sandkasten auffüllen" in text and "Hecke schneiden" in text and "nur für: Garten" in text
+    assert "Schon vergeben" not in text and "Noch frei: 2 Tätigkeiten" in text
+    assert "Müller" not in text  # keine Familiennamen
+    pdf = admin.get("/admin/aushang.pdf?taetigkeiten=0").data
+    assert len(pypdf.PdfReader(io.BytesIO(pdf)).pages) == 1
+    pdf = admin.get("/admin/aushang.pdf?taetigkeiten=0&taetigkeiten=1").data  # Formular mit Häkchen
+    assert len(pypdf.PdfReader(io.BytesIO(pdf)).pages) == 2

@@ -15,6 +15,8 @@
       <p>Möglicherweise wurde ein neuer Code für Ihre Familie erstellt. Bitte wenden Sie sich an die Kita-Leitung bzw. den Elternbeirat.</p>
     {% else %}
       <h2>Bitte anmelden</h2>
+      {% if task_link %}<p><b>Sie möchten eine Tätigkeit übernehmen?</b> Scannen Sie zuerst Ihren persönlichen QR-Code –
+        danach geht es direkt zu der Tätigkeit.</p>{% endif %}
       <p>Scannen Sie den QR-Code, den Sie von der Kita erhalten haben, mit der Kamera Ihres Smartphones.
          Sie bleiben danach auf diesem Gerät angemeldet.</p>
     {% endif %}

@@ -57,7 +57,7 @@
   <section class="card">
     <h2>Offene Tätigkeiten</h2>
     {% for t in open_tasks %}
-    <div class="task">
+    <div class="task" id="t{{ t.id }}">
       <h3>{{ t.title }}</h3>
       <div class="meta">
         {% if t.estimated_hours %}<span>ca. {{ t.estimated_hours|hours }} h</span>{% endif %}

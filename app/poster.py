@@ -6,6 +6,7 @@ from datetime import date
 
 from reportlab.graphics import renderPDF
 from reportlab.graphics.charts.legends import Legend
+from reportlab.graphics.barcode.qr import QrCodeWidget
 from reportlab.graphics.charts.lineplots import LinePlot
 from reportlab.graphics.widgets.markers import makeMarker
 from reportlab.graphics.shapes import Drawing, String
@@ -17,6 +18,7 @@ from reportlab.pdfgen import canvas
 
 from .calc import STATUS, families_for_year, monthly_series, status_for
 from .settings import colors, get_logo
+from .tasks import free_summary, open_tasks_for_poster
 
 W, H = A4
 M = 18 * mm  # Seitenrand
@@ -47,6 +49,7 @@ def kita_summary(kita, year=None):
         "status": status_for(-diff / n) if n else "green",
         "period": statuses[0].period if statuses else None,
         "series": monthly_series(statuses),
+        "free": free_summary(kita.id),
     }
 
 
@@ -201,7 +204,11 @@ def _page(c, kita, d, note, contact):
 
     # ---- Verlauf
     _text(c, M, y, "Verlauf im Kita-Jahr", 11, "Helvetica-Bold")
-    ch = 62 * mm
+    # Diagramm verkleinern, wenn unten "Noch frei" und ein Hinweistext Platz brauchen
+    extra = (8 * mm if d["free"]["count"] else 0)
+    if note:
+        extra += len(simpleSplit(note, "Helvetica-Bold", 11, bw - 10 * mm)[:5]) * 5.2 * mm + 9 * mm
+    ch = max(38 * mm, 62 * mm - max(0, extra - 26 * mm))
     renderPDF.draw(_chart(d, W - 2 * M, ch), c, M, y - ch - 2 * mm)
     y -= ch + 10 * mm
 
@@ -229,6 +236,12 @@ def _page(c, kita, d, note, contact):
         _text(c, lx + 5 * mm, y - 0.2 * mm, label, 8.5)
         lx += c.stringWidth(label, "Helvetica", 8.5) + 12 * mm
     y -= 9 * mm
+    fr = d["free"]
+    if fr["count"]:
+        txt = (f"Noch frei: {fr['count']} Tätigkeit{'en' if fr['count'] != 1 else ''}"
+               + (f" mit ca. {fmt_h(fr['hours'])} Stunden" if fr["hours"] else "") + " – Übersicht auf der nächsten Seite.")
+        _text(c, M, y, txt, 10.5, "Helvetica-Bold", primary)
+        y -= 8 * mm
 
     # ---- Hinweis der Kita
     if note:
@@ -256,7 +269,65 @@ def _page(c, kita, d, note, contact):
     _text(c, M, M, "Dieser Aushang enthält keine Angaben zu einzelnen Familien.", 7, color=HexColor("#888888"))
 
 
-def build_poster(kitas, year=None, note=None):
+def _qr(url, size):
+    w = QrCodeWidget(url, barLevel="M")
+    x1, y1, x2, y2 = w.getBounds()
+    dr = Drawing(size, size, transform=[size / (x2 - x1), 0, 0, size / (y2 - y1), 0, 0])
+    dr.add(w)
+    return dr
+
+
+def _task_pages(c, kita, tasks, base_url):
+    """Offene Tätigkeiten mit QR-Code zum direkten Aufruf in der Eltern-App (so viele Seiten wie nötig)."""
+    col = colors()
+    primary, text, grey = HexColor(col["primary"]), HexColor(col["text"]), HexColor("#555555")
+    qr, row_h, bw = 24 * mm, 30 * mm, W - 2 * M
+    fr = free_summary(kita.id)
+
+    def header(first):
+        y = H - M
+        _text(c, M, y - 7 * mm, "Offene Tätigkeiten" + ("" if first else " (Fortsetzung)"), 20, "Helvetica-Bold", primary)
+        _text(c, M, y - 13.5 * mm, f"{kita.name} · Stand {date.today().strftime('%d.%m.%Y')} · {fr['count']} frei"
+              + (f", zusammen ca. {fmt_h(fr['hours'])} Stunden" if fr["hours"] else ""), 10, color=grey)
+        if first:
+            _wrap(c, M, y - 20 * mm, "QR-Code mit dem Handy scannen, Tätigkeit in der Elternstunden-App übernehmen und "
+                  "nach Erledigung dort die Stunden eintragen. Wer zuerst übernimmt, bekommt die Aufgabe.", bw, 9.5, color=text)
+            return y - 30 * mm
+        return y - 20 * mm
+
+    y = header(True)
+    for t in tasks:
+        if y - row_h < M + 12 * mm:
+            c.showPage()
+            y = header(False)
+        c.setFillColor(HexColor("#f3f5f8"))
+        c.roundRect(M, y - row_h + 2 * mm, bw, row_h - 3 * mm, 3 * mm, fill=1, stroke=0)
+        renderPDF.draw(_qr(f"{base_url}/app/taetigkeiten/{t.id}", qr), c, W - M - qr - 3 * mm, y - row_h + 3.5 * mm)
+        tx, tw = M + 5 * mm, bw - qr - 14 * mm
+        title = t.title
+        _text(c, tx, y - 6.5 * mm, title, _fit(c, title, "Helvetica-Bold", 12.5, tw), "Helvetica-Bold", text)
+        meta = []
+        if t.estimated_hours:
+            meta.append(f"ca. {fmt_h(t.estimated_hours)} h")
+        if t.due_date:
+            meta.append(f"bis {t.due_date.strftime('%d.%m.%Y')}")
+        if t.tags:
+            meta.append("nur für: " + ", ".join(tg.name for tg in t.tags))
+        if meta:
+            _text(c, tx, y - 11.5 * mm, "  ·  ".join(meta), 9, "Helvetica-Bold", primary)
+        if t.description:
+            lines = simpleSplit(t.description.replace("\n", " "), "Helvetica", 8.5, tw)[:3]
+            ly = y - 16 * mm
+            for i, line in enumerate(lines):
+                if i == 2 and len(simpleSplit(t.description, "Helvetica", 8.5, tw)) > 3:
+                    line = line.rstrip()[:-1] + "…"
+                _text(c, tx, ly, line, 8.5, color=grey)
+                ly -= 3.8 * mm
+        y -= row_h
+    _text(c, M, M, "Dieser Aushang enthält keine Angaben zu einzelnen Familien.", 7, color=HexColor("#888888"))
+
+
+def build_poster(kitas, year=None, note=None, with_tasks=True, base_url=""):
     """Erzeugt das PDF (eine A4-Seite pro Kita) und gibt die Bytes zurück."""
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4, pageCompression=1)
@@ -271,6 +342,10 @@ def build_poster(kitas, year=None, note=None):
         _page(c, k, d, (note or "").strip(), k.contact_email)
         c.showPage()
         pages += 1
+        tasks = open_tasks_for_poster(k.id) if with_tasks else []
+        if tasks:
+            _task_pages(c, k, tasks, base_url)
+            c.showPage()
     if not pages:
         _text(c, W / 2, H / 2, "Für die Auswahl liegen keine Familien vor.", 14, align="center")
         c.showPage()

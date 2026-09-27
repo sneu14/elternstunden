@@ -13,6 +13,13 @@
     {% else %}<a class="btn sec" href="{{ url_for('admin.tasks', erledigt=1) }}">Erledigte anzeigen</a>{% endif %}
   {% endif %}
 </div>
+{% if not show_done %}
+<div class="kpis">
+  <div class="kpi"><div class="v">{{ free.count }}</div><div class="l">Tätigkeiten frei{% if kita_id or tag %} (Filter){% endif %}</div></div>
+  <div class="kpi"><div class="v">{{ free.hours|hours }} h</div><div class="l">frei verfügbar (geschätzt){% if free.unestimated %}, {{ free.unestimated }} ohne Schätzung{% endif %}</div></div>
+  <div class="kpi"><div class="v">{{ counts.booked }}</div><div class="l">übernommen, noch nicht erledigt</div></div>
+</div>
+{% endif %}
 <p class="muted small">Familien übernehmen Tätigkeiten in der App und tragen nach Erledigung die Stunden ein.
   Übernommene Tätigkeiten sind für andere Familien nicht mehr sichtbar{% if not g.admin.is_full_admin %}, erledigte werden hier ausgeblendet{% endif %}.
   Ist eine Tätigkeit Gruppen zugeordnet, sehen sie nur Familien dieser Gruppen; ohne Gruppe sehen sie alle Familien der Kita.</p>

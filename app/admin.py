@@ -247,7 +247,9 @@ def dashboard():
         "pending": sum(float(e.hours) for e in recent if e.status == WorkEntry.PENDING),
         "families": len({e.family_id for e in recent}),
     }
+    from .tasks import free_summary
     return render_template("admin/dashboard.html", tags=tags, tag=tag, per_tag=per_tag, open_closings=pending_closings(),
+                           free=free_summary(kita_id, tag_id),
                            recent=recent, recent_sum=recent_sum, since=since, statuses=statuses, series=series, counts=counts,
                            per_kita=per_kita, totals=totals, worst=worst, kitas=Kita.query.order_by(Kita.name).all(),
                            kita=kita, years=years, year=year, cur_year=_current_year(kita_id),
@@ -263,7 +265,8 @@ def poster_pdf():
     year, _years = _year_filter(kita_id)
     note = (request.args.get("hinweis") or "").strip()[:300]
     kitas = [kita] if kita else Kita.query.order_by(Kita.name).all()
-    pdf = build_poster(kitas, year, note)
+    pdf = build_poster(kitas, year, note, with_tasks="1" in request.args.getlist("taetigkeiten") or "taetigkeiten" not in request.args,
+                       base_url=current_app.config["PUBLIC_BASE_URL"])
     name = "elternstunden_aushang" + (f"_{kita.name}" if kita else "") + f"_{date.today()}.pdf"
     name = re.sub(r"[^A-Za-z0-9._-]+", "_", name)
     return Response(pdf, mimetype="application/pdf",

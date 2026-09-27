@@ -15,6 +15,38 @@ def _visible_filter(q, family):
     return q.filter(or_(no_group, Task.tags.any(Tag.id.in_(tag_ids))) if tag_ids else no_group)
 
 
+def open_tasks_query(kita_id=None, tag_id=None):
+    """Offene Tätigkeiten, optional für eine Kita (inkl. "alle Kitas") und eine Gruppe (inkl. "ohne Gruppe")."""
+    q = Task.query.filter(Task.status == Task.OPEN)
+    if kita_id:
+        q = q.filter(or_(Task.kita_id.is_(None), Task.kita_id == kita_id))
+    if tag_id:
+        q = q.filter(or_(~Task.tags.any(), Task.tags.any(Tag.id == tag_id)))
+    return q
+
+
+def free_summary(kita_id=None, tag_id=None):
+    """Noch zur freien Verfügung: Anzahl offener Tätigkeiten, Summe der geschätzten Stunden,
+    Anzahl ohne Schätzung."""
+    items = open_tasks_query(kita_id, tag_id).all()
+    return {"count": len(items), "hours": round(sum(float(t.estimated_hours or 0) for t in items), 2),
+            "unestimated": sum(1 for t in items if not t.estimated_hours)}
+
+
+def open_tasks_for_poster(kita_id):
+    return _order(open_tasks_query(kita_id)).all()
+
+
+def assign(task, family):
+    """Direkte Zuordnung durch die Verwaltung (ohne Gruppenprüfung). family=None gibt die Tätigkeit frei."""
+    if task.status == Task.DONE:
+        raise FormError("Erledigte Tätigkeiten können nicht mehr zugeordnet werden.")
+    if family is None:
+        task.status, task.family_id, task.booked_at = Task.OPEN, None, None
+    elif task.family_id != family.id or task.status != Task.BOOKED:
+        task.status, task.family_id, task.booked_at = Task.BOOKED, family.id, utcnow()
+
+
 def _order(q):
     return q.order_by(Task.due_date.is_(None), Task.due_date, Task.created_at, Task.id)
 
