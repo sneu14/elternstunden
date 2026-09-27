@@ -90,11 +90,14 @@
   <div class="table-wrap"><table>
     <tr><th>Kita-Jahr</th><th class="num">Übertrag rein</th><th>Herkunft</th><th class="num">geleistet</th><th class="num">Jahressoll</th>
       <th class="num">Übertrag raus</th><th>Übertrag ändern</th></tr>
+    {% set by_year = {} %}{% for r in carry_rows %}{% set _ = by_year.update({r.period.year: r}) %}{% endfor %}
     {% for r in carry_rows %}
     <tr {% if r.period.year == s.period.year %}style="background:var(--primary-l)"{% endif %}>
       <td class="nowrap"><a href="{{ url_for('admin.family', fid=f.id, jahr=r.period.year) }}#uebertrag">{{ r.period.school_year }}</a></td>
       <td class="num"><b>{{ r.carry_in|hours }}</b></td>
-      <td class="small">{% if r.carry_source == 'none' and (r.period.year - 1) not in closed_years and r.period.start <= today() %}<span style="color:var(--yellow)">Jahresabschluss {{ r.period.year - 1 }}/{{ '%02d'|format(r.period.year % 100) }} ausstehend</span>{% else %}{{ r.carry_label }}{% endif %}{% if notes.get(r.period.year) %}<div class="muted">{{ notes[r.period.year] }}</div>{% endif %}</td>
+      {% set prev = by_year.get(r.period.year - 1) %}
+      <td class="small">{% if r.carry_source == 'none' and prev and prev.carry_out and prev.period.is_over and prev.period.year not in closed_years %}<span style="color:var(--yellow)">{{ prev.carry_out|hours }} h Mehrstunden aus {{ prev.period.school_year }} –
+          <a href="{{ url_for('admin.kita_close', kid=f.kita_id, year=prev.period.year) }}">Jahresabschluss {{ prev.period.school_year }}</a> steht noch aus</span>{% else %}{{ r.carry_label }}{% endif %}{% if notes.get(r.period.year) %}<div class="muted">{{ notes[r.period.year] }}</div>{% endif %}</td>
       <td class="num">{{ r.done|hours }}{% if r.archived %}<div class="small muted">archiviert</div>{% endif %}</td>
       <td class="num">{{ r.yearly_target|hours }}</td>
       <td class="num">{{ r.carry_out|hours }}{% if r.carry_out and not r.period.is_over %}<div class="small muted">Stand heute</div>{% endif %}</td>

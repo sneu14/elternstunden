@@ -131,7 +131,6 @@ def test_pending_closing_hint(app, admin):
     with app.app_context():
         assert [p.year for _, p in pending_closings()] == [y]
     assert f"Jahresabschluss {label(y)}</b> für Sonnenschein steht noch aus" in admin.get("/admin/").data.decode()
-    assert "ausstehend" in admin.get("/admin/familien/1").data.decode()
     close(app, y)
     with app.app_context():
         assert pending_closings() == []
@@ -259,3 +258,33 @@ def test_family_delete_removes_years(app, admin):
     with app.app_context():
         assert FamilyYear.query.count() == 0
         assert closing_for(1, 2025) is None
+
+
+def _carry_cells(admin, fid=1):
+    import re
+    h = admin.get(f"/admin/familien/{fid}").data.decode()
+    sec = h[h.index("Überträge je Kita-Jahr"):h.index("Einträge ")]
+    rows = re.findall(r"<tr[^>]*>(.*?)</tr>", sec, re.S)[1:]
+    return {re.sub(r"<[^>]+>|\s+", " ", re.findall(r"<td[^>]*>(.*?)</td>", r, re.S)[0]).strip():
+            re.sub(r"<[^>]+>|\s+", " ", re.findall(r"<td[^>]*>(.*?)</td>", r, re.S)[2]).strip() for r in rows}
+
+
+def test_no_misleading_closing_hint(app, admin):
+    # Vorjahr abgeschlossen, ohne Mehrstunden: nirgends darf "steht noch aus" erscheinen
+    y = cur_year(app)
+    close(app, y - 1)
+    cells = _carry_cells(admin)
+    assert not any("steht noch aus" in v or "ausstehend" in v for v in cells.values()), cells
+
+
+def test_closing_hint_only_for_real_surplus(app, admin):
+    y = cur_year(app)
+    with app.app_context():
+        add_hours(1, y - 1, 30)  # 6 h Mehrstunden im Vorjahr
+        db.session.commit()
+    cells = _carry_cells(admin)
+    assert "6 h Mehrstunden aus" in cells[label(y)] and "steht noch aus" in cells[label(y)]
+    close(app, y - 1)
+    cells = _carry_cells(admin)
+    assert cells[label(y)] == "aus Jahresabschluss"
+    assert not any("steht noch aus" in v for v in cells.values())
