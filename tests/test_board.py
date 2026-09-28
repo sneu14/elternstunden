@@ -112,3 +112,13 @@ def test_open_tasks_endpoint(app, admin):
     # Tätigkeiten ausgeblendet -> keine IDs
     admin.post("/admin/einstellungen", data={"action": "board_save", "board_note": "", "board_tasks": ["0"]})
     assert anon(app).get(url + "/offen").json["open"] == []
+
+
+def test_task_stripe_shows_all_group_colors(app, admin):
+    with app.app_context():
+        db.session.add(Task(title="Zwei Gruppen", tags=[Tag(name="A", color="#43a047"), Tag(name="B", color="#1e88e5")]))
+        db.session.add(Task(title="Ohne Gruppe"))
+        db.session.commit()
+    h = anon(app).get(activate(admin)).data.decode()
+    assert "linear-gradient(to bottom, #43a047 0.0% 50.0%, #1e88e5 50.0% 100.0%)" in h
+    assert h.count('class="board-stripe"') == 1  # nur die Tätigkeit mit Gruppen hat einen Streifen
