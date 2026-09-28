@@ -38,7 +38,7 @@
   <tr>
     <th>Familie</th>{{ m.tags_th() }}<th class="hide-sm">Kita</th>
     <th class="num">Jahressoll</th><th class="num">Soll bisher</th><th class="num">Geleistet</th><th class="num hide-sm" title="Übertrag aus dem Vorjahr">Übertrag</th>
-    <th class="num hide-sm">Offen</th><th class="num">Differenz</th><th class="num" title="Betrag für die bis heute fehlenden Stunden">Betrag bisher</th><th>Status</th>
+    <th class="num hide-sm">Offen</th><th class="num">Differenz</th><th class="num" title="Betrag für die bis heute fehlenden Stunden">Betrag bisher</th>
   </tr>
   {% for s in statuses %}
   <tr class="st-{{ s.status }} {{ 'inactive' if not s.family.active }}">
@@ -53,10 +53,9 @@
     <td class="num hide-sm">{% if s.pending %}<a href="{{ url_for('admin.approvals') }}">{{ s.pending|hours }}</a>{% endif %}</td>
     <td class="num"><b>{{ s.diff|hours(sign=true) }}</b></td>
     <td class="num">{{ s.amount_to_date|euro if s.amount_to_date else '–' }}</td>
-    <td>{{ m.pill(s.status) }}</td>
   </tr>
   {% else %}
-  <tr><td colspan="{{ 11 if has_tags else 10 }}" class="muted">Keine Familien gefunden.</td></tr>
+  <tr><td colspan="{{ 10 if has_tags else 9 }}" class="muted">Keine Familien gefunden.</td></tr>
   {% endfor %}
 </table></div>
 </div>

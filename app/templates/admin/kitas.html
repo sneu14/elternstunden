@@ -11,6 +11,9 @@
     <div><label>Stunden pro Familie und Jahr *</label><input type="text" inputmode="decimal" name="yearly_hours" value="{{ k.yearly_hours|hours if k else '20' }}" required></div>
     <div><label>Kita-Jahr beginnt standardmäßig im</label>
       <select name="year_start_month">{% for mn in months %}<option value="{{ loop.index }}" {{ 'selected' if (k.year_start_month if k else 9) == loop.index }}>{{ mn }}</option>{% endfor %}</select></div>
+    <div><label>Eltern dürfen rückwirkend eintragen (Tage)</label>
+      <input type="number" name="entry_days_back" min="0" max="365" step="1" required
+             value="{{ k.days_back if k else 21 }}" title="Einträge in der Zukunft sind für Eltern nie möglich"></div>
     <div><label>Kontakt-E-Mail</label><input type="email" name="contact_email" value="{{ k.contact_email or '' if k else '' }}"></div>
   </div>
 {% endmacro %}

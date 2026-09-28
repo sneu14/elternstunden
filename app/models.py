@@ -70,6 +70,14 @@ class Kita(db.Model):
     # Monat, in dem das Kita-Jahr beginnt (1-12, Standard: September)
     year_start_month = db.Column(db.Integer, nullable=False, default=9)
     contact_email = db.Column(db.String(255))
+    # Wie viele Tage rückwirkend Eltern Stunden eintragen dürfen (None = Standard 21)
+    entry_days_back = db.Column(db.Integer)
+
+    DEFAULT_ENTRY_DAYS_BACK = 21
+
+    @property
+    def days_back(self):
+        return self.entry_days_back if self.entry_days_back is not None else self.DEFAULT_ENTRY_DAYS_BACK
 
     families = db.relationship("Family", back_populates="kita", order_by="Family.name")
     years = db.relationship("KitaYear", back_populates="kita", cascade="all, delete-orphan",

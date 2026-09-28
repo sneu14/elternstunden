@@ -67,7 +67,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="form-grid" style="grid-template-columns:1fr 1fr">
         <div><label for="d">Datum</label>
-          <input id="d" type="date" name="work_date" value="{{ form.work_date or today.isoformat() }}" max="{{ today.isoformat() }}" required></div>
+          <input id="d" type="date" name="work_date" value="{{ form.work_date or today.isoformat() }}" min="{{ min_date.isoformat() }}" max="{{ today.isoformat() }}" required></div>
         <div><label for="h">Stunden</label>
           <input id="h" type="text" inputmode="decimal" name="hours" value="{{ form.hours or '' }}" placeholder="z.B. 2,5" required></div>
       </div>
@@ -76,7 +76,8 @@
       <label for="p">Wer? (optional)</label>
       <input id="p" type="text" name="person" value="{{ form.person or '' }}" placeholder="z.B. Mama" maxlength="120">
       <p style="margin-bottom:0"><button class="block">Einreichen</button></p>
-      <p class="small muted" style="margin-bottom:0">Eingereichte Stunden werden nach Prüfung durch die Kita angerechnet.</p>
+      <p class="small muted" style="margin-bottom:0">Eingereichte Stunden werden nach Prüfung durch die Kita angerechnet.
+        Eintragen können Sie Stunden bis {{ f.kita.days_back }} Tage rückwirkend (ab {{ min_date|d }}); ältere Stunden bitte bei der Kita melden.</p>
     </form>
   </section>
 

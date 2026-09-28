@@ -24,6 +24,7 @@ def init_db(app, retries=30, check_config=True):
                 app.logger.warning("Datenbank noch nicht erreichbar (%s/%s) ...", i + 1, retries)
                 time.sleep(2)
         db.create_all()
+        migrate_columns()
         if not AdminUser.query.first():
             pw = app.config["ADMIN_PASSWORD"]
             if len(pw) < 10 or pw in ("bitte-aendern", "admin", "password"):
@@ -36,6 +37,23 @@ def init_db(app, retries=30, check_config=True):
 
 
 HELP = click.help_option("--help", "-h", help="Diese Hilfe anzeigen und beenden.")
+
+
+# Neue Spalten in bestehenden Tabellen: (Tabelle, Spalte, SQL-Typ). create_all legt nur neue Tabellen an.
+COLUMN_MIGRATIONS = [
+    ("kita", "entry_days_back", "INTEGER"),
+]
+
+
+def migrate_columns():
+    """Fehlende Spalten ergänzen (idempotent, PostgreSQL und SQLite)."""
+    from sqlalchemy import inspect
+    insp = inspect(db.engine)
+    for table, column, ddl in COLUMN_MIGRATIONS:
+        if table in insp.get_table_names() and column not in {c["name"] for c in insp.get_columns(table)}:
+            db.session.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+            print(f"Migration: Spalte {table}.{column} ergänzt.")
+    db.session.commit()
 
 
 def register(app):

@@ -735,6 +735,10 @@ def kitas():
                 raise FormError("Startmonat muss zwischen 1 und 12 liegen.")
             k.year_start_month = m
             k.contact_email = (request.form.get("contact_email") or "").strip() or None
+            days = request.form.get("entry_days_back", type=int)
+            if days is None or not 0 <= days <= 365:
+                raise FormError("Rückwirkendes Eintragen: bitte 0 bis 365 Tage angeben.")
+            k.entry_days_back = days
             db.session.add(k)
             db.session.commit()
             flash(f"Kita {k.name} gespeichert.", "ok")

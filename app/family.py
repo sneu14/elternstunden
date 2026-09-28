@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 Sebastian Neu
 """Smartphone-Web-App für Familien (Login per QR-Code-Token)."""
-from datetime import date
+from datetime import date, timedelta
 import re
 from functools import wraps
 
@@ -108,7 +108,7 @@ def new_family_entry(f, work_date, hours, description, person=None):
     """Prüft und erzeugt einen von der Familie eingereichten Eintrag (Status offen, noch nicht gespeichert).
     Wird für normale Einträge und für erledigte Tätigkeiten verwendet. Wirft FormError."""
     e = WorkEntry(family_id=f.id, source="family", status=WorkEntry.PENDING)
-    e.work_date = check_work_date(parse_date(work_date))
+    e.work_date = check_work_date(parse_date(work_date), allow_future_days=0, max_days_back=f.kita.days_back)
     e.hours = parse_hours(hours, max_value=12)
     e.description = (description or "").strip()[:500]
     e.person = (person or "").strip()[:120] or None
@@ -163,7 +163,8 @@ def home():
     entries = (WorkEntry.query.filter(WorkEntry.family_id == f.id, WorkEntry.work_date >= s.period.start,
                                       WorkEntry.work_date < s.period.end)
                .order_by(WorkEntry.work_date.desc(), WorkEntry.id.desc()).all())
-    return render_template("family/home.html", f=f, s=s, entries=entries, form=form, today=date.today())
+    return render_template("family/home.html", f=f, s=s, entries=entries, form=form, today=date.today(),
+                           min_date=date.today() - timedelta(days=f.kita.days_back))
 
 
 @bp.post("/eintrag/<int:eid>/loeschen")
@@ -182,7 +183,8 @@ def tasks():
     from .tasks import booked_tasks_of, done_tasks_of, open_tasks_for
     f = g.family
     return render_template("family/tasks.html", f=f, open_tasks=open_tasks_for(f), booked=booked_tasks_of(f),
-                           done=done_tasks_of(f), today=date.today(), max_booked=current_app.config["TASK_MAX_BOOKED"])
+                           done=done_tasks_of(f), today=date.today(), max_booked=current_app.config["TASK_MAX_BOOKED"],
+                           min_date=date.today() - timedelta(days=f.kita.days_back))
 
 
 def _task_action_allowed(f):

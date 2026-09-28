@@ -17,6 +17,7 @@ Python/Flask-Anwendung mit PostgreSQL. Läuft komplett per Docker Compose inklus
 * **Soll bis heute** = Jahreskontingent / Anzahl Kita-Monate × *abgeschlossene* Kita-Monate. Die Kita-Monate zählen ab dem Starttag (Beginn am 15.08. bedeutet 15.08.–14.09., 15.09.–14.10. usw.). Normal sind es 12; ist ein Kita-Jahr länger, zählt der verkürzte letzte Monat mit. Bei Beginn am 1.9. enthält die Mail am 1. Oktober also das Soll für September.
 * Beginnt oder endet die Mitgliedschaft im laufenden Jahr, wird das Soll anteilig pro Kita-Monat berechnet (Stichtag ist der 15. Tag des Kita-Monats).
 * **Auswahl des Kita-Jahres:** Übersicht, Familienliste, CSV-Export und Familienansicht haben eine Jahresauswahl. In vergangenen Jahren erscheinen auch inzwischen ausgeschiedene (inaktive) Familien, sofern sie damals Mitglied waren oder Stunden hatten.
+* **Eintragen durch Eltern:** nur für heute und bis zu einer bestimmten Zahl von Tagen rückwirkend – Standard 21 Tage, pro Kita unter **Kitas** einstellbar (0–365). Einträge in der Zukunft sind für Eltern nicht möglich. Die Verwaltung kann weiterhin beliebig nachtragen.
 * **Ist** = nur **freigegebene** Stunden. Von Eltern eingereichte Stunden sind zunächst „offen“. Vom Admin erfasste Stunden gelten sofort als freigegeben.
 
 ### Tätigkeiten

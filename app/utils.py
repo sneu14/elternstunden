@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Copyright (C) 2026 Sebastian Neu
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
@@ -62,10 +62,14 @@ def parse_date(value, required=True):
     raise FormError(f"Ungültiges Datum: {value}")
 
 
-def check_work_date(d, allow_future_days=0):
+def check_work_date(d, allow_future_days=0, max_days_back=3 * 365):
     if (d - date.today()).days > allow_future_days:
         raise FormError("Das Datum darf nicht in der Zukunft liegen.")
-    if (date.today() - d).days > 3 * 365:
+    if (date.today() - d).days > max_days_back:
+        if max_days_back < 365:
+            raise FormError(f"Stunden können nur für die letzten {max_days_back} Tage eingetragen werden "
+                            f"(frühestens {(date.today() - timedelta(days=max_days_back)).strftime('%d.%m.%Y')}). "
+                            "Ältere Stunden bitte bei der Kita melden.")
         raise FormError("Das Datum liegt zu weit in der Vergangenheit.")
     return d
 

@@ -66,7 +66,7 @@
     {% if worst %}
     <div class="table-wrap"><table>
       <tr><th>Familie</th>{{ m.tags_th() }}{% if per_kita|length > 1 %}<th>Kita</th>{% endif %}
-        <th class="num">Soll bisher</th><th class="num">Ist{{ ' inkl. Übertrag' if totals.uebertrag }}</th><th class="num">Diff.</th><th class="num">Betrag</th><th>Status</th></tr>
+        <th class="num">Soll bisher</th><th class="num">Ist{{ ' inkl. Übertrag' if totals.uebertrag }}</th><th class="num">Diff.</th><th class="num">Betrag</th></tr>
       {% for s in worst %}
       <tr class="st-{{ s.status }}">
         <td><a href="{{ url_for('admin.family', fid=s.family.id, jahr=year) }}">{{ s.family.name }}</a></td>{{ m.tags_td(s.family) }}
@@ -74,10 +74,10 @@
         <td class="num">{{ s.target_to_date|hours }}</td><td class="num">{{ s.total|hours }}</td>
         <td class="num"><b>{{ s.diff|hours(sign=true) }}</b></td>
         <td class="num">{{ s.amount_to_date|euro if s.amount_to_date else '–' }}</td>
-        <td>{{ m.pill(s.status) }}</td>
       </tr>
       {% endfor %}
     </table></div>
+    <div style="margin-top:.6rem">{{ m.legend() }}</div>
     <p class="small" style="margin-bottom:0"><a href="{{ url_for('admin.families', sort='rueckstand', jahr=year, kita=kita.id if kita else None, gruppe=tag.id if tag else None) }}">Alle Familien nach Rückstand →</a></p>
     {% else %}<p class="muted">Niemand im Rückstand. 🎉</p>{% endif %}
   </div>
@@ -99,7 +99,7 @@
   </div>
   <div class="table-wrap"><table>
     <tr><th>Datum</th><th>Familie</th>{{ m.tags_th() }}{% if per_kita|length > 1 %}<th>Kita</th>{% endif %}
-      <th class="num">Std.</th><th>Tätigkeit</th><th>Status</th></tr>
+      <th class="num">Std.</th><th>Tätigkeit</th><th>Freigabe</th></tr>
     {% for e in recent %}
     <tr>
       <td class="nowrap">{{ e.work_date|d }}</td>
