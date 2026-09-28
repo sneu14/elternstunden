@@ -311,3 +311,9 @@ body.board { margin: 0; }
 .picker-item.selected b { color: var(--primary); }
 .picker-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .picker-empty { padding: .5rem .6rem; }
+
+/* Info-Dashboard: ausgeblendete Bereiche und Verbindungshinweis */
+.board-taskpanel[hidden] { display: none !important; }
+.board-offline { background: var(--red); color: #fff; border-radius: 10px; padding: .7rem 1rem; font-weight: 700;
+                 box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+.board-offline[hidden] { display: none !important; }

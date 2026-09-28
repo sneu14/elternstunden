@@ -19,28 +19,29 @@
       <div class="muted">{% if d.period %}Kita-Jahr {{ d.period.school_year }} ({{ d.period.label }}){% endif %}</div>
     </div>
     <div class="board-clock"><span id="clock">{{ now_local()|dt('%H:%M') }}</span>
-      <div class="muted small">Stand {{ now_local()|dt }}</div></div>
+      <div class="muted small" data-region="stand">Stand {{ now_local()|dt }}</div></div>
   </header>
+  <div class="board-offline" id="offline" hidden role="status" aria-live="polite"></div>
 
   {% if not d.n %}
   <div class="card"><p class="muted">Es sind noch keine Familien angelegt.</p></div>
   {% else %}
   <div class="board-main">
     <div class="board-left">
-      <section class="board-status" style="background:{{ col[d.status] }}">
+      <section class="board-status" data-region="status" style="background:{{ col[d.status] }}">
         <div class="board-headline">{{ headline }}</div>
         <div class="board-sub">{{ subline }}</div>
         <div class="board-label">{{ STATUS[d.status][0] }}</div>
       </section>
 
-      <section class="board-kpis">
+      <section class="board-kpis" data-region="kpis">
         <div class="kpi"><div class="v">{{ fmt_h(d.total) }}</div><div class="l">Stunden geleistet{{ ' (inkl. Übertrag)' if d.carry }}</div></div>
         <div class="kpi"><div class="v">{{ fmt_h(d.soll_bisher) }}</div><div class="l">Plan bis heute</div></div>
         <div class="kpi"><div class="v">{{ fmt_h(d.soll) }}</div><div class="l">Jahresziel</div></div>
         <div class="kpi"><div class="v">{{ fmt_h(d.remaining) }}</div><div class="l">noch bis zum Jahresziel</div></div>
       </section>
 
-      <section class="card board-card">
+      <section class="card board-card" data-region="progress">
         {% set frac = [1, d.total / d.soll]|min if d.soll else 1 %}
         <div class="row"><h2 style="margin:0">Fortschritt zum Jahresziel</h2><span class="spacer"></span>
           <b class="board-pct">{{ (frac * 100)|round|int }} % erreicht</b></div>
@@ -58,7 +59,7 @@
     </div>
 
     <div class="board-right">
-      <section class="card board-card">
+      <section class="card board-card" data-region="families">
         <h2>So stehen die Familien <span class="small muted">(ohne Namen)</span></h2>
         <div class="board-dist">
           {% for key in ['green', 'neutral', 'yellow', 'red'] if d.counts[key] %}
@@ -72,8 +73,8 @@
         {% if note %}<div class="board-note pre">{{ note }}</div>{% endif %}
       </section>
 
-      {% if tasks %}
-      <section class="card board-card board-taskpanel">
+      {# immer vorhanden, damit neu ausgeschriebene Tätigkeiten ohne Neuladen erscheinen können #}
+      <section class="card board-card board-taskpanel" {% if not tasks %}hidden{% endif %} {% if not show_tasks %}data-disabled{% endif %}>
         <div class="row"><h2 style="margin:0">Offene Tätigkeiten – QR-Code scannen und übernehmen</h2>
           <span class="spacer"></span><span class="small muted" id="taskpage"></span></div>
         <div class="board-hint">
@@ -101,7 +102,6 @@
           {% endfor %}
         </div>
       </section>
-      {% endif %}
     </div>
   </div>
   {% endif %}
@@ -111,25 +111,31 @@
     Diese Anzeige enthält keine Angaben zu einzelnen Familien.</footer>
 </div>
 
+<script type="application/json" id="board-data">{{ {"series": d.series if d.n else None, "families": d.n > 0}|tojson }}</script>
 {% if d.n %}<script src="{{ url_for('static', filename='chart.umd.min.js') }}"></script>{% endif %}
 <script>
 (function () {
-  const REFRESH_MIN = {{ refresh }} * 1000;   // Daten zyklisch aktualisieren
-  const PAGE_MS = 12000;                      // Tätigkeiten weiterblättern
+  "use strict";
+  const REFRESH_MS = {{ refresh }} * 1000;   // Inhalte zyklisch aktualisieren (ohne Neuladen der Seite)
+  const PAGE_MS = 12000;                     // Tätigkeiten weiterblättern
+  const RETRY_STEP = 5000, RETRY_MAX = 15000; // Wiederholungen bei Verbindungsproblemen: 5 s, 10 s, dann alle 15 s
   const tv = window.matchMedia('(min-width: 1200px)').matches;
+  const BASE = location.pathname.replace(/\/$/, '');
+  const DATA = JSON.parse(document.getElementById('board-data').textContent);
 
-  // Uhr
+  // ---- Uhr
   const clock = document.getElementById('clock');
-  setInterval(() => { const d = new Date(); clock.textContent = d.toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'}); }, 10000);
+  const hhmm = d => d.toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'});
+  setInterval(() => { clock.textContent = hhmm(new Date()); }, 10000);
 
-  {% if d.n %}
-  const S = {{ d.series|tojson }};
+  // ---- Diagramm
+  let chart = null;
   const COL = {{ col|tojson }};
-  if (window.Chart) {
-    const fs = tv ? Math.round(window.innerHeight / 75) : 12;
+  if (DATA.families && window.Chart) {
+    const S = DATA.series;
     Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-    Chart.defaults.font.size = fs;
-    new Chart(document.getElementById('cum'), {
+    Chart.defaults.font.size = tv ? Math.round(window.innerHeight / 75) : 12;
+    chart = new Chart(document.getElementById('cum'), {
       type: 'line',
       data: {labels: S.labels, datasets: [
         {label: 'Plan (kumuliert)', data: S.soll_cum, borderColor: COL.text + '80', borderDash: [8, 5], pointRadius: 0, borderWidth: 2},
@@ -140,51 +146,118 @@
                 scales: {y: {beginAtZero: true, title: {display: true, text: 'Stunden'}}}}
     });
   }
-  {% endif %}
 
-  // Tätigkeiten seitenweise anzeigen (nur Bildschirmansicht; am Handy wird gescrollt).
-  // Bei jedem Wechsel wird geprüft, welche Tätigkeiten noch offen sind: übernommene verschwinden sofort,
-  // bei neuen Tätigkeiten wird die Seite neu geladen.
-  let pages = 1;
+  // ---- Tätigkeiten: seitenweise anzeigen (Bildschirm), am Handy scrollen
   const box = document.getElementById('tasks');
-  const OPEN_URL = location.pathname.replace(/\/$/, '') + '/offen';
-  if (box) {
-    const perPage = tv ? 6 : Infinity;
-    let page = 0;
-    const label = document.getElementById('taskpage');
-    const items = () => Array.from(box.querySelectorAll('.board-task'));
-    const show = () => {
-      const all = items();
-      pages = Math.max(1, Math.ceil(all.length / perPage));
-      if (page >= pages) page = 0;
-      all.forEach((el, i) => el.style.display = Math.floor(i / perPage) === page ? '' : 'none');
-      if (label) label.textContent = pages > 1 ? `Seite ${page + 1} / ${pages}` : '';
-      if (!all.length) box.closest('.board-taskpanel').style.display = 'none';
-    };
-    const refreshOpen = () => fetch(OPEN_URL, {cache: 'no-store'})
-      .then(r => r.ok ? r.json() : Promise.reject(r.status))
-      .then(data => {
-        const open = new Set(data.open);
-        const shown = new Set(items().map(el => +el.dataset.id));
-        items().forEach(el => { if (!open.has(+el.dataset.id)) el.remove(); });   // inzwischen übernommen
-        const free = document.getElementById('free');
-        if (free) free.textContent = data.free_text;
-        if (data.open.some(id => !shown.has(id))) location.reload();              // neue Tätigkeit
-      })
-      .catch(status => { if (status === 404) location.reload(); });             // Link neu gesetzt
-    show();
-    setInterval(() => {
-      refreshOpen().finally(() => { page = (page + 1) % Math.max(1, pages); show(); });
-    }, PAGE_MS);
+  const panel = box ? box.closest('.board-taskpanel') : null;
+  const label = document.getElementById('taskpage');
+  const perPage = tv ? 6 : Infinity;
+  let page = 0, pages = 1;
+  const items = () => box ? Array.from(box.querySelectorAll('.board-task')) : [];
+  function show() {
+    if (!box) return;
+    const all = items();
+    pages = Math.max(1, Math.ceil(all.length / perPage));
+    if (page >= pages) page = pages - 1;               // Seite beibehalten, nur wenn nötig begrenzen
+    all.forEach((el, i) => el.style.display = Math.floor(i / perPage) === page ? '' : 'none');
+    if (label) label.textContent = pages > 1 ? `Seite ${page + 1} / ${pages}` : '';
+    panel.hidden = !all.length || panel.hasAttribute('data-disabled');
   }
 
-  // Neu laden nach einem vollständigen Durchlauf, aber nur, wenn der Server erreichbar ist
-  const reloadMs = Math.max(REFRESH_MIN, pages * PAGE_MS);
-  setInterval(() => {
-    fetch(location.href, {method: 'HEAD', cache: 'no-store'})
-      .then(r => { if (r.ok || r.status === 404) location.reload(); })  // 404: Link wurde neu gesetzt
-      .catch(() => {});  // offline: letzte Anzeige stehen lassen
-  }, reloadMs);
+  // Tätigkeiten zusammenführen: gleiche Karten bleiben stehen, erledigte verschwinden, neue kommen hinzu
+  function mergeTasks(doc) {
+    const nb = doc.getElementById('tasks');
+    if (!box || !nb) return;
+    const cur = new Map(items().map(el => [el.dataset.id, el]));
+    const next = Array.from(nb.querySelectorAll('.board-task')).map(n => {
+      const old = cur.get(n.dataset.id);
+      return old && old.innerHTML === n.innerHTML ? old : document.importNode(n, true);
+    });
+    box.replaceChildren(...next);
+    const np = doc.querySelector('.board-taskpanel');
+    if (np) panel.toggleAttribute('data-disabled', np.hasAttribute('data-disabled'));
+    show();
+  }
+
+  // Übrige Bereiche austauschen (nur wenn sich etwas geändert hat)
+  function apply(doc) {
+    const nd = JSON.parse(doc.getElementById('board-data').textContent);
+    if (nd.families !== DATA.families) { location.reload(); return; }   // Aufbau hat sich grundlegend geändert
+    document.querySelectorAll('[data-region]').forEach(el => {
+      const nu = doc.querySelector(`[data-region="${el.dataset.region}"]`);
+      if (nu && nu.outerHTML !== el.outerHTML) el.replaceWith(document.importNode(nu, true));
+    });
+    if (chart && nd.series) {
+      chart.data.labels = nd.series.labels;
+      chart.data.datasets[0].data = nd.series.soll_cum;
+      chart.data.datasets[1].data = nd.series.ist_cum;
+      chart.update('none');
+    }
+    mergeTasks(doc);
+  }
+
+  // ---- Verbindungsstatus
+  const off = document.getElementById('offline');
+  let lastOk = new Date(), failures = 0, timer = null, countdown = null;
+  function showError(waitMs) {
+    let left = Math.round(waitMs / 1000);
+    const render = () => {
+      off.textContent = `Verbindung unterbrochen – angezeigt wird der Stand von ${hhmm(lastOk)} Uhr. ` +
+                        `Neuer Verbindungsversuch in ${left} s …`;
+    };
+    render();
+    off.hidden = false;
+    clearInterval(countdown);
+    countdown = setInterval(() => { left = Math.max(0, left - 1); render(); }, 1000);
+  }
+  function hideError() { off.hidden = true; clearInterval(countdown); }
+
+  // ---- Zyklische Aktualisierung
+  function schedule(ms) { clearTimeout(timer); timer = setTimeout(refresh, ms); }
+  async function refresh() {
+    try {
+      const r = await fetch(location.href, {cache: 'no-store'});
+      if (r.status === 404) { location.reload(); return; }                 // Link wurde neu gesetzt
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      if (!doc.getElementById('board-data')) throw new Error('unerwartete Antwort');
+      apply(doc);
+      failures = 0;
+      lastOk = new Date();
+      hideError();
+      schedule(REFRESH_MS);
+    } catch (e) {
+      failures += 1;
+      const wait = Math.min(RETRY_MAX, RETRY_STEP * failures);
+      showError(wait);
+      schedule(wait);
+    }
+  }
+
+  // Beim Weiterblättern kurz prüfen, ob Tätigkeiten inzwischen übernommen wurden
+  async function checkOpen() {
+    if (!box || off.hidden === false) return;
+    try {
+      const r = await fetch(BASE + '/offen', {cache: 'no-store'});
+      if (r.status === 404) { location.reload(); return; }
+      if (!r.ok) return;
+      const data = await r.json();
+      const open = new Set(data.open.map(String));
+      const shown = new Set(items().map(el => el.dataset.id));
+      items().forEach(el => { if (!open.has(el.dataset.id)) el.remove(); });
+      const free = document.getElementById('free');
+      if (free) free.textContent = data.free_text;
+      if ([...open].some(id => !shown.has(id))) refresh();                 // neue Tätigkeit: Inhalte holen
+    } catch (e) { /* Fehler meldet die zyklische Aktualisierung */ }
+  }
+
+  show();
+  if (box) setInterval(async () => {
+    await checkOpen();
+    page = (page + 1) % Math.max(1, pages);
+    show();
+  }, PAGE_MS);
+  schedule(REFRESH_MS);
 })();
 </script>
 </body>

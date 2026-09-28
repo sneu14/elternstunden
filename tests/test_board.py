@@ -137,3 +137,19 @@ def test_board_and_poster_explain_task_qr_codes(app, admin):
     pdf = admin.get("/admin/aushang.pdf").data
     text = "\n".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(pdf)).pages)
     assert "vorher einmal Ihren persönlichen" in text and "direkt in der App unter „Tätigkeiten“" in text
+
+
+def test_board_refreshes_in_place(app, admin):
+    """Dashboard lädt nicht mehr komplett neu, sondern tauscht Inhalte aus; Verbindungsfehler werden angezeigt."""
+    import json
+    with app.app_context():
+        db.session.add(Task(title="Sandkasten"))
+        db.session.commit()
+    h = anon(app).get(activate(admin)).data.decode()
+    for region in ("stand", "status", "kpis", "progress", "families"):
+        assert f'data-region="{region}"' in h, region
+    data = json.loads(re.search(r'<script type="application/json" id="board-data">(.*?)</script>', h, re.S).group(1))
+    assert data["families"] is True and "soll_cum" in data["series"]
+    assert 'id="offline"' in h and "Verbindung unterbrochen" in h
+    assert 'http-equiv="refresh"' not in h and "method: 'HEAD'" not in h   # kein komplettes Neuladen mehr
+    assert 'id="tasks"' in h

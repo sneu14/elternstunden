@@ -68,5 +68,5 @@ def show(token):
             svg = qr_svg(f"{base}/app/taetigkeiten/{t.id}")
             tasks.append((t, Markup(svg.split("?>", 1)[1] if svg.startswith("<?xml") else svg)))
     return render_template("board.html", kita=kita, d=d, headline=_headline(d), subline=summary_subline(d),
-                           fmt_h=fmt_h, tasks=tasks, note=cfg["note"],
+                           fmt_h=fmt_h, tasks=tasks, note=cfg["note"], show_tasks=cfg["tasks"],
                            refresh=max(30, current_app.config["BOARD_REFRESH_SECONDS"]))
