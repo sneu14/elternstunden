@@ -71,6 +71,24 @@
         <a class="btn sec sm" href="{{ url_for('admin.task_edit', tid=t.id, back=back) }}" title="bearbeiten">✎</a>
         {% endif %}
         <a class="btn sec sm" href="{{ url_for('admin.task_new', von=t.id) }}" title="als Vorlage für eine neue Tätigkeit">⧉</a>
+        {% if t.status == 'booked' and g.admin.is_full_admin %}
+        <details class="pw-reset" style="display:inline-block;text-align:left">
+          <summary class="btn ok sm" style="list-style:none" title="Stunden für die Familie buchen und Tätigkeit abschließen">⏱ buchen</summary>
+          <form method="post" action="{{ url_for('admin.task_book_hours', tid=t.id) }}" class="card"
+                style="position:absolute;right:0;z-index:5;width:300px;margin-top:.3rem;box-shadow:0 6px 24px rgba(0,0,0,.15)">
+            {{ m.csrf() }}<input type="hidden" name="back" value="{{ back }}">
+            <p class="small" style="margin-top:0">Stunden für Familie <b>{{ t.family.name if t.family else '?' }}</b> buchen.
+              Der Eintrag ist sofort freigegeben, die Tätigkeit gilt als erledigt.</p>
+            <div class="form-grid" style="grid-template-columns:1fr 1fr">
+              <div><label style="margin-top:0">Datum</label><input type="date" name="work_date" value="{{ today().isoformat() }}" required></div>
+              <div><label style="margin-top:0">Stunden</label><input type="text" inputmode="decimal" name="hours" required
+                     value="{{ t.estimated_hours|hours if t.estimated_hours else '' }}" placeholder="z.B. 2,5"></div>
+            </div>
+            <label>Anmerkung (optional)</label><input type="text" name="note" maxlength="200">
+            <p style="margin-bottom:0"><button class="ok sm">Buchen</button></p>
+          </form>
+        </details>
+        {% endif %}
         {% if t.status == 'booked' %}
         <form class="inline" method="post" action="{{ url_for('admin.task_release', tid=t.id) }}"
               onsubmit="return confirm('Buchung aufheben? Die Tätigkeit ist dann wieder für alle sichtbar.')">

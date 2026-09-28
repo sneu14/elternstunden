@@ -114,6 +114,25 @@ def complete(task_id, family, work_date, hours, note=None, person=None):
     return entry
 
 
+def complete_by_admin(task, work_date, hours, note, admin_name):
+    """Verwaltung bucht eine übernommene Tätigkeit direkt als Stundeneintrag (sofort freigegeben)."""
+    from .models import WorkEntry
+    from .utils import check_work_date, parse_date, parse_hours
+    if task.status != Task.BOOKED or not task.family_id:
+        raise FormError("Nur übernommene Tätigkeiten können gebucht werden.")
+    now = utcnow()
+    entry = WorkEntry(family_id=task.family_id, source="admin", status=WorkEntry.APPROVED,
+                      reviewed_at=now, reviewed_by=admin_name,
+                      work_date=check_work_date(parse_date(work_date), allow_future_days=31),
+                      hours=parse_hours(hours, max_value=24),
+                      description=(task.title + (f" – {note.strip()}" if note and note.strip() else ""))[:500])
+    db.session.add(entry)
+    db.session.flush()
+    task.status, task.done_at, task.work_entry_id = Task.DONE, now, entry.id
+    db.session.commit()
+    return entry
+
+
 def reopen_for_deleted_family(family_id):
     """Beim Löschen einer Familie: übernommene Tätigkeiten wieder freigeben, erledigte anonymisieren."""
     Task.query.filter_by(family_id=family_id, status=Task.BOOKED).update(

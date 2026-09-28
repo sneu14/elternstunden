@@ -31,6 +31,7 @@ Die Kita kann anfallende Arbeiten als **Tätigkeiten** anbieten (Admin → **Tä
 * **Direkt zuordnen:** Beim Anlegen oder Bearbeiten kann die Tätigkeit optional gleich einer Familie zugeordnet werden. Sie gilt dann als übernommen, die Familie findet sie in der App unter „Von Ihnen übernommen“.
 * **Noch frei:** Übersicht und Tätigkeiten-Seite zeigen, wie viele Tätigkeiten mit zusammen wie vielen (geschätzten) Stunden noch zu vergeben sind – passend zu Kita- und Gruppenfilter.
 * **Auf dem Aushang:** Der PDF-Aushang listet die offenen Tätigkeiten mit je einem QR-Code. Er öffnet die Tätigkeit direkt in der Eltern-App (`/app/taetigkeiten/<id>`). Wer noch nicht angemeldet ist, scannt zuerst seinen persönlichen QR-Code und landet danach direkt bei der Tätigkeit.
+* **Direkt buchen (Admins):** Bei einer übernommenen Tätigkeit bucht „⏱ buchen“ die Stunden gleich für die Familie – der Eintrag ist sofort freigegeben, die Tätigkeit gilt als erledigt. Praktisch, wenn die Kita die Erledigung selbst bestätigt.
 * „⧉“ legt eine neue Tätigkeit mit einer bestehenden als Vorlage an.
 
 ### PDF-Ausgaben

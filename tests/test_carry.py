@@ -74,7 +74,7 @@ def test_reclose_after_correction(app, admin):
         db.session.commit()
     assert st(app, y + 1).carry_in == 6  # gespeicherter Wert bleibt bis zum erneuten Abschluss
     r = admin.post(f"/admin/kitas/1/jahre/{y}/abschluss", follow_redirects=True)
-    assert any("1 Familien übertragen zusammen 2" in f for f in flashes(r))
+    assert any("1 Familien übertragen zusammen 2 h" in f for f in flashes(r))
     assert st(app, y + 1).carry_in == 2
     with app.app_context():  # jetzt gar keine Mehrstunden mehr -> Übertrag entfällt
         WorkEntry.query.one().hours = 20
@@ -142,7 +142,7 @@ def test_manual_carry_and_reset(app, admin):
     y = cur_year(app)
     r = admin.post("/admin/familien/1/uebertrag", data={"year": y, "carry": "7,5", "note": "aus Excel-Liste"},
                    follow_redirects=True)
-    assert any("7.50 h (manuell)" in f for f in flashes(r))
+    assert any("7,5 h (manuell)" in f for f in flashes(r))
     s = st(app, y)
     assert (s.carry_in, s.carry_source, s.total) == (7.5, "manual", 7.5)
     assert "aus Excel-Liste" in admin.get(f"/admin/familien/1?jahr={y}").data.decode()
@@ -161,7 +161,7 @@ def test_reset_restores_closing_value(app, admin):
     admin.post("/admin/familien/1/uebertrag", data={"year": y + 1, "carry": "1"})
     assert st(app, y + 1).carry_in == 1
     r = admin.post("/admin/familien/1/uebertrag", data={"year": y + 1, "action": "reset"}, follow_redirects=True)
-    assert any("es gilt wieder der Jahresabschluss (6.0 h)" in f for f in flashes(r))
+    assert any("es gilt wieder der Jahresabschluss (6 h)" in f for f in flashes(r))
     assert (st(app, y + 1).carry_in, st(app, y + 1).carry_source) == (6, "closing")
 
 

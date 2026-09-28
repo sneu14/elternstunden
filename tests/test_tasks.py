@@ -417,3 +417,42 @@ def test_copy_keeps_all_fields_including_due_date(app, worker):
     r = worker.post("/admin/taetigkeiten/neu", data={"title": "Neu", "due_date": due.isoformat(), "family_id": "", "again": "1"})
     h = worker.get(r.headers["Location"]).data.decode()
     assert f'name="due_date" value="{due.isoformat()}"' in h
+
+
+def test_admin_books_hours_for_booked_task(app, admin, worker):
+    with app.app_context():
+        db.session.add(Task(title="Hecke schneiden", estimated_hours=3, status="booked", family_id=2))
+        db.session.add(Task(title="Noch offen"))
+        db.session.commit()
+        tid = Task.query.filter_by(title="Hecke schneiden").one().id
+        open_id = Task.query.filter_by(title="Noch offen").one().id
+    h = admin.get("/admin/taetigkeiten").data.decode()
+    assert "⏱ buchen" in h and f'/admin/taetigkeiten/{tid}/buchen' in h and f'/admin/taetigkeiten/{open_id}/buchen' not in h
+    assert "⏱ buchen" not in worker.get("/admin/taetigkeiten").data.decode()
+    r = admin.post(f"/admin/taetigkeiten/{tid}/buchen", data={"work_date": date.today().isoformat(), "hours": "3,5",
+                                                             "note": "mit Nachbarn"}, follow_redirects=True)
+    assert any("3,5 h für Familie Schmidt gebucht" in f for f in flashes(r))
+    with app.app_context():
+        t = db.session.get(Task, tid)
+        e = WorkEntry.query.one()
+        assert (t.status, t.work_entry_id) == ("done", e.id)
+        assert (e.family_id, float(e.hours), e.status, e.source, e.reviewed_by) == (2, 3.5, "approved", "admin", "admin")
+        assert e.description == "Hecke schneiden – mit Nachbarn"
+    # zweimal buchen oder offene Tätigkeit buchen geht nicht
+    for x in (tid, open_id):
+        r = admin.post(f"/admin/taetigkeiten/{x}/buchen", data={"work_date": date.today().isoformat(), "hours": "1"},
+                       follow_redirects=True)
+        assert any("Nur übernommene" in f for f in flashes(r))
+    # ungültige Eingaben
+    with app.app_context():
+        db.session.add(Task(title="Z", status="booked", family_id=1))
+        db.session.commit()
+        zid = Task.query.filter_by(title="Z").one().id
+    r = admin.post(f"/admin/taetigkeiten/{zid}/buchen", data={"work_date": date.today().isoformat(), "hours": "abc"},
+                   follow_redirects=True)
+    assert any("Ungültige" in f for f in flashes(r))
+    with app.app_context():
+        assert db.session.get(Task, zid).status == "booked" and WorkEntry.query.count() == 1
+    # Rolle "nur Tätigkeiten" darf keine Stunden buchen
+    assert worker.post(f"/admin/taetigkeiten/{zid}/buchen", data={"work_date": date.today().isoformat(),
+                                                                 "hours": "1"}).status_code == 403

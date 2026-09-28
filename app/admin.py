@@ -12,6 +12,7 @@ from flask import (Blueprint, Response, abort, current_app, flash, g, redirect,
                    render_template, request, session, url_for)
 from sqlalchemy import func
 
+from . import fmt_hours
 from .calc import (STATUS, active_families, available_years, compute_status, compute_statuses, default_start,
                    families_for_year, monthly_series, pending_closings, period_for, purge_allowed, purge_year,
                    school_year_label, year_start, close_year, closing_for, closing_preview)
@@ -465,7 +466,7 @@ def family_carry(fid):
                 db.session.add(FamilyYear(family_id=f.id, start_year=year, carry_in=value, carry_manual=False))
             db.session.commit()
             flash(f"Manueller Übertrag {school_year_label(year)} entfernt" +
-                  (f" – es gilt wieder der Jahresabschluss ({value} h)." if closed else "."), "ok")
+                  (f" – es gilt wieder der Jahresabschluss ({fmt_hours(value)} h)." if closed else "."), "ok")
             return redirect(back)
         value = parse_decimal(request.form.get("carry"), required=True)
         if value > 1000:
@@ -475,7 +476,7 @@ def family_carry(fid):
         row.note = (request.form.get("note") or "").strip()[:255] or None
         db.session.add(row)
         db.session.commit()
-        flash(f"Übertrag in das Kita-Jahr {school_year_label(year)}: {value} h (manuell) gespeichert.", "ok")
+        flash(f"Übertrag in das Kita-Jahr {school_year_label(year)}: {fmt_hours(value)} h (manuell) gespeichert.", "ok")
     except FormError as e:
         db.session.rollback()
         flash(str(e), "error")
@@ -568,7 +569,7 @@ def entry_new():
             e.reviewed_by = g.admin.username
             db.session.add(e)
             db.session.commit()
-            flash(f"{e.hours} h für {f.name} erfasst.", "ok")
+            flash(f"{fmt_hours(e.hours)} h für {f.name} erfasst.", "ok")
             if request.form.get("again"):
                 return redirect(url_for("admin.entry_new"))
             return _back(url_for("admin.family", fid=f.id))
@@ -639,7 +640,7 @@ def entry_status(eid):
     if not status:
         abort(400)
     _review([e], status, request.form.get("note", "").strip() if action == "reject" else None)
-    flash(f"Eintrag von {e.family.name} ({e.hours} h): {e.status_label}.", "ok")
+    flash(f"Eintrag von {e.family.name} ({fmt_hours(e.hours)} h): {e.status_label}.", "ok")
     return _back(url_for("admin.approvals"))
 
 
@@ -857,7 +858,7 @@ def kita_close(kid, year):
     if request.method == "POST":
         n, hours = close_year(k, year, g.admin.username)
         current_app.logger.info("Jahresabschluss %s %s durch %s: %s Familien, %s h", k.name, year, g.admin.username, n, hours)
-        flash(f"Jahresabschluss {school_year_label(year)} durchgeführt: {n} Familien übertragen zusammen {hours} h "
+        flash(f"Jahresabschluss {school_year_label(year)} durchgeführt: {n} Familien übertragen zusammen {fmt_hours(hours)} h "
               f"ins Kita-Jahr {school_year_label(year + 1)}.", "ok")
         return redirect(url_for("admin.kitas") + f"#kita-{k.id}")
     pending = (WorkEntry.query.join(Family).filter(Family.kita_id == k.id, WorkEntry.status == WorkEntry.PENDING,

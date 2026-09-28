@@ -3,9 +3,10 @@
 """Verwaltung der Tätigkeiten – für die Administration und Benutzer mit der Rolle "Tätigkeiten"."""
 from flask import abort, flash, g, redirect, render_template, request, url_for
 
-from .admin import bp, safe_admin_path, staff_required
+from . import fmt_hours
+from .admin import bp, login_required, safe_admin_path, staff_required
 from .models import Family, Kita, Tag, Task, db
-from .tasks import assign, free_summary, release
+from .tasks import assign, complete_by_admin, free_summary, release
 from .utils import FormError, parse_date, parse_hours
 
 
@@ -134,6 +135,20 @@ def task_delete(tid):
     db.session.delete(t)  # ein bereits erzeugter Stundeneintrag bleibt erhalten
     db.session.commit()
     flash(f"Tätigkeit „{title}“ gelöscht.", "ok")
+    return _back(url_for("admin.tasks"))
+
+
+@bp.post("/taetigkeiten/<int:tid>/buchen")
+@login_required  # Stunden buchen ist der Administration vorbehalten
+def task_book_hours(tid):
+    t = db.get_or_404(Task, tid)
+    try:
+        e = complete_by_admin(t, request.form.get("work_date"), request.form.get("hours"), request.form.get("note"),
+                              g.admin.username)
+        flash(f"{fmt_hours(e.hours)} h für Familie {t.family.name} gebucht und freigegeben – „{t.title}“ ist erledigt.", "ok")
+    except FormError as ex:
+        db.session.rollback()
+        flash(str(ex), "error")
     return _back(url_for("admin.tasks"))
 
 
