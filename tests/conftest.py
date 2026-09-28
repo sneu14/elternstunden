@@ -30,6 +30,7 @@ class TestConfig(Config):
     SMTP_HOST = "smtp.test"
     PUBLIC_BASE_URL = "https://stunden.test"
     RATE_LIMIT_PER_MINUTE = 100000
+    KITA_NAME = "Sonnenschein"
 
 
 class FakeSMTP:
@@ -50,8 +51,9 @@ def app(monkeypatch):
     app = create_app(TestConfig)
     init_db(app, check_config=False)
     with app.app_context():
-        k = Kita(name="Sonnenschein", yearly_hours=24, year_start_month=9)
-        db.session.add_all([k, Family(name="Müller", kita=k, email="m@x.de"), Family(name="Schmidt", kita=k)])
+        k = Kita.query.one()  # beim Start automatisch angelegt (eine Instanz = eine Kita)
+        k.yearly_hours, k.year_start_month = 24, 9
+        db.session.add_all([Family(name="Müller", kita=k, email="m@x.de"), Family(name="Schmidt", kita=k)])
         db.session.commit()
     yield app
 

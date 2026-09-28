@@ -16,7 +16,7 @@ from .calc import (STATUS, active_families, available_years, compute_status, com
                    families_for_year, monthly_series, pending_closings, period_for, purge_allowed, purge_year,
                    school_year_label, year_start, close_year, closing_for, closing_preview)
 from .mailer import error_text, render_status_mail, send_monthly, send_status_mail, smtp_send
-from .models import TAG_PALETTE, AdminUser, Asset, Task, Family, FamilyYear, Kita, KitaClosing, KitaPeriod, KitaYear, MailLog, Tag, WorkEntry, db, utcnow
+from .models import TAG_PALETTE, the_kita, AdminUser, Asset, Task, Family, FamilyYear, Kita, KitaClosing, KitaPeriod, KitaYear, MailLog, Tag, WorkEntry, db, utcnow
 from .qr import login_url, qr_inline, qr_svg
 from .security import (RateLimited, check_and_record, clear, client_ip, dummy_password_check, is_limited, minutes,
                        password_fingerprint, record, safe_admin_path)
@@ -83,6 +83,7 @@ def inject():
     if getattr(g, "admin", None):
         ctx["open_tasks_count"] = Task.query.filter(Task.status != Task.DONE).count()
     if getattr(g, "admin", None) and g.admin.is_full_admin:
+        ctx["multiple_kitas"] = Kita.query.count() > 1
         ctx["has_tags"] = db.session.query(Tag.id).first() is not None
         ctx["pending_count"] = WorkEntry.query.filter_by(status=WorkEntry.PENDING).count()
     return ctx
@@ -328,9 +329,9 @@ def _family_from_form(f, form):
     f.parents = (form.get("parents") or "").strip() or None
     f.children = (form.get("children") or "").strip() or None
     f.email = (form.get("email") or "").strip() or None
-    kita = db.session.get(Kita, form.get("kita_id", type=int))
+    kita = db.session.get(Kita, form.get("kita_id", type=int) or 0) or f.kita or the_kita()
     if not kita:
-        raise FormError("Bitte eine Kita auswählen.")
+        raise FormError("Es ist keine Kita angelegt.")
     f.kita = kita
     f.hours_override = parse_decimal(form.get("hours_override"))
     f.entry_date = parse_date(form.get("entry_date"), required=False)
@@ -358,10 +359,11 @@ def _family_from_form(f, form):
 @login_required
 def family_new():
     kitas = Kita.query.order_by(Kita.name).all()
-    if not kitas:
-        flash("Bitte zuerst eine Kita anlegen.", "error")
-        return redirect(url_for("admin.kitas"))
-    f = Family(active=True, send_mail=True, kita_id=request.args.get("kita", type=int) or kitas[0].id)
+    if not kitas:  # nur falls init-db nicht gelaufen ist
+        db.session.add(Kita(name=current_app.config["KITA_NAME"]))
+        db.session.commit()
+        kitas = Kita.query.all()
+    f = Family(active=True, send_mail=True, kita_id=request.args.get("kita", type=int) or the_kita().id)
     if request.method == "POST":
         try:
             _family_from_form(f, request.form)
@@ -724,7 +726,9 @@ def csv_import_template():
 def kitas():
     if request.method == "POST":
         kid = request.form.get("id", type=int)
-        k = db.session.get(Kita, kid) if kid else Kita()
+        k = db.session.get(Kita, kid) if kid else None
+        if not k:  # eine Instanz = eine Kita; weitere Kitas bitte als eigene Instanz betreiben
+            abort(400)
         try:
             k.name = (request.form.get("name") or "").strip()
             if not k.name:

@@ -1,7 +1,7 @@
 {# SPDX-License-Identifier: GPL-2.0-only · Copyright (C) 2026 Sebastian Neu -#}
 {% extends "admin/base.html" %}
 {% import "admin/_macros.html" as m with context %}
-{% block title %}Kitas{% endblock %}
+{% block title %}Kita{% endblock %}
 {% set months = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'] %}
 {% macro kita_fields(k) %}
   {{ m.csrf() }}
@@ -18,8 +18,9 @@
   </div>
 {% endmacro %}
 {% block content %}
-<h1>Kitas</h1>
-<p class="muted">Das Kontingent der Kita gilt für alle Familien, sofern dort kein individuelles Kontingent eingetragen ist.</p>
+<h1>{{ 'Kitas' if kitas|length > 1 else 'Kita' }}</h1>
+<p class="muted">Das Kontingent der Kita gilt für alle Familien, sofern dort kein individuelles Kontingent eingetragen ist.
+  Jede Installation verwaltet eine Kita – für weitere Kitas wird jeweils eine eigene Instanz aufgesetzt.</p>
 {% for k in kitas %}
 <div class="card" id="kita-{{ k.id }}">
 <form method="post">
@@ -27,7 +28,7 @@
     <span class="small muted">{{ k.families|selectattr('active')|list|length }} aktive Familien · aktuelles Kita-Jahr {{ period_for(k).label }}</span></div>
   {{ kita_fields(k) }}
   <p class="row"><button>Speichern</button>
-    {% if not k.families %}<button class="danger sec" formaction="{{ url_for('admin.kita_delete', kid=k.id) }}" onclick="return confirm('Kita löschen?')">Löschen</button>{% endif %}
+    {% if kitas|length > 1 and not k.families %}<button class="danger sec" formaction="{{ url_for('admin.kita_delete', kid=k.id) }}" onclick="return confirm('Kita löschen?')">Löschen</button>{% endif %}
   </p>
 </form>
 <hr style="border:0;border-top:1px solid var(--border);margin:1rem 0">
@@ -67,9 +68,4 @@
 </form>
 </div>
 {% endfor %}
-<form method="post" class="card">
-  <h2>Neue Kita</h2>
-  {{ kita_fields(none) }}
-  <p><button>Anlegen</button></p>
-</form>
 {% endblock %}

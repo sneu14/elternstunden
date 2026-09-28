@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Sebastian Neu
+"""Eine Instanz verwaltet genau eine Kita."""
+from app.models import Family, Kita, db
+from conftest import flashes
+
+
+def test_kita_created_on_first_start(app):
+    with app.app_context():
+        assert [k.name for k in Kita.query.all()] == ["Sonnenschein"]  # aus KITA_NAME
+
+
+def test_no_creating_or_choosing_kitas(app, admin):
+    h = admin.get("/admin/kitas").data.decode()
+    assert "Neue Kita" not in h and "<h1>Kita</h1>" in h and "eigene Instanz" in h
+    assert ">Kita</a>" in admin.get("/admin/").data.decode()
+    assert admin.post("/admin/kitas", data={"name": "Zweite", "yearly_hours": "20", "year_start_month": "9",
+                                            "entry_days_back": "21"}).status_code == 400
+    with app.app_context():
+        assert Kita.query.count() == 1
+    # Familienformular ohne Kita-Auswahl; neue Familie gehört automatisch zur Kita
+    h = admin.get("/admin/familien/neu").data.decode()
+    assert '<select name="kita_id">' not in h and 'type="hidden" name="kita_id"' in h
+    admin.post("/admin/familien/neu", data={"name": "Neu", "active": "1"})
+    with app.app_context():
+        assert Family.query.filter_by(name="Neu").one().kita_id == Kita.query.one().id
+    # keine Kita-Filter in Listen
+    for url in ["/admin/", "/admin/familien", "/admin/taetigkeiten", "/admin/import"]:
+        assert "Alle Kitas" not in admin.get(url).data.decode(), url
+
+
+def test_rename_kita(app, admin):
+    with app.app_context():
+        kid = Kita.query.one().id
+    r = admin.post("/admin/kitas", data={"id": kid, "name": "Kita Regenbogen", "yearly_hours": "20",
+                                         "year_start_month": "9", "entry_days_back": "21"}, follow_redirects=True)
+    assert any("gespeichert" in f for f in flashes(r))
+    with app.app_context():
+        assert Kita.query.one().name == "Kita Regenbogen"
+
+
+def test_hint_when_existing_install_has_several_kitas(app, admin):
+    assert "mehrere Kitas" not in admin.get("/admin/").data.decode()
+    with app.app_context():
+        db.session.add(Kita(name="Altlast"))
+        db.session.commit()
+    h = admin.get("/admin/").data.decode()
+    assert "Diese Installation enthält mehrere Kitas" in h

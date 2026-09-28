@@ -8,8 +8,10 @@
   {{ m.csrf() }}
   <div class="form-grid">
     <div><label>Familienname *</label><input type="text" name="name" value="{{ f.name or '' }}" required></div>
+    {% if kitas|length > 1 %}
     <div><label>Kita *</label>
       <select name="kita_id">{% for k in kitas %}<option value="{{ k.id }}" {{ 'selected' if f.kita_id == k.id }}>{{ k.name }} ({{ k.yearly_hours|hours }} h)</option>{% endfor %}</select></div>
+    {% else %}<input type="hidden" name="kita_id" value="{{ f.kita_id or (kitas[0].id if kitas) }}">{% endif %}
     <div><label>Eltern</label><input type="text" name="parents" value="{{ f.parents or '' }}" placeholder="z.B. Anna & Tom Müller"></div>
     <div><label>Kind(er)</label><input type="text" name="children" value="{{ f.children or '' }}"></div>
     <div><label>E-Mail(s)</label><input type="text" name="email" value="{{ f.email or '' }}" placeholder="mehrere durch Komma getrennt"></div>

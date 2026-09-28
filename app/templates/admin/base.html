@@ -25,7 +25,7 @@
     <a href="{{ url_for('admin.tasks') }}" class="{{ 'active' if ep.startswith('admin.task') }}">Tätigkeiten</a>
     {% if g.admin.is_full_admin %}
     <a href="{{ url_for('admin.csv_import') }}" class="{{ 'active' if ep.startswith('admin.csv_import') }}">Import</a>
-    <a href="{{ url_for('admin.kitas') }}" class="{{ 'active' if ep == 'admin.kitas' }}">Kitas</a>
+    <a href="{{ url_for('admin.kitas') }}" class="{{ 'active' if ep == 'admin.kitas' }}">Kita</a>
     <a href="{{ url_for('admin.settings') }}" class="{{ 'active' if ep == 'admin.settings' }}">Einstellungen</a>
     <a href="{{ url_for('admin.mail') }}" class="{{ 'active' if ep == 'admin.mail' }}">E-Mail</a>
     <a href="{{ url_for('admin.users') }}" class="{{ 'active' if ep == 'admin.users' }}">Benutzer</a>
@@ -40,6 +40,8 @@
 </div></header>
 {% endif %}
 <main>
+  {% if multiple_kitas %}<div class="flash error">Diese Installation enthält mehrere Kitas. Vorgesehen ist <b>eine Kita pro Installation</b> –
+    weitere Kitas bitte als eigene Instanz betreiben. Die vorhandenen Daten bleiben nutzbar.</div>{% endif %}
   {% with msgs = get_flashed_messages(with_categories=true) %}
     {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
   {% endwith %}

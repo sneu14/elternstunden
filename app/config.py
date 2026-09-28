@@ -59,6 +59,9 @@ class Config:
     PERMANENT_SESSION_LIFETIME = timedelta(hours=12)
     FAMILY_COOKIE_DAYS = int(os.environ.get("FAMILY_COOKIE_DAYS", "400"))
 
+    # Name der Kita beim ersten Start (später im Admin unter "Kita" änderbar). Eine Instanz = eine Kita.
+    KITA_NAME = os.environ.get("KITA_NAME", "Meine Kita").strip() or "Meine Kita"
+
     # Erstes Admin-Konto (wird nur angelegt, wenn noch kein Admin existiert)
     ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
     ADMIN_PASSWORD = _secret("ADMIN_PASSWORD", "admin_password")

@@ -6,18 +6,18 @@ Python/Flask-Anwendung mit PostgreSQL. Läuft komplett per Docker Compose inklus
 
 | Bereich | Inhalt |
 |---|---|
-| **Admin** `/admin` | Übersicht mit Diagrammen (Soll/Ist kumuliert, Stunden pro Monat, Statusverteilung), farbige Familienliste, Stunden erfassen, Freigaben, Kitas, E-Mail-Versand, Admin-Konten, CSV-Export |
+| **Admin** `/admin` | Übersicht mit Diagrammen (Soll/Ist kumuliert, Stunden pro Monat, Statusverteilung), farbige Familienliste, Stunden erfassen, Freigaben, Tätigkeiten, Kita-Einstellungen, E-Mail-Versand, Benutzer, CSV-Export |
 | **Eltern-App** `/app` | Für Smartphones: Stand ansehen, Stunden einreichen, eigene Einträge sehen, noch offene Einträge zurückziehen |
 | **Login Eltern** | QR-Code mit persönlichem Token → Cookie (≈ 13 Monate). Der Code lässt sich im Admin neu setzen, dann ist der alte sofort ungültig. Einzeln oder gesammelt druckbar (A4, 2 Karten pro Zeile) |
 | **Monats-Mail** | Container `scheduler`, standardmäßig am 1. des Monats um 07:00. Pro Monat höchstens eine Mail je Familie. Text- und HTML-Version mit Stand und Hinweis „vor/hinter dem Soll“ |
 
 ### Berechnung
 * Kontingent pro **Kita** (Standard) und optional **pro Familie** individuell.
-* **Kita-Jahr:** Standard ist der 1. des Startmonats der Kita (z. B. 1. September). Unter **Kitas → Kita-Jahre** kann pro Kita-Jahr ein abweichender Beginn gesetzt werden, z. B. der 15.08.2025 für 2025/26. Ein Kita-Jahr endet immer am Tag vor dem Beginn des nächsten, sodass keine Lücken entstehen. Der Beginn muss im jeweiligen Kalenderjahr liegen, und ein Kita-Jahr darf zwischen etwa 6 und 18 Monaten lang sein.
+* **Kita-Jahr:** Standard ist der 1. des Startmonats der Kita (z. B. 1. September). Unter **Kita → Kita-Jahre** kann pro Kita-Jahr ein abweichender Beginn gesetzt werden, z. B. der 15.08.2025 für 2025/26. Ein Kita-Jahr endet immer am Tag vor dem Beginn des nächsten, sodass keine Lücken entstehen. Der Beginn muss im jeweiligen Kalenderjahr liegen, und ein Kita-Jahr darf zwischen etwa 6 und 18 Monaten lang sein.
 * **Soll bis heute** = Jahreskontingent / Anzahl Kita-Monate × *abgeschlossene* Kita-Monate. Die Kita-Monate zählen ab dem Starttag (Beginn am 15.08. bedeutet 15.08.–14.09., 15.09.–14.10. usw.). Normal sind es 12; ist ein Kita-Jahr länger, zählt der verkürzte letzte Monat mit. Bei Beginn am 1.9. enthält die Mail am 1. Oktober also das Soll für September.
 * Beginnt oder endet die Mitgliedschaft im laufenden Jahr, wird das Soll anteilig pro Kita-Monat berechnet (Stichtag ist der 15. Tag des Kita-Monats).
 * **Auswahl des Kita-Jahres:** Übersicht, Familienliste, CSV-Export und Familienansicht haben eine Jahresauswahl. In vergangenen Jahren erscheinen auch inzwischen ausgeschiedene (inaktive) Familien, sofern sie damals Mitglied waren oder Stunden hatten.
-* **Eintragen durch Eltern:** nur für heute und bis zu einer bestimmten Zahl von Tagen rückwirkend – Standard 21 Tage, pro Kita unter **Kitas** einstellbar (0–365). Einträge in der Zukunft sind für Eltern nicht möglich. Die Verwaltung kann weiterhin beliebig nachtragen.
+* **Eintragen durch Eltern:** nur für heute und bis zu einer bestimmten Zahl von Tagen rückwirkend – Standard 21 Tage, unter **Kita** einstellbar (0–365). Einträge in der Zukunft sind für Eltern nicht möglich. Die Verwaltung kann weiterhin beliebig nachtragen.
 * **Ist** = nur **freigegebene** Stunden. Von Eltern eingereichte Stunden sind zunächst „offen“. Vom Admin erfasste Stunden gelten sofort als freigegeben.
 
 ### Tätigkeiten
@@ -35,17 +35,17 @@ Die Kita kann anfallende Arbeiten als **Tätigkeiten** anbieten (Admin → **Tä
 
 ### PDF-Ausgaben
 
-* **Aushang für alle Eltern** (Übersicht → „PDF-Aushang“): eine A4-Seite je Kita mit dem Stand der ganzen Kita – vor oder hinter dem Plan, Kennzahlen, Fortschritt zum Jahresziel, Verlauf und eine anonyme Verteilung der Familien nach Ampel. Optional mit eigenem Hinweistext (z. B. nächste Aktion) und – standardmäßig – mit einer Liste der offenen Tätigkeiten samt QR-Code zum direkten Übernehmen. Der Aushang enthält **keine Angaben zu einzelnen Familien**.
+* **Aushang für alle Eltern** (Übersicht → „PDF-Aushang“): eine A4-Seite mit dem Stand der ganzen Kita – vor oder hinter dem Plan, Kennzahlen, Fortschritt zum Jahresziel, Verlauf und eine anonyme Verteilung der Familien nach Ampel. Optional mit eigenem Hinweistext (z. B. nächste Aktion) und – standardmäßig – mit einer Liste der offenen Tätigkeiten samt QR-Code zum direkten Übernehmen. Der Aushang enthält **keine Angaben zu einzelnen Familien**.
 * **Datenauskunft einer Familie** (Familienansicht → „Daten als PDF“): alle zu der Familie gespeicherten Daten – Stammdaten, Gruppen, interne Notiz, Einstellungen, Stand je Kita-Jahr mit Überträgen und Beträgen, sämtliche Stundeneinträge mit Prüfvermerken und das Versandprotokoll. Geeignet für eine Auskunft nach Art. 15 DSGVO. Der persönliche Zugangscode wird aus Sicherheitsgründen nicht abgedruckt; das Erstellen wird protokolliert.
 
 ### Übertrag von Mehrstunden und Jahresabschluss
 
 * **Mehrstunden** (geleistet + Übertrag − Jahressoll, nur wenn positiv) werden ins nächste Kita-Jahr übertragen. Rückstände werden nicht übertragen, sondern über den Betrag abgerechnet.
-* **Nur per Jahresabschluss:** Überträge entstehen erst, wenn unter **Kitas → Kita-Jahre** der **Jahresabschluss** für ein beendetes Kita-Jahr durchgeführt wird. Eine Vorschau zeigt vorher für jede Familie den neuen Übertrag. So können bis dahin noch Stunden korrigiert oder freigegeben werden. Der Abschluss lässt sich nach Korrekturen **erneut durchführen**; die Überträge werden dann neu berechnet. Solange er aussteht, weist die Übersicht darauf hin, und der Übertrag wird nur als „Stand heute“ angezeigt.
+* **Nur per Jahresabschluss:** Überträge entstehen erst, wenn unter **Kita → Kita-Jahre** der **Jahresabschluss** für ein beendetes Kita-Jahr durchgeführt wird. Eine Vorschau zeigt vorher für jede Familie den neuen Übertrag. So können bis dahin noch Stunden korrigiert oder freigegeben werden. Der Abschluss lässt sich nach Korrekturen **erneut durchführen**; die Überträge werden dann neu berechnet. Solange er aussteht, weist die Übersicht darauf hin, und der Übertrag wird nur als „Stand heute“ angezeigt.
 * **Gespeichert pro Familie und Kita-Jahr:** Das Ergebnis des Jahresabschlusses bleibt gespeichert und hängt nicht mehr von den einzelnen Einträgen ab.
 * **Manuell / aus einem früheren System:** Beim Anlegen einer Familie lässt sich ein Start-Übertrag eintragen. In der Familienansicht unter **Überträge je Kita-Jahr** kann für jedes Jahr ein Übertrag von Hand gesetzt werden; er hat immer Vorrang, auch bei einem erneuten Jahresabschluss. „↺ entfernen“ verwirft ihn wieder.
 * **Anzeige:** Der Übertrag zählt zu den angerechneten Stunden (Stand, Ampel, Betrag) und erscheint in Familienliste, Übersicht, Familienansicht, Eltern-App, Monats-Mail und CSV-Export.
-* **Aufbewahrung der Tätigkeiten:** Die einzelnen Einträge des **aktuellen und des vorherigen Kita-Jahres** bleiben immer erhalten. Ältere, abgeschlossene Jahre lassen sich unter **Kitas → Kita-Jahre → bereinigen…** löschen. Dabei bleibt die Jahressumme jeder Familie gespeichert, sodass Stand, Soll, Betrag und Überträge unverändert einsehbar sind.
+* **Aufbewahrung der Tätigkeiten:** Die einzelnen Einträge des **aktuellen und des vorherigen Kita-Jahres** bleiben immer erhalten. Ältere, abgeschlossene Jahre lassen sich unter **Kita → Kita-Jahre → bereinigen…** löschen. Dabei bleibt die Jahressumme jeder Familie gespeichert, sodass Stand, Soll, Betrag und Überträge unverändert einsehbar sind.
 
 ### CSV-Import von Stunden
 
@@ -63,7 +63,6 @@ Schmidt;20.09.2026;1;Kuchen für das Sommerfest
 * Fehlerhafte Zeilen (unbekannte Familie, ungültiges Datum usw.) werden übersprungen und in der Vorschau erklärt.
 * Einträge, die es schon gibt (gleiche Familie, gleiches Datum, gleiche Stunden, gleiche Tätigkeit), werden übersprungen. Eine korrigierte Datei kann also einfach erneut importiert werden.
 * Importierte Stunden werden direkt freigegeben oder wahlweise als „offen“ unter **Freigaben** zur Prüfung abgelegt.
-* Gibt es denselben Familiennamen in mehreren Kitas, beim Upload die Kita auswählen.
 
 ### Gruppen
 
@@ -80,7 +79,7 @@ Unter **Admin → Einstellungen**:
 * **Farben**: Hauptfarbe, Kopfzeile, Hintergrund, Schrift und die vier Statusfarben. Hellere Hintergründe und Hover-Farben werden automatisch abgeleitet. Die Farben gelten auch für die Diagramme und die Monats-Mail.
 
 ### Betrag für fehlende Stunden
-* Unter **Kitas** wird je Kita und **Kita-Jahr** ein Betrag pro fehlender Stunde festgelegt. Ist für ein Jahr nichts eingetragen, gilt der Betrag des letzten Vorjahres.
+* Unter **Kita** wird je **Kita-Jahr** ein Betrag pro fehlender Stunde festgelegt. Ist für ein Jahr nichts eingetragen, gilt der Betrag des letzten Vorjahres.
 * **Betrag nach bisherigem Stand** = (Soll bis heute − freigegebene Stunden) × Betrag. Er bezieht sich also nur auf die bereits abgeschlossenen Monate des Kita-Jahres. Am Jahresende entspricht er dem endgültig fälligen Betrag.
 * Angezeigt wird der Betrag in der Eltern-App, in der Monats-Mail, in der Familienliste, in der Familienansicht, im Dashboard (Summe) und im CSV-Export. Ist das Kita-Jahr vorbei, heißt er „fälliger Betrag“.
 * Sind noch eingereichte Stunden offen, wird zusätzlich der Betrag nach deren Freigabe angezeigt.
@@ -97,6 +96,17 @@ Die Grenzen werden im Admin unter **Einstellungen** festgelegt. Die Werte in `.e
 
 Der Bereich zwischen der Grenze für grün und der für gelb wird als eigene Stufe „grau / leicht im Rückstand“ angezeigt. Wer das nicht möchte, setzt beide Grenzen auf denselben Wert.
 
+## Eine Kita pro Installation
+
+Jede Installation verwaltet **genau eine Kita**. Sie wird beim ersten Start automatisch angelegt (Name aus `KITA_NAME`, später unter **Admin → Kita** änderbar). Für mehrere Kitas wird jeweils eine eigene Installation aufgesetzt – mit eigener Domain, eigener Datenbank und eigenen Zugängen. Die Daten der Kitas sind damit vollständig getrennt.
+
+Mehrere Installationen auf **einem** Server: jede in einem eigenen Verzeichnis (der Verzeichnisname trennt die Docker-Volumes). Da nur ein Programm die Ports 80/443 belegen kann, läuft dann ein gemeinsamer Caddy, und jede Installation nutzt die Vorlage `docker-compose.override.yml.example` („Bereits vorhandener Reverse-Proxy“) mit einem eigenen Alias:
+
+```
+/srv/kita-sonnenschein   DOMAIN=sonnenschein.example.de   Alias: sonnenschein
+/srv/kita-regenbogen     DOMAIN=regenbogen.example.de     Alias: regenbogen
+```
+
 ## Installation
 
 **Voraussetzungen:** ein Server mit Docker (Compose ≥ 2.24), ein DNS-Eintrag (A/AAAA) der gewünschten Domain auf diesen Server und freie Ports 80 und 443.
@@ -105,6 +115,7 @@ Der Bereich zwischen der Grenze für grün und der für gelb wird als eigene Stu
 git clone https://codeberg.org/sneu/elternstunden.git
 cd elternstunden
 echo "DOMAIN=stunden.meine-kita.de" > .env
+echo "KITA_NAME=Kita Sonnenschein" >> .env      # optional
 docker compose up -d --build
 docker compose logs init          # zeigt Benutzername und Passwort des ersten Admins
 ```
@@ -156,7 +167,7 @@ Stehen `SECRET_KEY`, `POSTGRES_PASSWORD` und `ADMIN_PASSWORD` bereits in `.env`,
 
 ### Erste Schritte
 1. Unter `https://…/admin` mit den Zugangsdaten aus `docker compose logs init` anmelden und unter **Admins** ein eigenes Passwort setzen.
-2. Unter **Kitas** das Kontingent, den Start des Kita-Jahres und den Betrag pro fehlender Stunde einstellen. Unter **Einstellungen** bei Bedarf die Farbgrenzen anpassen.
+2. Unter **Kita** das Kontingent, den Start des Kita-Jahres und den Betrag pro fehlender Stunde einstellen. Unter **Einstellungen** bei Bedarf die Farbgrenzen anpassen.
 3. Familien anlegen, danach **Familien → QR-Codes drucken**.
 4. Unter **E-Mail** eine Testmail senden, um die SMTP-Einstellungen zu prüfen.
 

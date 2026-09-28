@@ -25,6 +25,11 @@ def init_db(app, retries=30, check_config=True):
                 time.sleep(2)
         db.create_all()
         migrate_columns()
+        from .models import Kita
+        if not Kita.query.first():  # eine Instanz verwaltet genau eine Kita
+            db.session.add(Kita(name=app.config["KITA_NAME"]))
+            db.session.commit()
+            print(f"Kita '{app.config['KITA_NAME']}' angelegt.")
         if not AdminUser.query.first():
             pw = app.config["ADMIN_PASSWORD"]
             if len(pw) < 10 or pw in ("bitte-aendern", "admin", "password"):

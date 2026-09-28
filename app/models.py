@@ -86,6 +86,11 @@ class Kita(db.Model):
                               order_by="KitaPeriod.start_year")
 
 
+def the_kita():
+    """Die Kita dieser Instanz (eine Instanz verwaltet genau eine Kita)."""
+    return Kita.query.order_by(Kita.id).first()
+
+
 class KitaYear(db.Model):
     """Einstellungen pro Kita-Jahr (z.B. Betrag pro fehlender Stunde)."""
     __tablename__ = "kita_year"
