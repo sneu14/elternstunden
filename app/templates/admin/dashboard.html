@@ -12,7 +12,7 @@
   <a class="btn sec" href="{{ url_for('admin.settings') }}#dashboard" title="Stand der Kita als Webseite (Link für Bildschirm/Eltern)">Info-Dashboard{{ ' ✓' if board_active }}</a>
   <details class="poster-menu">
     <summary class="btn sec">PDF-Aushang</summary>
-    <form method="get" action="{{ url_for('admin.poster_pdf') }}" target="_blank" class="card poster-form">
+    <form method="get" action="{{ url_for('admin.poster_pdf') }}" target="_blank" class="card poster-form" autocomplete="off">
       {% if kita %}<input type="hidden" name="kita" value="{{ kita.id }}">{% endif %}
       {% if year %}<input type="hidden" name="jahr" value="{{ year }}">{% endif %}
       <p class="small" style="margin-top:0">Aushang für alle Eltern mit dem Stand {{ 'der Kita ' ~ kita.name if kita else 'je Kita (eine Seite pro Kita)' }}.

@@ -240,10 +240,13 @@ def _page(c, kita, d, note, contact):
         lx += c.stringWidth(label, "Helvetica", 8.5) + 12 * mm
     y -= 9 * mm
     fr = d["free"]
-    if fr["count"]:
+    if fr["count"] and d.get("with_tasks", True):
         txt = (f"Noch frei: {fr['count']} Tätigkeit{'en' if fr['count'] != 1 else ''}"
                + (f" mit ca. {fmt_h(fr['hours'])} Stunden" if fr["hours"] else "") + " – Übersicht auf der nächsten Seite.")
         _text(c, M, y, txt, 10.5, "Helvetica-Bold", primary)
+        y -= 8 * mm
+    elif d.get("with_tasks", True):
+        _text(c, M, y, "Derzeit sind keine offenen Tätigkeiten ausgeschrieben.", 10.5, "Helvetica-Bold", HexColor("#555555"))
         y -= 8 * mm
 
     # ---- Hinweis der Kita
@@ -360,27 +363,35 @@ def _task_pages(c, kita, tasks, base_url):
     _text(c, M, M, "Dieser Aushang enthält keine Angaben zu einzelnen Familien.", 7, color=HexColor("#888888"))
 
 
-def build_poster(kitas, year=None, note=None, with_tasks=True, base_url=""):
-    """Erzeugt das PDF (eine A4-Seite pro Kita) und gibt die Bytes zurück."""
+def build_poster(kitas, year=None, note=None, with_tasks=True, base_url="", info=None):
+    """Erzeugt das PDF (eine A4-Seite pro Kita) und gibt die Bytes zurück.
+    info (optional, dict) wird mit Angaben für das Protokoll gefüllt."""
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4, pageCompression=1)
     c.setTitle("Elternstunden – Aushang")
     c.setAuthor("Elternstunden")
     c.setSubject("Stand der Elternarbeitsstunden")
-    pages = 0
+    pages, task_pages, n_tasks = 0, 0, 0
     for k in kitas:
         d = kita_summary(k, year)
-        if not d["n"]:
-            continue
-        _page(c, k, d, (note or "").strip(), k.contact_email)
-        c.showPage()
-        pages += 1
+        d["with_tasks"] = with_tasks
+        if d["n"]:
+            _page(c, k, d, (note or "").strip(), k.contact_email)
+            c.showPage()
+            pages += 1
+        # offene Tätigkeiten hängen nicht davon ab, ob im gewählten Kita-Jahr Familien vorhanden sind
         tasks = open_tasks_for_poster(k.id) if with_tasks else []
+        n_tasks += len(tasks)
         if tasks:
+            before = c.getPageNumber()
             _task_pages(c, k, tasks, base_url)
             c.showPage()
+            task_pages += c.getPageNumber() - before
+            pages += 1
     if not pages:
         _text(c, W / 2, H / 2, "Für die Auswahl liegen keine Familien vor.", 14, align="center")
         c.showPage()
     c.save()
+    if info is not None:
+        info.update(task_pages=task_pages, open_tasks=n_tasks, with_tasks=with_tasks)
     return buf.getvalue()

@@ -92,3 +92,27 @@ def test_poster_at_start_of_year(app, admin):
     text = _pdf_text(admin.get("/admin/aushang.pdf").data)
     if started:
         assert "von 0 geplanten" not in text and "Toller Start: schon 3 Stunden!" in text
+
+
+def test_poster_tasks_independent_of_families_and_explicit_when_none(app, admin):
+    from app.models import Task
+    # keine offenen Tätigkeiten -> klare Aussage auf Seite 1
+    text = _pdf_text(admin.get("/admin/aushang.pdf").data)
+    assert "Derzeit sind keine offenen Tätigkeiten ausgeschrieben" in text
+    # Tätigkeiten erscheinen auch, wenn im gewählten Kita-Jahr keine Familien vorhanden sind
+    with app.app_context():
+        db.session.add(Task(title="Sandkasten auffüllen"))
+        for f in Family.query.all():
+            f.active = False
+        db.session.commit()
+    r = admin.get("/admin/aushang.pdf")
+    reader = pypdf.PdfReader(io.BytesIO(r.data))
+    assert "Sandkasten auffüllen" in "\n".join(p.extract_text() for p in reader.pages)
+
+
+def test_poster_form_not_restored_by_browser_and_logged(app, admin, caplog):
+    import logging
+    assert 'class="card poster-form" autocomplete="off"' in admin.get("/admin/").data.decode()
+    with caplog.at_level(logging.INFO):
+        admin.get("/admin/aushang.pdf?taetigkeiten=0&taetigkeiten=1")
+    assert any("Aushang erstellt" in r.getMessage() and "Tätigkeiten angehängt=True" in r.getMessage() for r in caplog.records)

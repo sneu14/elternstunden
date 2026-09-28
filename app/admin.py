@@ -268,8 +268,13 @@ def poster_pdf():
     year, _years = _year_filter(kita_id)
     note = (request.args.get("hinweis") or "").strip()[:300]
     kitas = [kita] if kita else Kita.query.order_by(Kita.name).all()
-    pdf = build_poster(kitas, year, note, with_tasks="1" in request.args.getlist("taetigkeiten") or "taetigkeiten" not in request.args,
-                       base_url=current_app.config["PUBLIC_BASE_URL"])
+    with_tasks = "1" in request.args.getlist("taetigkeiten") or "taetigkeiten" not in request.args
+    info = {}
+    pdf = build_poster(kitas, year, note, with_tasks=with_tasks, base_url=current_app.config["PUBLIC_BASE_URL"], info=info)
+    current_app.logger.info("Aushang erstellt von %s: Tätigkeiten angehängt=%s, offene Tätigkeiten=%s, Tätigkeitsseiten=%s, "
+                            "Kita-Jahr=%s, Parameter taetigkeiten=%s", g.admin.username, with_tasks,
+                            info.get("open_tasks"), info.get("task_pages"), year or "aktuell",
+                            request.args.getlist("taetigkeiten"))
     name = "elternstunden_aushang" + (f"_{kita.name}" if kita else "") + f"_{date.today()}.pdf"
     name = re.sub(r"[^A-Za-z0-9._-]+", "_", name)
     return Response(pdf, mimetype="application/pdf",
