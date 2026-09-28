@@ -20,7 +20,8 @@ from .models import TAG_PALETTE, the_kita, AdminUser, Asset, Task, Family, Famil
 from .qr import login_url, qr_inline, qr_svg
 from .security import (RateLimited, check_and_record, clear, client_ip, dummy_password_check, is_limited, minutes,
                        password_fingerprint, record, safe_admin_path)
-from .settings import (COLORS, HEX, LOGO_MAX_BYTES, PRIVACY_FIELDS, PRIVACY_MAX, privacy, save_privacy, LOGO_TYPES, colors, delete_logo, detect_image_type,
+from .settings import (dashboard_config, save_dashboard_options, set_dashboard_token,
+                       COLORS, HEX, LOGO_MAX_BYTES, PRIVACY_FIELDS, PRIVACY_MAX, privacy, save_privacy, LOGO_TYPES, colors, delete_logo, detect_image_type,
                        logo_info, logo_url, mail_log_limit, reset_colors, save_mail_log_limit, save_colors, save_logo, save_thresholds, thresholds)
 from .utils import FormError, check_work_date, parse_date, parse_decimal, parse_hours
 
@@ -250,7 +251,7 @@ def dashboard():
     }
     from .tasks import free_summary
     return render_template("admin/dashboard.html", tags=tags, tag=tag, per_tag=per_tag, open_closings=pending_closings(),
-                           free=free_summary(kita_id, tag_id),
+                           free=free_summary(kita_id, tag_id), board_active=bool(dashboard_config()["token"]),
                            recent=recent, recent_sum=recent_sum, since=since, statuses=statuses, series=series, counts=counts,
                            per_kita=per_kita, totals=totals, worst=worst, kitas=Kita.query.order_by(Kita.name).all(),
                            kita=kita, years=years, year=year, cur_year=_current_year(kita_id),
@@ -976,6 +977,17 @@ def settings():
                     db.session.delete(t)
                     db.session.commit()
                     flash(f"Gruppe „{name}“ gelöscht. Die Familien selbst bleiben erhalten.", "ok")
+            elif action == "board_new":
+                import secrets as _secrets
+                set_dashboard_token(_secrets.token_urlsafe(32))
+                current_app.logger.info("Info-Dashboard-Link neu gesetzt durch %s", g.admin.username)
+                flash("Neuer Link für das Info-Dashboard erzeugt. Der bisherige Link ist ab sofort ungültig.", "ok")
+            elif action == "board_off":
+                set_dashboard_token(None)
+                flash("Info-Dashboard deaktiviert – der Link funktioniert nicht mehr.", "ok")
+            elif action == "board_save":
+                save_dashboard_options(request.form.get("board_note"), "1" in request.form.getlist("board_tasks"))
+                flash("Einstellungen für das Info-Dashboard gespeichert.", "ok")
             elif action == "logo_delete":
                 delete_logo()
                 flash("Logo entfernt.", "ok")
@@ -984,14 +996,15 @@ def settings():
         except FormError as e:
             db.session.rollback()
             flash(str(e), "error")
-        anchor = {"tag": "gruppen"}.get(action.split("_")[0], action.split("_")[0])
+        anchor = {"tag": "gruppen", "board": "dashboard"}.get(action.split("_")[0], action.split("_")[0])
         return redirect(url_for("admin.settings") + "#" + anchor)
     defaults = {"green": current_app.config["THRESHOLD_GREEN"], "yellow": current_app.config["THRESHOLD_YELLOW"],
                 "red": current_app.config["THRESHOLD_RED"]}
     return render_template("admin/settings.html", t=thresholds(), defaults=defaults, color_fields=COLORS,
                            current_colors=colors(), logo=logo_info(), privacy=privacy(),
                            privacy_fields=PRIVACY_FIELDS, privacy_max=PRIVACY_MAX,
-                           all_tags=Tag.query.order_by(Tag.name).all(), next_tag_color=_next_tag_color())
+                           all_tags=Tag.query.order_by(Tag.name).all(), next_tag_color=_next_tag_color(),
+                           board=dashboard_config())
 
 
 # ---------------------------------------------------------------- Mail

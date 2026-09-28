@@ -104,6 +104,38 @@
     </form>
   </div>
 
+  <div class="card" id="dashboard">
+    <h2>Info-Dashboard</h2>
+    <p class="small muted">Eine Webseite mit denselben Inhalten wie der PDF-Aushang – z.B. für einen Bildschirm im Eingang oder zum
+      Weitergeben an alle Eltern. Sie enthält keine Angaben zu einzelnen Familien und aktualisiert sich alle 5 Minuten.
+      Zugang nur über den geheimen Link; wird er neu gesetzt, funktioniert der alte nicht mehr.</p>
+    {% if board.token %}
+      {% set board_url = config.PUBLIC_BASE_URL ~ url_for('board.show', token=board.token) %}
+      <label>Link</label>
+      <div class="row" style="flex-wrap:nowrap">
+        <input type="text" value="{{ board_url }}" readonly onclick="this.select()">
+        <button type="button" class="sec sm" onclick="navigator.clipboard.writeText({{ board_url|tojson|forceescape }});this.textContent='kopiert ✓'">Kopieren</button>
+        <a class="btn sec sm" href="{{ url_for('board.show', token=board.token) }}" target="_blank" rel="noopener">Öffnen</a>
+      </div>
+      <form method="post" class="row" style="margin-top:.6rem">{{ m.csrf() }}
+        <button class="danger sm" name="action" value="board_new"
+                onclick="return confirm('Neuen Link erzeugen? Der bisherige Link funktioniert dann nicht mehr.')">Link neu setzen</button>
+        <button class="sec sm" name="action" value="board_off"
+                onclick="return confirm('Info-Dashboard deaktivieren?')">Deaktivieren</button>
+      </form>
+    {% else %}
+      <p><b>Nicht aktiv.</b></p>
+      <form method="post">{{ m.csrf() }}<button name="action" value="board_new">Info-Dashboard aktivieren (Link erzeugen)</button></form>
+    {% endif %}
+    <form method="post" style="margin-top:1rem">{{ m.csrf() }}
+      <label for="bn">Hinweistext auf dem Dashboard (optional)</label>
+      <textarea id="bn" name="board_note" maxlength="300" rows="2" placeholder="z.B. Nächste Gartenaktion am Samstag, 10 Uhr">{{ board.note }}</textarea>
+      <input type="hidden" name="board_tasks" value="0">
+      <label class="check"><input type="checkbox" name="board_tasks" value="1" {{ 'checked' if board.tasks }}> offene Tätigkeiten mit QR-Code anzeigen</label>
+      <p style="margin-bottom:0"><button class="sec" name="action" value="board_save">Speichern</button></p>
+    </form>
+  </div>
+
   <form method="post" class="card" id="privacy">
     {{ m.csrf() }}
     <h2>Datenschutzhinweise</h2>

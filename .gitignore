@@ -23,3 +23,6 @@ data/
 .idea/
 .DS_Store
 .pytest_cache/
+
+# wird beim Docker-Build heruntergeladen
+app/static/chart.umd.min.js

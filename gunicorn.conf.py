@@ -26,7 +26,7 @@ forwarded_allow_ips = "*"
 accesslog = "-"
 errorlog = "-"
 
-TOKEN_RE = re.compile(r"(/app/login/)[A-Za-z0-9_-]+")
+TOKEN_RE = re.compile(r"(/app/login/|/anzeige/)[A-Za-z0-9_-]+")
 
 
 class RedactingLogger(Logger):

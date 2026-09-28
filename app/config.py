@@ -84,6 +84,7 @@ class Config:
     LOGIN_FAILS_PER_USER = int(os.environ.get("LOGIN_FAILS_PER_USER", "20"))      # pro Benutzername / Stunde
     TOKEN_FAILS_PER_IP = int(os.environ.get("TOKEN_FAILS_PER_IP", "20"))          # ungültige QR-Codes / Stunde
     FAMILY_SUBMITS_PER_HOUR = int(os.environ.get("FAMILY_SUBMITS_PER_HOUR", "20"))
+    BOARD_REFRESH_SECONDS = int(os.environ.get("BOARD_REFRESH_SECONDS", "60"))  # Info-Dashboard neu laden
     TASK_MAX_BOOKED = int(os.environ.get("TASK_MAX_BOOKED", "5"))                # gleichzeitig übernommene Tätigkeiten
     TASK_ACTIONS_PER_HOUR = int(os.environ.get("TASK_ACTIONS_PER_HOUR", "30"))  # Übernehmen/Zurückgeben pro Familie
     FAMILY_MAX_PENDING = int(os.environ.get("FAMILY_MAX_PENDING", "50"))          # offene Einträge pro Familie

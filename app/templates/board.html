@@ -1,0 +1,166 @@
+{# SPDX-License-Identifier: GPL-2.0-only · Copyright (C) 2026 Sebastian Neu -#}<!doctype html>
+<html lang="de" class="board-html">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Elternstunden · {{ kita.name }}</title>
+  <link rel="icon" href="{{ logo_url() or url_for('static', filename='icon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {{ theme_css() }}
+</head>
+<body class="board">
+{% set col = colors() %}
+<div class="board-tv">
+  <header class="board-head">
+    {% if logo_url() %}<img src="{{ logo_url() }}" alt="Logo">{% endif %}
+    <div class="board-title">
+      <h1>Elternstunden · {{ kita.name }}</h1>
+      <div class="muted">{% if d.period %}Kita-Jahr {{ d.period.school_year }} ({{ d.period.label }}){% endif %}</div>
+    </div>
+    <div class="board-clock"><span id="clock">{{ now_local()|dt('%H:%M') }}</span>
+      <div class="muted small">Stand {{ now_local()|dt }}</div></div>
+  </header>
+
+  {% if not d.n %}
+  <div class="card"><p class="muted">Es sind noch keine Familien angelegt.</p></div>
+  {% else %}
+  <div class="board-main">
+    <div class="board-left">
+      <section class="board-status" style="background:{{ col[d.status] }}">
+        <div class="board-headline">{{ headline }}</div>
+        <div class="board-sub">{{ subline }}</div>
+        <div class="board-label">{{ STATUS[d.status][0] }}</div>
+      </section>
+
+      <section class="board-kpis">
+        <div class="kpi"><div class="v">{{ fmt_h(d.total) }}</div><div class="l">Stunden geleistet{{ ' (inkl. Übertrag)' if d.carry }}</div></div>
+        <div class="kpi"><div class="v">{{ fmt_h(d.soll_bisher) }}</div><div class="l">Plan bis heute</div></div>
+        <div class="kpi"><div class="v">{{ fmt_h(d.soll) }}</div><div class="l">Jahresziel</div></div>
+        <div class="kpi"><div class="v">{{ fmt_h(d.remaining) }}</div><div class="l">noch bis zum Jahresziel</div></div>
+      </section>
+
+      <section class="card board-card">
+        {% set frac = [1, d.total / d.soll]|min if d.soll else 1 %}
+        <div class="row"><h2 style="margin:0">Fortschritt zum Jahresziel</h2><span class="spacer"></span>
+          <b class="board-pct">{{ (frac * 100)|round|int }} % erreicht</b></div>
+        <div class="progress board-progress" aria-label="Fortschritt">
+          <div class="bar" style="width:{{ (frac * 100)|round(1) }}%"></div>
+          {% if d.soll %}<div class="mark" style="left:{{ ([1, d.soll_bisher / d.soll]|min * 100)|round(1) }}%"></div>{% endif %}
+        </div>
+        <div class="small muted">Balken = geleistet · Strich = Plan bis heute</div>
+      </section>
+
+      <section class="card board-card board-chart">
+        <h2>Verlauf im Kita-Jahr</h2>
+        <div class="board-chart-box"><canvas id="cum"></canvas></div>
+      </section>
+    </div>
+
+    <div class="board-right">
+      <section class="card board-card">
+        <h2>So stehen die Familien <span class="small muted">(ohne Namen)</span></h2>
+        <div class="board-dist">
+          {% for key in ['green', 'neutral', 'yellow', 'red'] if d.counts[key] %}
+          <div style="flex:{{ d.counts[key] }};background:{{ col[key] }}">{{ d.counts[key] }}</div>
+          {% endfor %}
+        </div>
+        <div class="legend board-legend">
+          {% for key in ['green', 'neutral', 'yellow', 'red'] %}<span class="pill {{ key }}">{{ STATUS[key][0] }}: {{ d.counts[key] }}</span>{% endfor %}
+        </div>
+        {% if d.free.count %}
+        <div class="board-free">Noch frei: {{ d.free.count }} Tätigkeit{{ 'en' if d.free.count != 1 }}{% if d.free.hours %} mit ca. {{ fmt_h(d.free.hours) }} Stunden{% endif %}</div>
+        {% endif %}
+        {% if note %}<div class="board-note pre">{{ note }}</div>{% endif %}
+      </section>
+
+      {% if tasks %}
+      <section class="card board-card board-taskpanel">
+        <div class="row"><h2 style="margin:0">Offene Tätigkeiten – QR-Code scannen und übernehmen</h2>
+          <span class="spacer"></span><span class="small muted" id="taskpage"></span></div>
+        <div class="board-tasks" id="tasks">
+          {% for t, qr in tasks %}
+          <div class="board-task" {% if t.tags %}style="border-left:.5rem solid {{ t.tags[0].color }}"{% endif %}>
+            <div class="board-task-text">
+              <h3>{{ t.title }}</h3>
+              <div class="meta">
+                {% if t.estimated_hours %}<span>ca. {{ t.estimated_hours|hours }} h</span>{% endif %}
+                {% if t.due_date %}<span>bis {{ t.due_date|d }}</span>{% endif %}
+                {% if t.tags %}<span class="tags">{% for tg in t.tags %}<span class="tag" style="background:{{ tg.color }};color:{{ tg.text_color }}">{{ tg.name }}</span>{% endfor %}</span>{% endif %}
+              </div>
+              {% if t.description %}<p>{{ t.description|truncate(110) }}</p>{% endif %}
+            </div>
+            <div class="board-qr">{{ qr }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <footer class="board-foot small muted">Jede Stunde zählt – vielen Dank für Ihre Unterstützung! Stunden tragen Sie mit Ihrem persönlichen
+    QR-Code in der Elternstunden-App ein.{% if kita.contact_email %} Fragen: {{ kita.contact_email }}.{% endif %}
+    Diese Anzeige enthält keine Angaben zu einzelnen Familien.</footer>
+</div>
+
+{% if d.n %}<script src="{{ url_for('static', filename='chart.umd.min.js') }}"></script>{% endif %}
+<script>
+(function () {
+  const REFRESH_MIN = {{ refresh }} * 1000;   // Daten zyklisch aktualisieren
+  const PAGE_MS = 12000;                      // Tätigkeiten weiterblättern
+  const tv = window.matchMedia('(min-width: 1200px)').matches;
+
+  // Uhr
+  const clock = document.getElementById('clock');
+  setInterval(() => { const d = new Date(); clock.textContent = d.toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'}); }, 10000);
+
+  {% if d.n %}
+  const S = {{ d.series|tojson }};
+  const COL = {{ col|tojson }};
+  if (window.Chart) {
+    const fs = tv ? Math.round(window.innerHeight / 75) : 12;
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    Chart.defaults.font.size = fs;
+    new Chart(document.getElementById('cum'), {
+      type: 'line',
+      data: {labels: S.labels, datasets: [
+        {label: 'Plan (kumuliert)', data: S.soll_cum, borderColor: COL.text + '80', borderDash: [8, 5], pointRadius: 0, borderWidth: 2},
+        {label: 'geleistet (kumuliert)', data: S.ist_cum, borderColor: COL.primary, backgroundColor: COL.primary + '1f',
+         fill: true, tension: .2, pointRadius: 4, borderWidth: 4}
+      ]},
+      options: {maintainAspectRatio: false, animation: false, plugins: {legend: {labels: {boxWidth: 18}}},
+                scales: {y: {beginAtZero: true, title: {display: true, text: 'Stunden'}}}}
+    });
+  }
+  {% endif %}
+
+  // Tätigkeiten seitenweise anzeigen (nur Bildschirmansicht; am Handy wird gescrollt)
+  let pages = 1;
+  const box = document.getElementById('tasks');
+  if (box && tv) {
+    const items = Array.from(box.children);
+    const perPage = 6;
+    pages = Math.ceil(items.length / perPage);
+    let page = 0;
+    const label = document.getElementById('taskpage');
+    const show = () => {
+      items.forEach((el, i) => el.style.display = Math.floor(i / perPage) === page ? '' : 'none');
+      label.textContent = pages > 1 ? `Seite ${page + 1} / ${pages}` : '';
+    };
+    show();
+    if (pages > 1) setInterval(() => { page = (page + 1) % pages; show(); }, PAGE_MS);
+  }
+
+  // Neu laden nach einem vollständigen Durchlauf, aber nur, wenn der Server erreichbar ist
+  const reloadMs = Math.max(REFRESH_MIN, pages * PAGE_MS);
+  setInterval(() => {
+    fetch(location.href, {method: 'HEAD', cache: 'no-store'})
+      .then(r => { if (r.ok || r.status === 404) location.reload(); })  // 404: Link wurde neu gesetzt
+      .catch(() => {});  // offline: letzte Anzeige stehen lassen
+  }, reloadMs);
+})();
+</script>
+</body>
+</html>

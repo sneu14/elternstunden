@@ -207,3 +207,69 @@ td.tags-col .tags { margin-top: 0; }
 .task:target { background: var(--primary-l); border-radius: 8px; padding: .8rem; margin: 0 -.8rem; }
 .pw-reset { position: relative; }
 .pw-reset > summary::-webkit-details-marker { display: none; }
+
+/* Info-Dashboard (öffentliche Anzeige) – optimiert für 1920×1080, darunter normale scrollbare Seite */
+body.board { margin: 0; }
+.board-tv { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.board-head { display: flex; align-items: center; gap: 1rem; }
+.board-head img { height: 64px; width: auto; max-width: 180px; object-fit: contain; }
+.board-title { flex: 1; min-width: 0; }
+.board-head h1 { margin: 0; color: var(--primary); font-size: 1.6rem; }
+.board-clock { text-align: right; font-size: 1.8rem; font-weight: 800; line-height: 1.1; }
+.board-main, .board-left, .board-right { display: flex; flex-direction: column; gap: 12px; }
+.board .card { margin: 0; }
+.board-status { color: #fff; border-radius: 16px; padding: 1rem; text-align: center; }
+.board-headline { font-size: 1.8rem; font-weight: 800; line-height: 1.15; }
+.board-sub { margin-top: .3rem; }
+.board-label { font-weight: 700; margin-top: .3rem; opacity: .95; }
+.board-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.board-kpis .kpi { text-align: center; }
+.board-pct { color: var(--primary); }
+.board-progress { height: 22px; margin: .6rem 0 .3rem; }
+.board-chart-box { position: relative; height: 260px; }
+.board-dist { display: flex; height: 40px; border-radius: 8px; overflow: hidden; }
+.board-dist div { display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; min-width: 2.2rem; }
+.board-legend { margin-top: .6rem; }
+.board-free { font-size: 1.2rem; font-weight: 800; color: var(--primary); margin-top: .8rem; }
+.board-note { background: var(--primary-l); border-left: 6px solid var(--primary); border-radius: 8px; padding: .7rem 1rem;
+              font-weight: 700; margin-top: .8rem; }
+.board-tasks { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: .6rem; }
+.board-task { display: flex; gap: .8rem; align-items: center; background: var(--bg); border-radius: 10px; padding: .7rem .9rem; min-height: 0; }
+.board-task-text { flex: 1; min-width: 0; }
+.board-task h3 { margin: 0 0 .2rem; font-size: 1.05rem; }
+.board-task .meta { display: flex; flex-wrap: wrap; gap: .3rem .7rem; font-size: .85rem; color: var(--primary); font-weight: 700; align-items: center; }
+.board-task p { margin: .3rem 0 0; color: var(--muted); font-size: .85rem; }
+.board-qr { width: 110px; flex: none; background: #fff; padding: 4px; border-radius: 6px; }
+.board-qr svg { width: 100%; height: auto; display: block; }
+.board-foot { text-align: center; }
+
+/* Bildschirmansicht: alles ohne Scrollen auf einer 16:9-Fläche; Größen skalieren mit der Bildschirmhöhe */
+@media (min-width: 1200px) {
+  html.board-html { font-size: 1.6vh; }                       /* 1080px Höhe -> ca. 17px */
+  body.board { height: 100vh; overflow: hidden; }
+  .board-tv { height: 100vh; box-sizing: border-box; padding: 1.8vh 1.6vw; gap: 1.6vh; }
+  .board-head img { height: 7vh; }
+  .board-head h1 { font-size: 2.4rem; }
+  .board-clock { font-size: 3rem; }
+  .board-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 1.6vw; }
+  .board-left { min-height: 0; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); gap: 1.6vh; }
+  .board-right { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 1.6vh; }
+  .board-headline { font-size: 2.6rem; }
+  .board-sub { font-size: 1.2rem; }
+  .board-kpis { grid-template-columns: repeat(4, 1fr); gap: 1.2vw; }
+  .board-kpis .kpi .v { font-size: 2.4rem; }
+  .board-progress { height: 2.4vh; }
+  .board-chart { display: flex; flex-direction: column; min-height: 0; }
+  .board-chart-box { flex: 1; height: auto; min-height: 0; }
+  .board-dist { height: 4.5vh; font-size: 1.3rem; }
+  .board-taskpanel { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .board-tasks { flex: 1; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 1.2vh 1vw; }
+  .board-task { overflow: hidden; }
+  .board-task h3 { font-size: 1.15rem; }
+  .board-qr { width: 12vh; }
+  .board-foot { font-size: .8rem; }
+}
+@media (max-width: 1199px) {
+  .board-head { flex-wrap: wrap; }
+  .board-clock { width: 100%; text-align: left; font-size: 1.1rem; display: flex; gap: .6rem; align-items: baseline; }
+}

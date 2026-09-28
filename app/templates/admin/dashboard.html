@@ -9,6 +9,7 @@
   {{ m.year_filter(years, year, cur_year) }}
   {{ m.kita_filter(kitas, kita, 'admin.dashboard') }}
   {{ m.tag_filter(tags, tag) }}
+  <a class="btn sec" href="{{ url_for('admin.settings') }}#dashboard" title="Stand der Kita als Webseite (Link für Bildschirm/Eltern)">Info-Dashboard{{ ' ✓' if board_active }}</a>
   <details class="poster-menu">
     <summary class="btn sec">PDF-Aushang</summary>
     <form method="get" action="{{ url_for('admin.poster_pdf') }}" target="_blank" class="card poster-form">

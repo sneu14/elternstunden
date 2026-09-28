@@ -63,6 +63,13 @@ def _headline(d):
     return f"Uns fehlen noch {fmt_h(-d['diff'])} Stunden zum Plan."
 
 
+def summary_subline(d):
+    if d["soll_bisher"]:
+        pct = round(100 * d["total"] / d["soll_bisher"])
+        return f"{fmt_h(d['total'])} von {fmt_h(d['soll_bisher'])} geplanten Stunden bis heute geleistet ({pct} %)"
+    return "Der Plan zählt ab dem ersten abgeschlossenen Monat – jede Stunde bringt Vorsprung."
+
+
 def _text(c, x, y, txt, size=10, font="Helvetica", color=None, align="left"):
     c.setFont(font, size)
     c.setFillColor(color or HexColor(colors()["text"]))
@@ -157,11 +164,7 @@ def _page(c, kita, d, note, contact):
     inner = W - 2 * M - 10 * mm
     head = _headline(d)
     _text(c, W / 2, y - 14 * mm, head, _fit(c, head, "Helvetica-Bold", 22, inner), "Helvetica-Bold", white, "center")
-    if d["soll_bisher"]:
-        pct = round(100 * d["total"] / d["soll_bisher"])
-        sub = f"{fmt_h(d['total'])} von {fmt_h(d['soll_bisher'])} geplanten Stunden bis heute geleistet ({pct} %)"
-    else:
-        sub = "Der Plan zählt ab dem ersten abgeschlossenen Monat – jede Stunde bringt Vorsprung."
+    sub = summary_subline(d)
     _text(c, W / 2, y - 23 * mm, sub, _fit(c, sub, "Helvetica", 12, inner), "Helvetica", white, "center")
     _text(c, W / 2, y - 29.5 * mm, STATUS[d["status"]][0], 10, "Helvetica-Bold", white, "center")
     y -= box_h + 8 * mm

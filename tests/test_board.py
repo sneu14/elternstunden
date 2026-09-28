@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Sebastian Neu
+"""Info-Dashboard: Zugang per Link, gleiche Inhalte wie der Aushang, keine Familiendaten."""
+import re
+from datetime import date
+
+from app.models import Tag, Task, WorkEntry, db
+from app.settings import dashboard_config
+from conftest import flashes
+
+
+def activate(admin):
+    admin.post("/admin/einstellungen", data={"action": "board_new"})
+    h = admin.get("/admin/einstellungen").data.decode()
+    return re.search(r'href="(/anzeige/[A-Za-z0-9_-]+)"', h).group(1)
+
+
+def anon(app, ip="10.9.0.1"):
+    c = app.test_client()
+    c.environ_base["HTTP_X_FORWARDED_FOR"] = ip
+    return c
+
+
+def test_inactive_by_default(app, admin):
+    with app.app_context():
+        assert dashboard_config()["token"] is None
+    assert "Nicht aktiv" in admin.get("/admin/einstellungen").data.decode()
+    assert anon(app).get("/anzeige/" + "A" * 43).status_code == 404
+
+
+def test_link_shows_same_content_as_poster(app, admin):
+    with app.app_context():
+        db.session.add_all([WorkEntry(family_id=1, work_date=date.today(), hours=3, description="x", status="approved"),
+                            Task(title="Sandkasten auffüllen", estimated_hours=2, tags=[Tag(name="Garten", color="#43a047")])])
+        db.session.commit()
+    url = activate(admin)
+    r = anon(app).get(url)
+    h = r.data.decode()
+    assert r.status_code == 200 and r.headers["Cache-Control"] == "no-store"
+    for s in ["Elternstunden · Sonnenschein", "Stunden geleistet", "Plan bis heute", "Jahresziel", "Fortschritt zum Jahresziel",
+              "So stehen die Familien", "Noch frei: 1 Tätigkeit mit ca. 2 Stunden", "Sandkasten auffüllen", ">Garten</span>",
+              "<svg", "keine Angaben zu einzelnen Familien", 'id="cum"']:
+        assert s in h, s
+    assert "Müller" not in h and "Schmidt" not in h and "m@x.de" not in h
+    assert anon(app).head(url).status_code == 200  # für die zyklische Aktualisierung
+
+
+def test_reset_and_deactivate(app, admin):
+    old = activate(admin)
+    r = admin.post("/admin/einstellungen", data={"action": "board_new"}, follow_redirects=True)
+    assert any("bisherige Link ist ab sofort ungültig" in f for f in flashes(r))
+    new = re.search(r'href="(/anzeige/[A-Za-z0-9_-]+)"', r.data.decode()).group(1)
+    assert new != old
+    assert anon(app).get(old).status_code == 404 and anon(app).get(new).status_code == 200
+    admin.post("/admin/einstellungen", data={"action": "board_off"})
+    assert anon(app).get(new).status_code == 404
+
+
+def test_options_note_and_tasks_toggle(app, admin):
+    with app.app_context():
+        db.session.add(Task(title="Laternen basteln"))
+        db.session.commit()
+    url = activate(admin)
+    admin.post("/admin/einstellungen", data={"action": "board_save", "board_note": "Gartenaktion Samstag",
+                                             "board_tasks": ["0"]})  # Häkchen aus
+    h = anon(app).get(url).data.decode()
+    assert "Gartenaktion Samstag" in h and "Laternen basteln" not in h
+    admin.post("/admin/einstellungen", data={"action": "board_save", "board_note": "", "board_tasks": ["0", "1"]})
+    assert "Laternen basteln" in anon(app).get(url).data.decode()
+
+
+def test_invalid_links_rate_limited(app, admin):
+    url = activate(admin)
+    c = anon(app, "10.9.9.9")
+    for i in range(20):
+        c.get(f"/anzeige/{'B' * 40}{i:03d}")
+    assert c.get(url).status_code == 429  # auch der richtige Link, bis die Sperre abläuft
+    assert anon(app, "10.9.9.8").get(url).status_code == 200
+
+
+def test_task_worker_cannot_manage_board(app, admin):
+    from app.models import AdminUser
+    with app.app_context():
+        u = AdminUser(username="helfer")
+        u.set_password("helfer-passwort")
+        u.role = "tasks"
+        db.session.add(u)
+        db.session.commit()
+    w = anon(app, "10.1.1.1")
+    w.post("/admin/login", data={"username": "helfer", "password": "helfer-passwort"})
+    assert w.post("/admin/einstellungen", data={"action": "board_new"}).status_code == 403
+
+
+def test_dashboard_link_in_overview(admin):
+    assert "Info-Dashboard" in admin.get("/admin/").data.decode()

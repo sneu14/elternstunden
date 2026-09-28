@@ -95,7 +95,10 @@ def create_app(config=Config):
     app.jinja_env.filters["d"] = fmt_date
     app.jinja_env.filters["euro"] = fmt_euro
     app.jinja_env.filters["todate"] = lambda s: date.fromisoformat(s) if s else None
-    from .utils import to_local
+    from .utils import now_local, to_local
+    app.jinja_env.globals["now_local"] = now_local
+    from .calc import STATUS as _STATUS
+    app.jinja_env.globals["STATUS"] = _STATUS
     from .security import safe_admin_path
     app.jinja_env.globals["safe_back"] = lambda url, default: safe_admin_path(url) or default
     app.jinja_env.filters["dt"] = lambda v, fmt="%d.%m.%Y %H:%M": to_local(v).strftime(fmt) if v else ""
@@ -106,6 +109,8 @@ def create_app(config=Config):
     from .family import bp as family_bp
     app.register_blueprint(admin_bp)
     app.register_blueprint(family_bp)
+    from .board import bp as board_bp
+    app.register_blueprint(board_bp)
 
     from . import cli
     cli.register(app)

@@ -202,3 +202,23 @@ def save_privacy(values):
         db.session.merge(Setting(key="PRIVACY_" + k, value=v))
     db.session.merge(Setting(key="PRIVACY_updated", value=date.today().isoformat()))
     db.session.commit()
+
+
+# ---------------------------------------------------------------- Info-Dashboard (öffentliche Anzeige per Link)
+
+def dashboard_config():
+    stored = _stored("DASHBOARD_")
+    return {"token": stored.get("TOKEN") or None, "note": stored.get("NOTE") or "",
+            "tasks": stored.get("TASKS", "1") == "1"}
+
+
+def set_dashboard_token(token):
+    """Neuen Link-Code setzen (alter Link wird ungültig) oder mit None deaktivieren."""
+    db.session.merge(Setting(key="DASHBOARD_TOKEN", value=token or ""))
+    db.session.commit()
+
+
+def save_dashboard_options(note, tasks):
+    db.session.merge(Setting(key="DASHBOARD_NOTE", value=(note or "").strip()[:300]))
+    db.session.merge(Setting(key="DASHBOARD_TASKS", value="1" if tasks else "0"))
+    db.session.commit()
