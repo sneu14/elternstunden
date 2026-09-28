@@ -116,3 +116,22 @@ def test_poster_form_not_restored_by_browser_and_logged(app, admin, caplog):
     with caplog.at_level(logging.INFO):
         admin.get("/admin/aushang.pdf?taetigkeiten=0&taetigkeiten=1")
     assert any("Aushang erstellt" in r.getMessage() and "Tätigkeiten angehängt=True" in r.getMessage() for r in caplog.records)
+
+
+def test_poster_tasks_as_tear_off_strips(app, admin):
+    from app.models import Task
+    with app.app_context():
+        for i in range(8):  # mehr als auf eine Seite passen -> Seitenumbruch mit eigenen Schnittlinien
+            db.session.add(Task(title=f"Aufgabe {i + 1}", estimated_hours=1))
+        db.session.commit()
+    pdf = admin.get("/admin/aushang.pdf").data
+    reader = pypdf.PdfReader(io.BytesIO(pdf))
+    assert len(reader.pages) == 3
+    for page in reader.pages[1:]:
+        text = page.extract_text()
+        assert "Tätigkeit abreißen und QR-Code scannen" in text             # Beschriftung der Leiste
+        assert "bis zur gepunkteten Linie einschneiden" in text             # Anleitung
+        content = page.get_contents().get_data().decode("latin-1")
+        assert "[4 3] 0 d" in content and "[1 2.5] 0 d" in content          # gestrichelte / gepunktete Linien
+    text = "\n".join(p.extract_text() for p in reader.pages)
+    assert all(f"Aufgabe {i + 1}" in text for i in range(8))
