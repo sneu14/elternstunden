@@ -12,7 +12,7 @@
     <label>Familie *</label>
     <select name="family_id" required autofocus>
       <option value="">– bitte wählen –</option>
-      {% for f in families %}<option value="{{ f.id }}" {{ 'selected' if e.family_id == f.id }}>{{ f.name }}{% if f.children %} ({{ f.children }}){% endif %} – {{ f.kita.name }}</option>{% endfor %}
+      {% for f in families %}<option value="{{ f.id }}" {{ 'selected' if e.family_id == f.id }}>{{ f.name }}{% if f.children %} ({{ f.children }}){% endif %}{% if multiple_kitas %} – {{ f.kita.name }}{% endif %}</option>{% endfor %}
     </select>
   {% else %}
     <p><b>{{ e.family.name }}</b> {{ m.tags(e.family) }} · <span class="pill {{ e.status }}">{{ e.status_label }}</span></p>

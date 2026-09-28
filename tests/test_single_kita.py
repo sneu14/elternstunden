@@ -46,3 +46,8 @@ def test_hint_when_existing_install_has_several_kitas(app, admin):
         db.session.commit()
     h = admin.get("/admin/").data.decode()
     assert "Diese Installation enthält mehrere Kitas" in h
+
+
+def test_entry_form_without_kita_name(app, admin):
+    h = admin.get("/admin/eintraege/neu").data.decode()
+    assert ">Müller</option>" in h and "– Sonnenschein" not in h
