@@ -89,7 +89,7 @@
       <div class="body">
         <div>{{ e.description }}</div>
         <div class="small muted">{{ e.work_date|d }}{% if e.person %} · {{ e.person }}{% endif %}</div>
-        {% if e.review_note %}<div class="small" style="color:var(--red)">{{ e.review_note }}</div>{% endif %}
+        {% if e.review_note %}<div class="small" style="color:var(--red)">Grund der Ablehnung: {{ e.review_note }}</div>{% endif %}
       </div>
       <div class="right">
         <span class="pill {{ e.status }}">{{ e.status_label }}</span>

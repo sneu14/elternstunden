@@ -60,6 +60,31 @@
   {% endif %}
 {%- endmacro %}
 
+{# Ablehnen mit (optionalem) Grund – der Grund wird der Familie in der App und in der Monats-Mail angezeigt #}
+{% macro reject_button(e, back) -%}
+  <details class="pw-reset" style="display:inline-block;text-align:left">
+    <summary class="btn danger sm" style="list-style:none" title="Ablehnen">✗</summary>
+    <form method="post" action="{{ url_for('admin.entry_status', eid=e.id) }}" class="card reject-pop">
+      {{ csrf() }}<input type="hidden" name="back" value="{{ back }}">
+      <label style="margin-top:0" for="note-{{ e.id }}">Grund der Ablehnung (optional)</label>
+      <input id="note-{{ e.id }}" type="text" name="note" maxlength="255" list="reject-reasons" autocomplete="off"
+             placeholder="z.B. Doppelt eingetragen">
+      <p class="small muted" style="margin:.3rem 0">Die Familie sieht den Grund in der App und in der Monats-Mail.</p>
+      <button class="danger sm" name="action" value="reject">Ablehnen</button>
+    </form>
+  </details>
+{%- endmacro %}
+
+{% macro reject_reasons() -%}
+  <datalist id="reject-reasons">
+    <option value="Doppelt eingetragen">
+    <option value="Bereits von der Kita erfasst">
+    <option value="Datum oder Stunden bitte prüfen und neu eintragen">
+    <option value="Keine Elternarbeit im Sinne der Kita">
+    <option value="Tätigkeit wurde nicht durchgeführt">
+  </datalist>
+{%- endmacro %}
+
 {% macro legend() -%}
   {% set t = thresholds() %}
   <div class="legend">

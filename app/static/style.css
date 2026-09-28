@@ -317,3 +317,7 @@ body.board { margin: 0; }
 .board-offline { background: var(--red); color: #fff; border-radius: 10px; padding: .7rem 1rem; font-weight: 700;
                  box-shadow: 0 4px 16px rgba(0,0,0,.2); }
 .board-offline[hidden] { display: none !important; }
+
+/* Ablehnen mit Grund */
+.reject-pop { position: absolute; right: 0; z-index: 6; width: 320px; margin-top: .3rem; box-shadow: 0 6px 24px rgba(0,0,0,.15); }
+.bulk-actions { margin-top: .5rem; }

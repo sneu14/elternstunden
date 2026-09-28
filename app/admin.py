@@ -616,8 +616,8 @@ def _review(entries, status, note=None):
         e.status = status
         e.reviewed_at = utcnow()
         e.reviewed_by = g.admin.username
-        if note is not None:
-            e.review_note = note[:255] or None
+        # Grund nur bei Ablehnung; bei Freigabe/Zurücksetzen alten Grund entfernen
+        e.review_note = ((note or "").strip()[:255] or None) if status == WorkEntry.REJECTED else None
     db.session.commit()
 
 
@@ -645,7 +645,8 @@ def entry_status(eid):
     if not status:
         abort(400)
     _review([e], status, request.form.get("note", "").strip() if action == "reject" else None)
-    flash(f"Eintrag von {e.family.name} ({fmt_hours(e.hours)} h): {e.status_label}.", "ok")
+    flash(f"Eintrag von {e.family.name} ({fmt_hours(e.hours)} h): {e.status_label}"
+          + (f" – Grund: {e.review_note}" if e.review_note else "") + ".", "ok")
     return _back(url_for("admin.approvals"))
 
 
@@ -659,8 +660,10 @@ def approvals_bulk():
         flash("Keine Einträge ausgewählt.", "error")
         return _back(url_for("admin.approvals"))
     entries = WorkEntry.query.filter(WorkEntry.id.in_(ids), WorkEntry.status == WorkEntry.PENDING).all()
-    _review(entries, status)
-    flash(f"{len(entries)} Einträge {'freigegeben' if status == WorkEntry.APPROVED else 'abgelehnt'}.", "ok")
+    _review(entries, status, request.form.get("note") if status == WorkEntry.REJECTED else None)
+    note = entries[0].review_note if entries and status == WorkEntry.REJECTED else None
+    flash(f"{len(entries)} Einträge {'freigegeben' if status == WorkEntry.APPROVED else 'abgelehnt'}"
+          + (f" – Grund: {note}" if note else "") + ".", "ok")
     return _back(url_for("admin.approvals"))
 
 

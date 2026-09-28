@@ -22,7 +22,7 @@
     {% for e in entries %}
     <tr>
       <td><input class="sel" type="checkbox" name="ids" value="{{ e.id }}" form="bulk"></td>
-      <td><a href="{{ url_for('admin.family', fid=e.family.id) }}">{{ e.family.name }}</a><div class="small muted">{{ e.family.kita.name }}</div></td>
+      <td><a href="{{ url_for('admin.family', fid=e.family.id) }}">{{ e.family.name }}</a>{% if multiple_kitas %}<div class="small muted">{{ e.family.kita.name }}</div>{% endif %}</td>
       {{ m.tags_td(e.family) }}
       <td class="nowrap">{{ e.work_date|d }}</td>
       <td class="num"><b>{{ e.hours|hours }}</b></td>
@@ -33,14 +33,7 @@
           <input type="hidden" name="back" value="{{ back }}">
           <button class="ok sm" name="action" value="approve">✓ Freigeben</button>
         </form>
-        <details style="display:inline-block">
-          <summary class="btn danger sm" style="list-style:none">✗</summary>
-          <form method="post" action="{{ url_for('admin.entry_status', eid=e.id) }}" style="margin-top:.3rem">{{ m.csrf() }}
-            <input type="hidden" name="back" value="{{ back }}">
-            <input type="text" name="note" placeholder="Grund (optional)">
-            <button class="danger sm" name="action" value="reject">Ablehnen</button>
-          </form>
-        </details>
+        {{ m.reject_button(e, back) }}
         <a class="btn sec sm" href="{{ url_for('admin.entry_edit', eid=e.id, back=back) }}" title="bearbeiten">✎</a>
       </td>
     </tr>
@@ -50,8 +43,11 @@
   </table></div>
 </div>
 {% if entries %}
-<div class="row">
+<div class="row bulk-actions">
   <button class="ok" form="bulk" name="action" value="approve">Ausgewählte freigeben</button>
+  <span class="spacer"></span>
+  <input form="bulk" type="text" name="note" maxlength="255" list="reject-reasons" autocomplete="off"
+         placeholder="Grund für die Ablehnung (optional)" aria-label="Grund für die Ablehnung" style="max-width:380px">
   <button class="danger" form="bulk" name="action" value="reject" onclick="return confirm('Ausgewählte ablehnen?')">Ausgewählte ablehnen</button>
 </div>
 {% endif %}
@@ -62,11 +58,13 @@
   <div class="table-wrap"><table class="small">
     {% for e in recent %}
     <tr><td>{{ e.reviewed_at|dt('%d.%m.%y') }}</td><td>{{ e.family.name }}</td>{{ m.tags_td(e.family) }}<td class="num">{{ e.hours|hours }}</td>
-      <td>{{ e.description }}</td><td>{{ m.entry_pill(e) }}</td><td class="muted">{{ e.reviewed_by or '' }}</td>
+      <td>{{ e.description }}{% if e.review_note %}<div style="color:var(--red)">Grund: {{ e.review_note }}</div>{% endif %}</td>
+      <td>{{ m.entry_pill(e) }}</td><td class="muted">{{ e.reviewed_by or '' }}</td>
       <td class="right"><form class="inline" method="post" action="{{ url_for('admin.entry_status', eid=e.id) }}">{{ m.csrf() }}
         <input type="hidden" name="back" value="{{ back }}"><button class="sec sm" name="action" value="reset">rückgängig</button></form></td></tr>
     {% endfor %}
   </table></div>
 </div>
 {% endif %}
+{{ m.reject_reasons() }}
 {% endblock %}

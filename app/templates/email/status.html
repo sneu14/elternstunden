@@ -51,7 +51,7 @@
       {% for e in entries %}
       <tr style="border-bottom:1px solid #eef0f3">
         <td style="white-space:nowrap;color:#6b7785">{{ e.work_date|d }}</td>
-        <td>{{ e.description }}</td>
+        <td>{{ e.description }}{% if e.status == 'rejected' and e.review_note %}<br><span style="color:{{ c.red }};font-size:12px">Grund der Ablehnung: {{ e.review_note }}</span>{% endif %}</td>
         <td align="right" style="white-space:nowrap"><b>{{ e.hours|hours }} h</b></td>
         <td align="right" style="white-space:nowrap;color:{{ c.green if e.status == 'approved' else (c.red if e.status == 'rejected' else c.primary) }}">{{ e.status_label }}</td>
       </tr>

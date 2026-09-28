@@ -129,7 +129,7 @@
       <td class="nowrap">{{ e.work_date|d }}</td>
       <td class="num"><b>{{ e.hours|hours }}</b></td>
       <td>{{ e.description }}{% if e.person %}<div class="small muted">{{ e.person }}</div>{% endif %}
-          {% if e.review_note %}<div class="small" style="color:var(--red)">{{ e.review_note }}</div>{% endif %}</td>
+          {% if e.review_note %}<div class="small" style="color:var(--red)">Grund: {{ e.review_note }}</div>{% endif %}</td>
       <td class="small muted hide-sm">{{ {'family': 'Eltern', 'import': 'CSV-Import'}.get(e.source, 'Admin') }}, {{ e.created_at|dt('%d.%m.%y') }}
           {% if e.reviewed_by %}<br>geprüft: {{ e.reviewed_by }}{% endif %}</td>
       <td>{{ m.entry_pill(e) }}</td>
@@ -138,8 +138,8 @@
           <form class="inline" method="post" action="{{ url_for('admin.entry_status', eid=e.id) }}">{{ m.csrf() }}
             <input type="hidden" name="back" value="{{ request.full_path }}">
             <button class="ok sm" name="action" value="approve" title="Freigeben">✓</button>
-            <button class="danger sm" name="action" value="reject" title="Ablehnen">✗</button>
           </form>
+          {{ m.reject_button(e, request.full_path) }}
         {% elif e.status == 'rejected' %}
           <form class="inline" method="post" action="{{ url_for('admin.entry_status', eid=e.id) }}">{{ m.csrf() }}
             <input type="hidden" name="back" value="{{ request.full_path }}">
@@ -154,4 +154,5 @@
     {% endfor %}
   </table></div>
 </div>
+{{ m.reject_reasons() }}
 {% endblock %}
