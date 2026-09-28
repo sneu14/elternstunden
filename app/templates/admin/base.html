@@ -7,6 +7,7 @@
   <link rel="icon" href="{{ logo_url() or url_for('static', filename='icon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   {{ theme_css() }}
+  <script src="{{ url_for('static', filename='family-picker.js') }}" defer></script>
   {% block head %}{% endblock %}
 </head>
 <body>

@@ -194,3 +194,24 @@ def test_group_settings_layout(app, admin):
     assert f'<input form="tag-{tid}" type="text" name="tag_name" value="Garten"' in h
     assert f'<input form="tag-{tid}" type="text" name="tag_description" value="Beete"' in h
     assert 'id="tag-new"' in h and '<input form="tag-new" type="text" name="tag_name"' in h
+
+
+def test_family_picker_data(app, admin):
+    """Familienauswahl im Dialog "Stunden erfassen" bekommt Namen, Kinder und Gruppenfarben – sicher kodiert."""
+    import json
+    import html as _html
+    with app.app_context():
+        fam = db.session.get(Family, 1)
+        fam.children = "Lina"
+        fam.tags.append(Tag(name='A"b<c>', color="#43a047"))
+        db.session.commit()
+    h = admin.get("/admin/eintraege/neu").data.decode()
+    assert 'class="family-picker"' in h and "family-picker.js" in h
+    m = re.search(r'data-name="Müller" data-sub="Lina" data-tags="([^"]*)"', h)
+    assert m, "data-Attribute fehlen"
+    tags = json.loads(_html.unescape(m.group(1)))
+    assert tags == [{"n": 'A"b<c>', "c": "#43a047", "t": "#ffffff"}]
+    assert '<c>' not in m.group(1)  # im HTML maskiert
+    # Tätigkeits-Formular: optionale Auswahl mit "keine"
+    h = admin.get("/admin/taetigkeiten/neu").data.decode()
+    assert '<select id="fam" name="family_id" class="family-picker"' in h and "– keine" in h

@@ -10,9 +10,11 @@
   <input type="hidden" name="back" value="{{ safe_back(request.args.get('back'), '') }}">
   {% if families is not none %}
     <label>Familie *</label>
-    <select name="family_id" required autofocus>
+    <select name="family_id" id="family_id" class="family-picker" required aria-label="Familie">
       <option value="">– bitte wählen –</option>
-      {% for f in families %}<option value="{{ f.id }}" {{ 'selected' if e.family_id == f.id }}>{{ f.name }}{% if f.children %} ({{ f.children }}){% endif %}{% if multiple_kitas %} – {{ f.kita.name }}{% endif %}</option>{% endfor %}
+      {% for f in families %}<option value="{{ f.id }}" {{ 'selected' if e.family_id == f.id }}
+        data-name="{{ f.name }}{% if multiple_kitas %} – {{ f.kita.name }}{% endif %}" data-sub="{{ f.children or '' }}" data-tags="{{ f|tags_json }}"
+        >{{ f.name }}{% if f.children %} ({{ f.children }}){% endif %}{% if multiple_kitas %} – {{ f.kita.name }}{% endif %}</option>{% endfor %}
     </select>
   {% else %}
     <p><b>{{ e.family.name }}</b> {{ m.tags(e.family) }} · <span class="pill {{ e.status }}">{{ e.status_label }}</span></p>

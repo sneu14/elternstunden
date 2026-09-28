@@ -30,9 +30,11 @@
   </div>
   {% if t.status != 'done' %}
   <label for="fam">Direkt einer Familie zuordnen (optional)</label>
-  <select id="fam" name="family_id">
+  <select id="fam" name="family_id" class="family-picker" aria-label="Familie">
     <option value="">– keine, Familien können sie in der App übernehmen –</option>
-    {% for fa in families %}<option value="{{ fa.id }}" {{ 'selected' if t.family_id == fa.id }}>{{ fa.name }}{% if fa.children and g.admin.is_full_admin %} ({{ fa.children }}){% endif %}{% if kitas|length > 1 %} – {{ fa.kita.name }}{% endif %}</option>{% endfor %}
+    {% for fa in families %}<option value="{{ fa.id }}" {{ 'selected' if t.family_id == fa.id }}
+      data-name="{{ fa.name }}" data-sub="{{ fa.children if fa.children and g.admin.is_full_admin else '' }}" data-tags="{{ fa|tags_json }}"
+      >{{ fa.name }}{% if fa.children and g.admin.is_full_admin %} ({{ fa.children }}){% endif %}{% if kitas|length > 1 %} – {{ fa.kita.name }}{% endif %}</option>{% endfor %}
     {% if t.family and not t.family.active %}<option value="{{ t.family.id }}" selected>{{ t.family.name }} (inaktiv)</option>{% endif %}
   </select>
   <p class="small muted" style="margin:.2rem 0 0">Mit Zuordnung gilt die Tätigkeit als übernommen: andere Familien sehen sie nicht,

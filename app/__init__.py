@@ -94,6 +94,10 @@ def create_app(config=Config):
     app.jinja_env.filters["hours"] = fmt_hours
     app.jinja_env.filters["d"] = fmt_date
     app.jinja_env.filters["euro"] = fmt_euro
+    import json as _json
+    # Gruppen einer Familie als JSON für data-Attribute (Familienauswahl mit Farben)
+    app.jinja_env.filters["tags_json"] = lambda f: _json.dumps(
+        [{"n": t.name, "c": t.color, "t": t.text_color} for t in (f.tags if f else [])], ensure_ascii=False)
     app.jinja_env.filters["todate"] = lambda s: date.fromisoformat(s) if s else None
     from .utils import now_local, to_local
     app.jinja_env.globals["now_local"] = now_local
