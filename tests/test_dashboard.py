@@ -143,3 +143,30 @@ def test_cumulative_soll_matches_kpi_difference(app, admin):
     assert series["soll_cum"][-1] > series["soll_cum"][i]            # danach der volle Plan
     h = admin.get("/admin/").data.decode()
     assert json.loads(re.search(r"const S = (\{.*?\});", h).group(1))["current"] == i
+
+
+def test_forecast_extrapolates_to_year_end(app, admin):
+    import json
+    import re
+
+    from app.calc import FORECAST_MIN_DAYS, compute_statuses, monthly_series
+    from app.models import Family
+    with app.app_context():
+        db.session.add(WorkEntry(family_id=1, work_date=date(2025, 9, 20), hours=6, description="a", status="approved"))
+        db.session.commit()
+        fams = Family.query.order_by(Family.id).all()
+        ref = date(2025, 10, 30)  # 60 Tage seit 1.9. (einschließlich heute)
+        s = monthly_series(compute_statuses(fams, ref=ref, start_year=2025), ref=ref, net=True)
+        assert s["forecast"] == round(6 / 60 * 365, 2)                      # bisheriges Tempo bis Jahresende
+        assert s["forecast_pct"] == round(100 * s["forecast"] / s["soll_cum"][-1])
+        i = s["current"]
+        assert s["proj"][:i] == [None] * i and s["proj"][i] == s["ist_cum"][i] == 6
+        assert s["proj"][-1] == s["forecast"]
+        # zu früh im Jahr: keine Hochrechnung
+        early = date(2025, 9, FORECAST_MIN_DAYS - 1)
+        s = monthly_series(compute_statuses(fams, ref=early, start_year=2025), ref=early, net=True)
+        assert s["forecast"] is None and not any(s["proj"])
+    h = admin.get("/admin/").data.decode()
+    series = json.loads(re.search(r"const S = (\{.*?\});", h).group(1))
+    if series["forecast_pct"] is not None:
+        assert f'{series["forecast_pct"]} %</div>' in h and "des Jahressolls bis Jahresende erreichbar" in h

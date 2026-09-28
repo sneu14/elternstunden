@@ -42,6 +42,9 @@
   <div class="kpi"><div class="v">{{ totals.soll_bisher_netto|hours }}</div><div class="l">Soll bis heute{{ ' (abzgl. Übertrag)' if totals.uebertrag }}</div></div>
   <div class="kpi"><div class="v">{{ totals.soll_netto|hours }}</div><div class="l">{{ 'Jahressoll abzgl. Übertrag' if totals.uebertrag else 'Jahressoll gesamt' }}</div></div>
   <div class="kpi"><div class="v" style="color:{{ 'var(--green)' if totals.ist >= totals.soll_bisher_netto else 'var(--red)' }}">{{ (totals.ist - totals.soll_bisher_netto)|hours(sign=true) }}</div><div class="l">Differenz zum Soll</div></div>
+  {% if series.forecast_pct is not none %}<div class="kpi" title="Bisheriges Tempo bis zum Ende des Kita-Jahres fortgeschrieben">
+    <div class="v" style="color:{{ 'var(--green)' if series.forecast_pct >= 100 else 'var(--red)' }}">{{ series.forecast_pct }} %</div>
+    <div class="l">des Jahressolls bis Jahresende erreichbar (Hochrechnung: {{ series.forecast|hours }} h)</div></div>{% endif %}
   {% if totals.uebertrag %}<div class="kpi"><div class="v">{{ totals.uebertrag|hours }}</div><div class="l">Übertrag aus dem Vorjahr
     (Jahressoll ohne Abzug: {{ totals.soll|hours }} h)</div></div>{% endif %}
   <a class="kpi" href="{{ url_for('admin.families', sort='rueckstand') }}"><div class="v">{{ totals.betrag|euro }}</div><div class="l">Beträge nach bisherigem Stand</div></a>
@@ -166,7 +169,9 @@ new Chart(document.getElementById('cum'), {
   data: {labels: S.labels, datasets: [
     {label: 'Soll (kumuliert)', data: S.soll_cum, borderColor: SOLL, borderDash: [6, 4], pointRadius: 0, tension: 0},
     {label: 'Ist (kumuliert)', data: S.ist_cum,
-     borderColor: COL.primary, backgroundColor: COL.primary + '1f', fill: true, tension: .2}
+     borderColor: COL.primary, backgroundColor: COL.primary + '1f', fill: true, tension: .2},
+    ...(S.forecast !== null ? [{label: 'Hochrechnung', data: S.proj, borderColor: COL.primary, borderDash: [3, 3],
+                                pointRadius: 0, borderWidth: 2, tension: 0}] : [])
   ]},
   options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
             plugins: {tooltip: tip}, scales: {y: {beginAtZero: true, title: {display: true, text: 'Stunden'}}}}

@@ -364,8 +364,34 @@ def monthly_series(statuses, ref=None, net=False):
         soll_cum.append(round(cs_done if m <= cutoff else cs, 2))
         # Ist-Kurve nur bis zum aktuellen Monat zeichnen
         ist_cum.append(round(ci, 2) if m <= cutoff else None)
-    return {"labels": labels, "soll": soll, "ist": ist, "soll_cum": soll_cum, "ist_cum": ist_cum,
-            "carry": carry, "carry_cum": carry_cum, "carry_total": carry_total, "current": current}
+    out = {"labels": labels, "soll": soll, "ist": ist, "soll_cum": soll_cum, "ist_cum": ist_cum,
+           "carry": carry, "carry_cum": carry_cum, "carry_total": carry_total, "current": current,
+           "proj": [None] * len(labels), "forecast": None, "forecast_pct": None}
+    if net and statuses and current is not None:
+        _forecast(out, statuses[0].period, ref, cs)
+    return out
+
+
+FORECAST_MIN_DAYS = 14  # vorher ist das Tempo zu zufällig für eine Hochrechnung
+
+
+def _forecast(out, period, ref, soll_total):
+    """Hochrechnung zum Ende des Kita-Jahres: bisheriges Tempo (Ist ÷ vergangene Tage einschließlich heute)
+    linear fortgeschrieben. Die Linie beginnt beim Ist des laufenden Monats und endet am Jahresende."""
+    elapsed = (min(ref + timedelta(days=1), period.end) - period.start).days
+    if elapsed < FORECAST_MIN_DAYS:
+        return
+    i0 = out["current"]
+    rate = out["ist_cum"][i0] / elapsed
+    for idx in range(i0, len(out["labels"])):
+        if idx == i0:
+            out["proj"][idx] = out["ist_cum"][idx]
+            continue
+        m = add_months(date(period.start.year, period.start.month, 1), idx)
+        out["proj"][idx] = round(rate * (min(add_months(m, 1), period.end) - period.start).days, 2)
+    total_days = (period.end - period.start).days
+    out["forecast"] = round(rate * total_days, 2)
+    out["forecast_pct"] = round(100 * out["forecast"] / soll_total) if soll_total else None
 
 
 def families_for_year(kita_id=None, start_year=None, include_inactive=False, tag_id=None):

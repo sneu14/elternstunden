@@ -82,6 +82,7 @@ Unter **Admin → Einstellungen**:
 
 ### Betrag für fehlende Stunden
 * Unter **Kita** wird je **Kita-Jahr** ein Betrag pro fehlender Stunde festgelegt. Ist für ein Jahr nichts eingetragen, gilt der Betrag des letzten Vorjahres.
+* **Hochrechnung:** Übersicht, Info-Dashboard und Aushang schreiben die kumulierten Ist-Stunden im Diagramm bis zum Ende des Kita-Jahres fort (bisheriges Tempo = Ist ÷ vergangene Tage einschließlich heute). Eine Kachel in Übersicht und Aushang zeigt, wie viel Prozent des Jahressolls (abzgl. Übertrag) damit bis zum Jahresende erreicht würden. Die Hochrechnung erscheint ab dem 14. Tag des Kita-Jahres.
 * **Betrag nach bisherigem Stand** = (Soll bis heute − freigegebene Stunden) × Betrag. Er bezieht sich also nur auf die bereits vergangenen Tage des Kita-Jahres. Am Jahresende entspricht er dem endgültig fälligen Betrag.
 * Angezeigt wird der Betrag in der Eltern-App, in der Monats-Mail, in der Familienliste, in der Familienansicht, im Dashboard (Summe) und im CSV-Export. Ist das Kita-Jahr vorbei, heißt er „fälliger Betrag“.
 * Sind noch eingereichte Stunden offen, wird zusätzlich der Betrag nach deren Freigabe angezeigt.

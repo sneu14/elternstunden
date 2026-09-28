@@ -133,7 +133,9 @@
       data: {labels: S.labels, datasets: [
         {label: 'Plan (kumuliert)', data: S.soll_cum, borderColor: COL.text + '80', borderDash: [8, 5], pointRadius: 0, borderWidth: 2},
         {label: 'geleistet (kumuliert)', data: S.ist_cum, borderColor: COL.primary, backgroundColor: COL.primary + '1f',
-         fill: true, tension: .2, pointRadius: 4, borderWidth: 4}
+         fill: true, tension: .2, pointRadius: 4, borderWidth: 4},
+        {label: 'Hochrechnung', data: S.proj, borderColor: COL.primary, borderDash: [4, 4], pointRadius: 0, borderWidth: 2.5,
+         hidden: S.forecast === null}
       ]},
       options: {maintainAspectRatio: false, animation: false, plugins: {legend: {labels: {boxWidth: 18}}},
                 scales: {y: {beginAtZero: true, title: {display: true, text: 'Stunden'}}}}
@@ -184,6 +186,8 @@
       chart.data.labels = nd.series.labels;
       chart.data.datasets[0].data = nd.series.soll_cum;
       chart.data.datasets[1].data = nd.series.ist_cum;
+      chart.data.datasets[2].data = nd.series.proj;
+      chart.data.datasets[2].hidden = nd.series.forecast === null;
       chart.update('none');
     }
     mergeTasks(doc);

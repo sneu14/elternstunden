@@ -101,7 +101,8 @@ def _chart(d, width, height):
     lp.x, lp.y, lp.width, lp.height = 34, 34, width - 44, height - 60
     soll = [(i, v) for i, v in enumerate(s["soll_cum"])]
     ist = [(i, v) for i, v in enumerate(s["ist_cum"]) if v is not None]
-    lp.data = [soll, ist or [(0, 0)]]
+    proj = [(i, v) for i, v in enumerate(s["proj"]) if v is not None]
+    lp.data = [soll, ist or [(0, 0)]] + ([proj] if len(proj) > 1 else [])
     lp.lines[0].strokeColor = HexColor("#8a96a3")
     lp.lines[0].strokeDashArray = [4, 3]
     lp.lines[0].strokeWidth = 1.5
@@ -118,6 +119,10 @@ def _chart(d, width, height):
     lp.yValueAxis.valueMin = 0
     lp.yValueAxis.labels.fontSize = 7
     lp.yValueAxis.labelTextFormat = lambda v: fmt_h(v)
+    if len(proj) > 1:
+        lp.lines[2].strokeColor = HexColor(col["primary"])
+        lp.lines[2].strokeDashArray = [2, 2]
+        lp.lines[2].strokeWidth = 1.5
     dr.add(lp)
     leg = Legend()
     leg.x, leg.y = 40, height - 10
@@ -128,6 +133,8 @@ def _chart(d, width, height):
     leg.dx, leg.dy = 14, 3
     leg.deltax = 150
     leg.colorNamePairs = [(lp.lines[1].strokeColor, "geleistet (kumuliert)"), (lp.lines[0].strokeColor, "Plan (kumuliert)")]
+    if len(proj) > 1:
+        leg.colorNamePairs.append((HexColor(col["primary"]), "Hochrechnung (bisheriges Tempo)"))
     dr.add(leg)
     dr.add(String(4, height - 34, "Std.", fontSize=7, fontName="Helvetica", fillColor=HexColor("#666666")))
     return dr
@@ -176,16 +183,20 @@ def _page(c, kita, d, note, contact):
             (fmt_h(d["soll_bisher"]), "Plan bis heute" + (" (abzgl. Übertrag)" if d["carry"] else "")),
             (fmt_h(d["soll"]), "Jahresziel" + (" (abzgl. Übertrag)" if d["carry"] else "")),
             (fmt_h(d["remaining"]), "noch bis zum Jahresziel")]
+    if d["series"]["forecast_pct"] is not None:
+        kpis.append((f'{d["series"]["forecast_pct"]} %', "Hochrechnung zum Jahresende"))
     if d["carry"]:
         kpis.append((fmt_h(d["carry"]), "Übertrag aus dem Vorjahr"))
     kw = (W - 2 * M - (len(kpis) - 1) * 4 * mm) / len(kpis)
+    lines = max(len(simpleSplit(l, "Helvetica", 8, kw - 6 * mm)) for _v, l in kpis)
+    kh = max(20 * mm, 15.5 * mm + lines * 8 * 1.35 + 1.5 * mm)  # Höhe wächst mit der längsten Beschriftung
     for i, (v, l) in enumerate(kpis):
         x = M + i * (kw + 4 * mm)
         c.setFillColor(HexColor("#f3f5f8"))
-        c.roundRect(x, y - 20 * mm, kw, 20 * mm, 3 * mm, fill=1, stroke=0)
+        c.roundRect(x, y - kh, kw, kh, 3 * mm, fill=1, stroke=0)
         _text(c, x + kw / 2, y - 10 * mm, v, 18, "Helvetica-Bold", text, "center")
         _wrap(c, x + 3 * mm, y - 15.5 * mm, l, kw - 6 * mm, 8, color=HexColor("#555555"))
-    y -= 28 * mm
+    y -= kh + 8 * mm
 
     # ---- Fortschritt zum Jahresziel
     _text(c, M, y, "Fortschritt zum Jahresziel", 11, "Helvetica-Bold")
