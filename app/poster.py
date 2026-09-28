@@ -11,7 +11,7 @@ from reportlab.graphics.charts.lineplots import LinePlot
 from reportlab.graphics.widgets.markers import makeMarker
 from reportlab.graphics.shapes import Drawing, String
 from reportlab.lib.colors import HexColor, white
-from reportlab.lib.pagesizes import A4
+from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfgen import canvas
@@ -301,122 +301,120 @@ def _scissors(c, x, y, size):
 
 
 def _task_pages(c, kita, tasks, base_url):
-    """Offene Tätigkeiten mit QR-Code zum direkten Aufruf in der Eltern-App (so viele Seiten wie nötig)."""
+    """Offene Tätigkeiten als Abreißzettel im Querformat: oben die Kopfleiste (bleibt am Aushang),
+    darunter hängen die Tätigkeiten als senkrechte Streifen mit QR-Code. Die gestrichelten Schnittlinien
+    laufen vom unteren Seitenrand bis zur gepunkteten Abreißlinie. So viele Seiten wie nötig."""
     col = colors()
     primary, text, grey = HexColor(col["primary"]), HexColor(col["text"]), HexColor("#555555")
-    qr, row_h, bw = 24 * mm, 30 * mm, W - 2 * M
+    PW, PH = landscape(A4)
+    per_page = 6
     fr = free_summary(kita.id)
+    m = 12 * mm
+    strip_w = (PW - 2 * m) / per_page
+    qr = min(34 * mm, strip_w - 8 * mm)
+    pages = [tasks[i:i + per_page] for i in range(0, len(tasks), per_page)]
 
-    def header(first):
-        y = H - M
-        _text(c, M, y - 7 * mm, "Offene Tätigkeiten" + ("" if first else " (Fortsetzung)"), 20, "Helvetica-Bold", primary)
-        _text(c, M, y - 13.5 * mm, f"{kita.name} · Stand {date.today().strftime('%d.%m.%Y')} · {fr['count']} frei"
+    for pno, chunk in enumerate(pages, start=1):
+        c.setPageSize((PW, PH))
+        # ---- Kopfleiste (bleibt am Aushang hängen)
+        y = PH - m
+        title = "Offene Tätigkeiten" + (f" ({pno}/{len(pages)})" if len(pages) > 1 else "")
+        _text(c, m, y - 8 * mm, title, 22, "Helvetica-Bold", primary)
+        _text(c, m, y - 14 * mm, f"{kita.name} · Stand {date.today().strftime('%d.%m.%Y')} · {fr['count']} frei"
               + (f", zusammen ca. {fmt_h(fr['hours'])} Stunden" if fr["hours"] else ""), 10, color=grey)
-        if first:
-            _wrap(c, M, y - 20 * mm, "QR-Code mit dem Handy scannen, Tätigkeit in der Elternstunden-App übernehmen und "
-                  "nach Erledigung dort die Stunden eintragen. Wer zuerst übernimmt, bekommt die Aufgabe.", bw, 9.5, color=text)
-            hint = ("Wichtig: Die QR-Codes funktionieren nur, wenn Sie auf Ihrem Handy vorher einmal Ihren persönlichen "
-                    "QR-Code gescannt haben. Alle offenen Tätigkeiten finden Sie auch direkt in der App unter „Tätigkeiten“.")
-            lines = simpleSplit(hint, "Helvetica-Bold", 9, bw - 8 * mm)
-            hh = len(lines) * 4.2 * mm + 4 * mm
-            c.setFillColor(HexColor(colors()["yellow"]))
-            c.rect(M, y - 29 * mm - hh, 1.6 * mm, hh, fill=1, stroke=0)
-            ty = y - 29 * mm - 4.5 * mm
-            for line in lines:
-                _text(c, M + 4.5 * mm, ty, line, 9, "Helvetica-Bold", text)
-                ty -= 4.2 * mm
-            return y - 33 * mm - hh
-        return y - 20 * mm
+        bw = PW - 2 * m
+        ty = _wrap(c, m, y - 20 * mm, "Streifen abreißen, QR-Code mit dem Handy scannen, Tätigkeit in der Elternstunden-App "
+                   "übernehmen und nach Erledigung dort die Stunden eintragen. Wer zuerst übernimmt, bekommt die Aufgabe.",
+                   bw, 9.5, color=text)
+        hint = ("Wichtig: Die QR-Codes funktionieren nur, wenn Sie auf Ihrem Handy vorher einmal Ihren persönlichen "
+                "QR-Code gescannt haben. Alle offenen Tätigkeiten finden Sie auch direkt in der App unter „Tätigkeiten“.")
+        lines = simpleSplit(hint, "Helvetica-Bold", 9, bw - 8 * mm)
+        hh = len(lines) * 4.2 * mm + 2.5 * mm
+        top_h = ty - 1 * mm
+        c.setFillColor(HexColor(col["yellow"]))
+        c.rect(m, top_h - hh, 1.6 * mm, hh, fill=1, stroke=0)
+        ly = top_h - 4 * mm
+        for line in lines:
+            _text(c, m + 4.5 * mm, ly, line, 9, "Helvetica-Bold", text)
+            ly -= 4.2 * mm
+        tear_y = top_h - hh - 7 * mm            # gepunktete Abreißlinie
+        _text(c, PW - m, tear_y + 2 * mm, "Vorbereiten: an den gestrichelten Linien von unten bis zur gepunkteten Linie "
+              "einschneiden", 7.5, color=HexColor("#777777"), align="right")
+        _text(c, m, tear_y + 2 * mm, "Dieser Aushang enthält keine Angaben zu einzelnen Familien.", 7.5, color=HexColor("#999999"))
 
-    # ---- Abreißzettel: jede Tätigkeit ist ein Streifen. Die gestrichelten Schnittlinien laufen vom rechten
-    # Seitenrand bis zur senkrechten Abreißlinie; die Leiste links bleibt am Aushang hängen.
-    row_h = 32 * mm
-    spine_w = 15 * mm
-    xs = M + spine_w                       # senkrechte Abreißlinie
-    bottom_limit = M + 9 * mm
+        # ---- Streifen
+        n = len(chunk)
+        x_end = m + n * strip_w
+        for i, t in enumerate(chunk):
+            x0 = m + i * strip_w
+            inner_x, inner_w = x0 + 2 * mm, strip_w - 4 * mm
+            top, bot = tear_y - 2 * mm, m
+            c.setFillColor(HexColor("#f3f5f8"))
+            c.roundRect(inner_x, bot, inner_w, top - bot, 2.5 * mm, fill=1, stroke=0)
+            yy = top - 3 * mm
+            if t.tags:  # Gruppenfarben als Balken oben, nebeneinander aufgeteilt
+                seg = (inner_w - 6 * mm) / len(t.tags)
+                for j, tg in enumerate(t.tags):
+                    c.setFillColor(HexColor(tg.color))
+                    c.roundRect(inner_x + 3 * mm + j * seg, yy - 2 * mm, seg - (0.8 * mm if j < len(t.tags) - 1 else 0),
+                                2 * mm, 1 * mm, fill=1, stroke=0)
+                yy -= 5 * mm
+            tx, tw = inner_x + 3 * mm, inner_w - 6 * mm
+            for line in simpleSplit(t.title, "Helvetica-Bold", 11.5, tw)[:3]:
+                _text(c, tx, yy - 4 * mm, line, 11.5, "Helvetica-Bold", text)
+                yy -= 5 * mm
+            yy -= 1.5 * mm
+            if t.estimated_hours:
+                _text(c, tx, yy - 3.5 * mm, f"ca. {fmt_h(t.estimated_hours)} Stunden", 9, "Helvetica-Bold", primary)
+                yy -= 4.5 * mm
+            if t.due_date:
+                _text(c, tx, yy - 3.5 * mm, f"bis {t.due_date.strftime('%d.%m.%Y')}", 9, "Helvetica-Bold", primary)
+                yy -= 4.5 * mm
+            if t.tags:
+                _text(c, tx, yy - 3.5 * mm, "nur für:", 8, color=grey)
+                yy -= 4.5 * mm
+                cx = tx
+                for tg in t.tags:
+                    cw = min(tw, c.stringWidth(tg.name, "Helvetica-Bold", 7.5) + 4.5 * mm)
+                    if cx + cw > tx + tw:
+                        cx, yy = tx, yy - 5.2 * mm
+                    c.setFillColor(HexColor(tg.color))
+                    c.roundRect(cx, yy - 4.5 * mm, cw, 4.4 * mm, 2.2 * mm, fill=1, stroke=0)
+                    _text(c, cx + cw / 2, yy - 3.2 * mm, tg.name, 7.5, "Helvetica-Bold", HexColor(tg.text_color), "center")
+                    cx += cw + 1.2 * mm
+                yy -= 6.5 * mm
+            qr_y = bot + 7 * mm
+            if t.description:  # so viele Zeilen, wie bis zum QR-Code passen
+                desc = simpleSplit(t.description.replace("\n", " "), "Helvetica", 8, tw)
+                room = int((yy - 2 * mm - (qr_y + qr + 3 * mm)) / (3.6 * mm))
+                for k, line in enumerate(desc[:max(0, room)]):
+                    if k == room - 1 and len(desc) > room:
+                        line = line.rstrip()[:-1] + "…"
+                    _text(c, tx, yy - 3 * mm, line, 8, color=grey)
+                    yy -= 3.6 * mm
+            renderPDF.draw(_qr(f"{base_url}/app/taetigkeiten/{t.id}", qr), c, x0 + (strip_w - qr) / 2, qr_y)
+            _text(c, x0 + strip_w / 2, bot + 3 * mm, "QR-Code scannen", 7, color=grey, align="center")
 
-    def draw_cut_lines(bounds):
-        if len(bounds) < 2:
-            return
-        top, bottom = bounds[0], bounds[-1]
+        # ---- Linien: gepunktete Abreißlinie, gestrichelte Schnittlinien bis zum unteren Seitenrand
         c.saveState()
-        # senkrechte Abreißlinie (gepunktet)
         c.setStrokeColor(HexColor("#666666"))
         c.setLineWidth(0.8)
         c.setDash(1, 2.5)
-        c.line(xs, top, xs, bottom)
-        # waagerechte Schnittlinien (gestrichelt) bis zum Seitenrand, mit Schere
+        c.line(m, tear_y, x_end, tear_y)
         c.setDash(4, 3)
-        for yb in bounds:
-            c.line(xs, yb, W, yb)
+        for i in range(n + 1):
+            x = m + i * strip_w
+            c.line(x, tear_y, x, 0)
             c.setFillColor(white)
-            c.rect(W - M + 0.5 * mm, yb - 2.6 * mm, 6.5 * mm, 5.2 * mm, fill=1, stroke=0)
-            _scissors(c, W - M + 1 * mm, yb, 5.5 * mm)
-        c.setDash()
-        # Beschriftung der Leiste (senkrecht)
-        c.translate(M + spine_w / 2 + 1.2 * mm, (top + bottom) / 2)
-        c.rotate(90)
-        _text(c, 0, 0, "Elternstunden · Tätigkeit abreißen und QR-Code scannen", 8.5, "Helvetica-Bold", primary, "center")
+            c.rect(x - 2.6 * mm, 1.5 * mm, 5.2 * mm, 7 * mm, fill=1, stroke=0)
+            c.saveState()
+            c.translate(x, 7.5 * mm)
+            c.rotate(-90)                    # Klingen zeigen nach oben, entlang der Schnittlinie
+            _scissors(c, 0, 0, 5.5 * mm)
+            c.restoreState()
         c.restoreState()
-        _text(c, xs + 1.5 * mm, bottom - 4 * mm, "Streifen an den gestrichelten Linien bis zur gepunkteten Linie einschneiden – "
-              "dann kann man die Tätigkeit abreißen.", 7, color=HexColor("#777777"))
-
-    y = header(True) - 2 * mm
-    bounds = [y]
-    for t in tasks:
-        if y - row_h < bottom_limit:
-            draw_cut_lines(bounds)
-            _text(c, M, M, "Dieser Aushang enthält keine Angaben zu einzelnen Familien.", 7, color=HexColor("#888888"))
+        if pno < len(pages):
             c.showPage()
-            y = header(False) - 2 * mm
-            bounds = [y]
-        top, bot = y - 1.5 * mm, y - row_h + 1.5 * mm
-        c.setFillColor(HexColor("#f3f5f8"))
-        c.roundRect(xs + 2 * mm, bot, W - M - xs - 2 * mm, top - bot, 2.5 * mm, fill=1, stroke=0)
-        if t.tags:  # Farbstreifen in den Farben der Gruppen, untereinander aufgeteilt
-            sh = (top - bot - 3 * mm) / len(t.tags)
-            for i, tg in enumerate(t.tags):
-                c.setFillColor(HexColor(tg.color))
-                c.roundRect(xs + 3.2 * mm, top - 1.5 * mm - (i + 1) * sh, 2 * mm,
-                            sh - (0.6 * mm if i < len(t.tags) - 1 else 0), 1 * mm, fill=1, stroke=0)
-        renderPDF.draw(_qr(f"{base_url}/app/taetigkeiten/{t.id}", qr), c, W - M - qr - 3 * mm, bot + (top - bot - qr) / 2)
-        tx = xs + 7.5 * mm
-        tw = W - M - qr - 8 * mm - tx
-        _text(c, tx, y - 7.5 * mm, t.title, _fit(c, t.title, "Helvetica-Bold", 12.5, tw), "Helvetica-Bold", text)
-        meta = []
-        if t.estimated_hours:
-            meta.append(f"ca. {fmt_h(t.estimated_hours)} h")
-        if t.due_date:
-            meta.append(f"bis {t.due_date.strftime('%d.%m.%Y')}")
-        mx = tx
-        if meta:
-            line = "  ·  ".join(meta)
-            _text(c, tx, y - 12.5 * mm, line, 9, "Helvetica-Bold", primary)
-            mx += c.stringWidth(line, "Helvetica-Bold", 9) + 4 * mm
-        if t.tags:  # Gruppen als farbige Chips wie in der App
-            _text(c, mx, y - 12.5 * mm, "nur für:", 8.5, "Helvetica", grey)
-            mx += c.stringWidth("nur für:", "Helvetica", 8.5) + 2 * mm
-            for tg in t.tags:
-                cw = c.stringWidth(tg.name, "Helvetica-Bold", 8) + 5 * mm
-                if mx + cw > tx + tw:  # kein Platz mehr: Rest zusammenfassen
-                    _text(c, mx, y - 12.5 * mm, f"+{len(t.tags) - t.tags.index(tg)}", 8.5, "Helvetica-Bold", grey)
-                    break
-                c.setFillColor(HexColor(tg.color))
-                c.roundRect(mx, y - 14 * mm, cw, 4.6 * mm, 2.3 * mm, fill=1, stroke=0)
-                _text(c, mx + cw / 2, y - 12.6 * mm, tg.name, 8, "Helvetica-Bold", HexColor(tg.text_color), "center")
-                mx += cw + 1.5 * mm
-        if t.description:
-            all_lines = simpleSplit(t.description.replace("\n", " "), "Helvetica", 8.5, tw)
-            ly = y - 17.5 * mm
-            for i, line in enumerate(all_lines[:3]):
-                if i == 2 and len(all_lines) > 3:
-                    line = line.rstrip()[:-1] + "…"
-                _text(c, tx, ly, line, 8.5, color=grey)
-                ly -= 3.8 * mm
-        y -= row_h
-        bounds.append(y)
-    draw_cut_lines(bounds)
-    _text(c, M, M, "Dieser Aushang enthält keine Angaben zu einzelnen Familien.", 7, color=HexColor("#888888"))
 
 
 def build_poster(kitas, year=None, note=None, with_tasks=True, base_url="", info=None):
@@ -442,6 +440,7 @@ def build_poster(kitas, year=None, note=None, with_tasks=True, base_url="", info
             before = c.getPageNumber()
             _task_pages(c, k, tasks, base_url)
             c.showPage()
+            c.setPageSize(A4)              # nach den Querformat-Seiten wieder Hochformat
             task_pages += c.getPageNumber() - before
             pages += 1
     if not pages:

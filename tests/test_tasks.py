@@ -315,7 +315,7 @@ def test_poster_lists_open_tasks_with_qr(app, admin):
         db.session.commit()
     pdf = admin.get("/admin/aushang.pdf").data
     reader = pypdf.PdfReader(io.BytesIO(pdf))
-    text = "\n".join(p.extract_text() for p in reader.pages)
+    text = " ".join(p.extract_text() for p in reader.pages).replace("\n", " ")  # Titel brechen in den Streifen um
     assert len(reader.pages) == 2 and "Offene Tätigkeiten" in text
     assert "Sandkasten auffüllen" in text and "Hecke schneiden" in text and "nur für:" in text and "Garten" in text
     assert "Schon vergeben" not in text and "Noch frei: 2 Tätigkeiten" in text

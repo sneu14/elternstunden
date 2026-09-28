@@ -107,7 +107,7 @@ def test_poster_tasks_independent_of_families_and_explicit_when_none(app, admin)
         db.session.commit()
     r = admin.get("/admin/aushang.pdf")
     reader = pypdf.PdfReader(io.BytesIO(r.data))
-    assert "Sandkasten auffüllen" in "\n".join(p.extract_text() for p in reader.pages)
+    assert "Sandkasten auffüllen" in " ".join(p.extract_text() for p in reader.pages).replace("\n", " ")
 
 
 def test_poster_form_not_restored_by_browser_and_logged(app, admin, caplog):
@@ -127,9 +127,11 @@ def test_poster_tasks_as_tear_off_strips(app, admin):
     pdf = admin.get("/admin/aushang.pdf").data
     reader = pypdf.PdfReader(io.BytesIO(pdf))
     assert len(reader.pages) == 3
+    assert reader.pages[0].mediabox.width < reader.pages[0].mediabox.height  # Übersicht bleibt Hochformat
     for page in reader.pages[1:]:
         text = page.extract_text()
-        assert "Tätigkeit abreißen und QR-Code scannen" in text             # Beschriftung der Leiste
+        assert page.mediabox.width > page.mediabox.height                   # Querformat, Streifen hängen nach unten
+        assert "Streifen abreißen, QR-Code mit dem Handy scannen" in text   # Kopfleiste bleibt am Aushang
         assert "bis zur gepunkteten Linie einschneiden" in text             # Anleitung
         content = page.get_contents().get_data().decode("latin-1")
         assert "[4 3] 0 d" in content and "[1 2.5] 0 d" in content          # gestrichelte / gepunktete Linien
