@@ -281,3 +281,11 @@ body.board { margin: 0; }
 /* aufgeklappte Formulare (z.B. "⏱ buchen") in scrollbaren Tabellen nicht abschneiden */
 .table-wrap:has(details[open]) { overflow: visible; }
 .pw-reset form { white-space: normal; }
+
+/* Einstellungen: Karten über die volle Breite, Gruppen-Tabelle */
+.grid > .card.wide { grid-column: 1 / -1; }
+.tag-table td { vertical-align: middle; }
+.tag-table td:nth-child(2) { width: 28%; min-width: 12rem; }
+.tag-table td:nth-child(3) { width: 50%; min-width: 14rem; }
+.tag-table tr.tag-new td { border-top: 2px solid var(--border); padding-top: .7rem; }
+.color-input { width: 44px; height: 34px; padding: 2px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }

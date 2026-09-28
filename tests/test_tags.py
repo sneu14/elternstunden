@@ -181,3 +181,16 @@ def test_approve_keeps_group_filter(app, admin):
     assert r.headers["Location"] == back
     r = admin.post("/admin/freigaben/sammel", data={"ids": ["1"], "action": "approve", "back": "https://evil.example/"})
     assert r.headers["Location"] == "/admin/freigaben"  # kein Open Redirect
+
+
+def test_group_settings_layout(app, admin):
+    """Gruppen-Einstellungen: volle Breite, jedes Feld in eigener Spalte, per form-Attribut der Zeile zugeordnet."""
+    with app.app_context():
+        db.session.add(Tag(name="Garten", color="#43a047", description="Beete"))
+        db.session.commit()
+        tid = Tag.query.one().id
+    h = admin.get("/admin/einstellungen").data.decode()
+    assert 'class="card wide" id="gruppen"' in h
+    assert f'<input form="tag-{tid}" type="text" name="tag_name" value="Garten"' in h
+    assert f'<input form="tag-{tid}" type="text" name="tag_description" value="Beete"' in h
+    assert 'id="tag-new"' in h and '<input form="tag-new" type="text" name="tag_name"' in h

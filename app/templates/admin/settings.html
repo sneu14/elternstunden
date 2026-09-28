@@ -66,26 +66,24 @@
     {{ m.legend() }}
   </div>
 
-  <div class="card" id="gruppen">
+  <div class="card wide" id="gruppen">
     <h2>Gruppen</h2>
     <p class="small muted">Familien lassen sich einer oder mehreren Gruppen zuordnen (z.B. „Gartengruppe“, „Vorstand“, „Elternbeirat“).
-      Die Farbe erscheint in allen Listen. Familienliste, Übersicht und CSV-Export lassen sich nach Gruppe filtern.</p>
-    {% if all_tags %}
-    <div class="table-wrap"><table>
+      Die Farbe erscheint in allen Listen. Familienliste, Übersicht, Freigaben, Tätigkeiten und CSV-Export lassen sich nach Gruppe filtern.</p>
+    <div class="table-wrap"><table class="tag-table">
       <tr><th>Farbe</th><th>Name</th><th>Beschreibung</th><th class="num">Familien</th><th></th></tr>
       {% for t in all_tags %}
       <tr>
-        <td colspan="3" style="padding:0">
-          <form method="post" class="row" style="padding:.45rem .55rem;flex-wrap:nowrap">
+        {# Felder einer Zeile gehören über das form-Attribut zum Formular der Zeile #}
+        <td><input form="tag-{{ t.id }}" type="color" name="tag_color" value="{{ t.color }}" aria-label="Farbe von {{ t.name }}" class="color-input"></td>
+        <td><input form="tag-{{ t.id }}" type="text" name="tag_name" value="{{ t.name }}" maxlength="40" required aria-label="Name"></td>
+        <td><input form="tag-{{ t.id }}" type="text" name="tag_description" value="{{ t.description or '' }}" maxlength="200" placeholder="optional" aria-label="Beschreibung"></td>
+        <td class="num"><a href="{{ url_for('admin.families', gruppe=t.id) }}">{{ t.families|length }}</a></td>
+        <td class="right nowrap">
+          <form id="tag-{{ t.id }}" method="post" class="inline">
             {{ m.csrf() }}<input type="hidden" name="tag_id" value="{{ t.id }}">
-            <input type="color" name="tag_color" value="{{ t.color }}" aria-label="Farbe" style="width:44px;height:34px;padding:2px;border:1px solid var(--border);border-radius:6px;flex:none">
-            <input type="text" name="tag_name" value="{{ t.name }}" maxlength="40" required style="max-width:180px">
-            <input type="text" name="tag_description" value="{{ t.description or '' }}" maxlength="200" placeholder="optional">
             <button class="sec sm" name="action" value="tag_save">Speichern</button>
           </form>
-        </td>
-        <td class="num"><a href="{{ url_for('admin.families', gruppe=t.id) }}">{{ t.families|length }}</a></td>
-        <td class="right">
           <form method="post" class="inline" onsubmit="return confirm({{ ('Gruppe ' ~ t.name ~ ' löschen? Die Familien bleiben erhalten.')|tojson|forceescape }})">
             {{ m.csrf() }}<input type="hidden" name="tag_id" value="{{ t.id }}">
             <button class="danger sm" name="action" value="tag_delete" title="Gruppe löschen">✗</button>
@@ -93,21 +91,20 @@
         </td>
       </tr>
       {% endfor %}
+      <tr class="tag-new">
+        <td><input form="tag-new" type="color" name="tag_color" value="{{ next_tag_color }}" aria-label="Farbe der neuen Gruppe" class="color-input"></td>
+        <td><input form="tag-new" type="text" name="tag_name" maxlength="40" placeholder="Neue Gruppe" required aria-label="Name der neuen Gruppe"></td>
+        <td><input form="tag-new" type="text" name="tag_description" maxlength="200" placeholder="Beschreibung (optional)" aria-label="Beschreibung der neuen Gruppe"></td>
+        <td></td>
+        <td class="right"><form id="tag-new" method="post" class="inline">{{ m.csrf() }}<button name="action" value="tag_save">Anlegen</button></form></td>
+      </tr>
     </table></div>
-    {% endif %}
-    <form method="post" class="row" style="margin-top:.75rem">
-      {{ m.csrf() }}
-      <input type="color" name="tag_color" value="{{ next_tag_color }}" aria-label="Farbe" style="width:44px;height:34px;padding:2px;border:1px solid var(--border);border-radius:6px">
-      <input type="text" name="tag_name" maxlength="40" placeholder="Neue Gruppe" required style="max-width:200px">
-      <input type="text" name="tag_description" maxlength="200" placeholder="Beschreibung (optional)" style="max-width:260px">
-      <button name="action" value="tag_save">Anlegen</button>
-    </form>
   </div>
 
   <div class="card" id="dashboard">
     <h2>Info-Dashboard</h2>
     <p class="small muted">Eine Webseite mit denselben Inhalten wie der PDF-Aushang – z.B. für einen Bildschirm im Eingang oder zum
-      Weitergeben an alle Eltern. Sie enthält keine Angaben zu einzelnen Familien und aktualisiert sich alle 5 Minuten.
+      Weitergeben an alle Eltern. Sie enthält keine Angaben zu einzelnen Familien und aktualisiert sich selbstständig (Standard: jede Minute).
       Zugang nur über den geheimen Link; wird er neu gesetzt, funktioniert der alte nicht mehr.</p>
     {% if board.token %}
       {% set board_url = config.PUBLIC_BASE_URL ~ url_for('board.show', token=board.token) %}
