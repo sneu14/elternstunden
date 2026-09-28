@@ -76,6 +76,10 @@
       <section class="card board-card board-taskpanel">
         <div class="row"><h2 style="margin:0">Offene Tätigkeiten – QR-Code scannen und übernehmen</h2>
           <span class="spacer"></span><span class="small muted" id="taskpage"></span></div>
+        <div class="board-hint">
+          <b>📱 Wichtig:</b> Die QR-Codes funktionieren nur, wenn Sie auf Ihrem Handy vorher <b>einmal Ihren persönlichen
+          QR-Code</b> gescannt haben. Alle offenen Tätigkeiten finden Sie auch direkt in der <b>Elternstunden-App unter „Tätigkeiten“</b>.
+        </div>
         <div class="board-tasks" id="tasks">
           {% for t, qr in tasks %}
           <div class="board-task{{ ' has-stripe' if t.tags }}" data-id="{{ t.id }}">

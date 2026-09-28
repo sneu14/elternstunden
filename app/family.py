@@ -61,17 +61,19 @@ def family_required(view):
     def wrapped(*args, **kwargs):
         g.family = _current_family()
         if not g.family:
+            # Tätigkeits-QR-Code (Aushang/Dashboard) ohne gültige Anmeldung gescannt?
+            task_link = request.method == "GET" and re.fullmatch(r"/app/taetigkeiten/\d+", request.path) is not None
             if g.get("invalid_cookie"):
                 # Cookie mit ungültigem Token (z.B. QR-Code neu gesetzt) -> zählt als Fehlversuch, Cookie löschen
                 wait = _token_blocked()
                 if not wait:
                     _token_failed(request.cookies.get(_cookie_name()))
                 resp = make_response(*(_blocked_response(wait) if wait else
-                                       (render_template("family/no_login.html", invalid=True), 401)))
+                                       (render_template("family/no_login.html", invalid=True, task_link=task_link), 401)))
                 resp.delete_cookie(_cookie_name(), path="/", secure=current_app.config["SESSION_COOKIE_SECURE"])
-                return resp
-            resp = make_response(render_template("family/no_login.html", task_link=request.path.startswith("/app/taetigkeiten/")), 401)
-            if request.method == "GET" and re.fullmatch(r"/app/taetigkeiten/\d+", request.path):
+            else:
+                resp = make_response(render_template("family/no_login.html", task_link=task_link), 401)
+            if task_link:
                 # Ziel merken: nach dem Scannen des persönlichen QR-Codes direkt zur Tätigkeit
                 resp.set_cookie("after_login", request.path, max_age=3600, path="/app/", httponly=True,
                                 secure=current_app.config["SESSION_COOKIE_SECURE"], samesite="Lax")

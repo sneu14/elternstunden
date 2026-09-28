@@ -122,3 +122,18 @@ def test_task_stripe_shows_all_group_colors(app, admin):
     h = anon(app).get(activate(admin)).data.decode()
     assert "linear-gradient(to bottom, #43a047 0.0% 50.0%, #1e88e5 50.0% 100.0%)" in h
     assert h.count('class="board-stripe"') == 1  # nur die Tätigkeit mit Gruppen hat einen Streifen
+
+
+
+def test_board_and_poster_explain_task_qr_codes(app, admin):
+    import io
+    import pypdf
+    with app.app_context():
+        db.session.add(Task(title="Sandkasten"))
+        db.session.commit()
+    h = anon(app).get(activate(admin)).data.decode()
+    assert "funktionieren nur, wenn Sie auf Ihrem Handy vorher <b>einmal Ihren persönlichen" in h
+    assert "Elternstunden-App unter „Tätigkeiten“" in h
+    pdf = admin.get("/admin/aushang.pdf").data
+    text = "\n".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(pdf)).pages)
+    assert "vorher einmal Ihren persönlichen" in text and "direkt in der App unter „Tätigkeiten“" in text

@@ -289,3 +289,8 @@ body.board { margin: 0; }
 .tag-table td:nth-child(3) { width: 50%; min-width: 14rem; }
 .tag-table tr.tag-new td { border-top: 2px solid var(--border); padding-top: .7rem; }
 .color-input { width: 44px; height: 34px; padding: 2px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+
+/* Hinweise zu den Tätigkeits-QR-Codes */
+.board-hint { background: var(--yellow-bg); border-left: 6px solid var(--yellow); border-radius: 8px; padding: .5rem .8rem;
+              margin-top: .5rem; font-size: .9rem; line-height: 1.35; }
+.qr-first-icon { font-size: 2.6rem; line-height: 1; margin-bottom: .3rem; }

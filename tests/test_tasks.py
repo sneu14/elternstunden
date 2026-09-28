@@ -293,7 +293,7 @@ def test_task_link_direct_and_after_login(app):
     c = app.test_client()
     c.environ_base["HTTP_X_FORWARDED_FOR"] = "10.0.0.9"
     r = c.get(f"/app/taetigkeiten/{tid}")
-    assert r.status_code == 401 and "Sie möchten eine Tätigkeit übernehmen?" in r.data.decode()
+    assert r.status_code == 401 and "Bitte zuerst Ihren persönlichen QR-Code scannen" in r.data.decode()
     r = c.get(f"/app/login/{tok}")
     assert r.headers["Location"] == f"/app/taetigkeiten/{tid}"
     assert c.get("/app/login/" + tok).headers["Location"] == "/app/"  # Ziel nur einmal
@@ -456,3 +456,27 @@ def test_admin_books_hours_for_booked_task(app, admin, worker):
     # Rolle "nur Tätigkeiten" darf keine Stunden buchen
     assert worker.post(f"/admin/taetigkeiten/{zid}/buchen", data={"work_date": date.today().isoformat(),
                                                                  "hours": "1"}).status_code == 403
+
+
+
+def test_task_qr_without_valid_login_shows_hint(app):
+    """Tätigkeits-QR-Code mit ungültig gewordener Anmeldung: Hinweis, Ziel wird gemerkt."""
+    with app.app_context():
+        db.session.add(Task(title="Direkt"))
+        db.session.commit()
+        tid = Task.query.one().id
+        f = db.session.get(Family, 1)
+        f.regenerate_token()
+        db.session.commit()
+        new_tok = f.token
+    c = app.test_client()
+    c.environ_base["HTTP_X_FORWARDED_FOR"] = "10.0.0.33"
+    c.set_cookie("family_token", "B" * 43)  # alter, inzwischen ungültiger Zugang
+    r = c.get(f"/app/taetigkeiten/{tid}")
+    h = r.data.decode()
+    assert r.status_code == 401 and "Bitte zuerst Ihren persönlichen QR-Code scannen" in h
+    assert "bisheriger Zugang auf diesem Gerät ist nicht mehr gültig" in h
+    assert c.get(f"/app/login/{new_tok}").headers["Location"] == f"/app/taetigkeiten/{tid}"
+    # normale App-Seite ohne Anmeldung: kein Tätigkeits-Hinweis
+    h = app.test_client().get("/app/").data.decode()
+    assert "Bitte anmelden" in h and "persönlichen QR-Code scannen" not in h

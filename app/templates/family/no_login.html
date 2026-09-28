@@ -10,13 +10,21 @@
       <h2>Zu viele Versuche</h2>
       <p>Von diesem Gerät bzw. Netzwerk wurden zu viele ungültige Anmeldeversuche erkannt.
          Bitte versuchen Sie es in {{ blocked }} erneut.</p>
+    {% elif task_link %}
+      <div class="qr-first-icon" aria-hidden="true">📱</div>
+      <h2>Bitte zuerst Ihren persönlichen QR-Code scannen</h2>
+      <p>Die QR-Codes der Tätigkeiten funktionieren erst, wenn Sie auf diesem Handy <b>einmal Ihren persönlichen
+         QR-Code</b> gescannt haben – den haben Sie von der Kita erhalten.</p>
+      <p>Scannen Sie jetzt Ihren persönlichen QR-Code. <b>Danach geht es automatisch zu dieser Tätigkeit</b>, und
+         künftig funktionieren alle Tätigkeits-QR-Codes direkt.</p>
+      {% if invalid %}<p class="small muted">Ihr bisheriger Zugang auf diesem Gerät ist nicht mehr gültig – vermutlich wurde
+         für Ihre Familie ein neuer QR-Code ausgegeben.</p>{% endif %}
+      <p class="small muted">Tipp: Alle offenen Tätigkeiten sehen Sie nach der Anmeldung auch direkt in der App unter „Tätigkeiten“.</p>
     {% elif invalid %}
       <h2>Dieser QR-Code ist nicht (mehr) gültig</h2>
       <p>Möglicherweise wurde ein neuer Code für Ihre Familie erstellt. Bitte wenden Sie sich an die Kita-Leitung bzw. den Elternbeirat.</p>
     {% else %}
       <h2>Bitte anmelden</h2>
-      {% if task_link %}<p><b>Sie möchten eine Tätigkeit übernehmen?</b> Scannen Sie zuerst Ihren persönlichen QR-Code –
-        danach geht es direkt zu der Tätigkeit.</p>{% endif %}
       <p>Scannen Sie den QR-Code, den Sie von der Kita erhalten haben, mit der Kamera Ihres Smartphones.
          Sie bleiben danach auf diesem Gerät angemeldet.</p>
     {% endif %}

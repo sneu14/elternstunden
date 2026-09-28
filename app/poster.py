@@ -295,7 +295,17 @@ def _task_pages(c, kita, tasks, base_url):
         if first:
             _wrap(c, M, y - 20 * mm, "QR-Code mit dem Handy scannen, Tätigkeit in der Elternstunden-App übernehmen und "
                   "nach Erledigung dort die Stunden eintragen. Wer zuerst übernimmt, bekommt die Aufgabe.", bw, 9.5, color=text)
-            return y - 30 * mm
+            hint = ("Wichtig: Die QR-Codes funktionieren nur, wenn Sie auf Ihrem Handy vorher einmal Ihren persönlichen "
+                    "QR-Code gescannt haben. Alle offenen Tätigkeiten finden Sie auch direkt in der App unter „Tätigkeiten“.")
+            lines = simpleSplit(hint, "Helvetica-Bold", 9, bw - 8 * mm)
+            hh = len(lines) * 4.2 * mm + 4 * mm
+            c.setFillColor(HexColor(colors()["yellow"]))
+            c.rect(M, y - 29 * mm - hh, 1.6 * mm, hh, fill=1, stroke=0)
+            ty = y - 29 * mm - 4.5 * mm
+            for line in lines:
+                _text(c, M + 4.5 * mm, ty, line, 9, "Helvetica-Bold", text)
+                ty -= 4.2 * mm
+            return y - 33 * mm - hh
         return y - 20 * mm
 
     y = header(True)
