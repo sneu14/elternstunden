@@ -93,3 +93,22 @@ def test_task_worker_cannot_manage_board(app, admin):
 
 def test_dashboard_link_in_overview(admin):
     assert "Info-Dashboard" in admin.get("/admin/").data.decode()
+
+
+def test_open_tasks_endpoint(app, admin):
+    with app.app_context():
+        db.session.add_all([Task(title="Offen A", estimated_hours=2), Task(title="Offen B"),
+                            Task(title="Vergeben", status="booked", family_id=1)])
+        db.session.commit()
+        ids = sorted(t.id for t in Task.query.filter_by(status="open"))
+    url = activate(admin)
+    r = anon(app).get(url + "/offen")
+    assert r.status_code == 200 and r.headers["Cache-Control"] == "no-store"
+    assert sorted(r.json["open"]) == ids and r.json["free_text"] == "Noch frei: 2 Tätigkeiten mit ca. 2 Stunden"
+    assert "Müller" not in r.data.decode()
+    assert 'data-id="' in anon(app).get(url).data.decode()
+    # ungültiger Link -> 404 (Dashboard lädt dann neu und zeigt "Link ungültig")
+    assert anon(app).get("/anzeige/" + "C" * 43 + "/offen").status_code == 404
+    # Tätigkeiten ausgeblendet -> keine IDs
+    admin.post("/admin/einstellungen", data={"action": "board_save", "board_note": "", "board_tasks": ["0"]})
+    assert anon(app).get(url + "/offen").json["open"] == []

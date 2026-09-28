@@ -68,9 +68,7 @@
         <div class="legend board-legend">
           {% for key in ['green', 'neutral', 'yellow', 'red'] %}<span class="pill {{ key }}">{{ STATUS[key][0] }}: {{ d.counts[key] }}</span>{% endfor %}
         </div>
-        {% if d.free.count %}
-        <div class="board-free">Noch frei: {{ d.free.count }} Tätigkeit{{ 'en' if d.free.count != 1 }}{% if d.free.hours %} mit ca. {{ fmt_h(d.free.hours) }} Stunden{% endif %}</div>
-        {% endif %}
+        <div class="board-free" id="free">{% if d.free.count %}Noch frei: {{ d.free.count }} Tätigkeit{{ 'en' if d.free.count != 1 }}{% if d.free.hours %} mit ca. {{ fmt_h(d.free.hours) }} Stunden{% endif %}{% endif %}</div>
         {% if note %}<div class="board-note pre">{{ note }}</div>{% endif %}
       </section>
 
@@ -80,7 +78,7 @@
           <span class="spacer"></span><span class="small muted" id="taskpage"></span></div>
         <div class="board-tasks" id="tasks">
           {% for t, qr in tasks %}
-          <div class="board-task" {% if t.tags %}style="border-left:.5rem solid {{ t.tags[0].color }}"{% endif %}>
+          <div class="board-task" data-id="{{ t.id }}" {% if t.tags %}style="border-left:.5rem solid {{ t.tags[0].color }}"{% endif %}>
             <div class="board-task-text">
               <h3>{{ t.title }}</h3>
               <div class="meta">
@@ -136,21 +134,40 @@
   }
   {% endif %}
 
-  // Tätigkeiten seitenweise anzeigen (nur Bildschirmansicht; am Handy wird gescrollt)
+  // Tätigkeiten seitenweise anzeigen (nur Bildschirmansicht; am Handy wird gescrollt).
+  // Bei jedem Wechsel wird geprüft, welche Tätigkeiten noch offen sind: übernommene verschwinden sofort,
+  // bei neuen Tätigkeiten wird die Seite neu geladen.
   let pages = 1;
   const box = document.getElementById('tasks');
-  if (box && tv) {
-    const items = Array.from(box.children);
-    const perPage = 6;
-    pages = Math.ceil(items.length / perPage);
+  const OPEN_URL = location.pathname.replace(/\/$/, '') + '/offen';
+  if (box) {
+    const perPage = tv ? 6 : Infinity;
     let page = 0;
     const label = document.getElementById('taskpage');
+    const items = () => Array.from(box.querySelectorAll('.board-task'));
     const show = () => {
-      items.forEach((el, i) => el.style.display = Math.floor(i / perPage) === page ? '' : 'none');
-      label.textContent = pages > 1 ? `Seite ${page + 1} / ${pages}` : '';
+      const all = items();
+      pages = Math.max(1, Math.ceil(all.length / perPage));
+      if (page >= pages) page = 0;
+      all.forEach((el, i) => el.style.display = Math.floor(i / perPage) === page ? '' : 'none');
+      if (label) label.textContent = pages > 1 ? `Seite ${page + 1} / ${pages}` : '';
+      if (!all.length) box.closest('.board-taskpanel').style.display = 'none';
     };
+    const refreshOpen = () => fetch(OPEN_URL, {cache: 'no-store'})
+      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(data => {
+        const open = new Set(data.open);
+        const shown = new Set(items().map(el => +el.dataset.id));
+        items().forEach(el => { if (!open.has(+el.dataset.id)) el.remove(); });   // inzwischen übernommen
+        const free = document.getElementById('free');
+        if (free) free.textContent = data.free_text;
+        if (data.open.some(id => !shown.has(id))) location.reload();              // neue Tätigkeit
+      })
+      .catch(status => { if (status === 404) location.reload(); });             // Link neu gesetzt
     show();
-    if (pages > 1) setInterval(() => { page = (page + 1) % pages; show(); }, PAGE_MS);
+    setInterval(() => {
+      refreshOpen().finally(() => { page = (page + 1) % Math.max(1, pages); show(); });
+    }, PAGE_MS);
   }
 
   // Neu laden nach einem vollständigen Durchlauf, aber nur, wenn der Server erreichbar ist

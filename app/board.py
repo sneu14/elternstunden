@@ -5,7 +5,7 @@ Zugang über einen geheimen, im Admin neu setzbaren Link – ohne Angaben zu ein
 import hmac
 import re
 
-from flask import Blueprint, current_app, render_template
+from flask import Blueprint, current_app, jsonify, render_template
 
 from .models import the_kita
 from .qr import qr_svg
@@ -16,19 +16,45 @@ bp = Blueprint("board", __name__)
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{20,64}$")
 
 
-@bp.get("/anzeige/<token>")
-def show(token):
+def _check(token):
+    """Prüft den Link-Code. Rückgabe: (Konfiguration, None) oder (None, Fehlerantwort)."""
     key = f"board-ip:{client_ip()}"
     wait = is_limited(key, current_app.config["TOKEN_FAILS_PER_IP"], 3600)
     if wait:
-        return render_template("error.html", code=429, title="Zu viele Versuche",
-                               text=f"Bitte in {minutes(wait)} erneut versuchen.", back="/"), 429
+        return None, (render_template("error.html", code=429, title="Zu viele Versuche",
+                                      text=f"Bitte in {minutes(wait)} erneut versuchen.", back="/"), 429)
     cfg = dashboard_config()
     if not (cfg["token"] and TOKEN_RE.match(token) and hmac.compare_digest(token, cfg["token"])):
         record(key)
-        return render_template("error.html", code=404, title="Link ungültig",
-                               text="Dieser Link zum Info-Dashboard ist nicht (mehr) gültig. Bitte bei der Kita nach "
-                                    "dem aktuellen Link fragen.", back="/"), 404
+        return None, (render_template("error.html", code=404, title="Link ungültig",
+                                      text="Dieser Link zum Info-Dashboard ist nicht (mehr) gültig. Bitte bei der Kita "
+                                           "nach dem aktuellen Link fragen.", back="/"), 404)
+    return cfg, None
+
+
+@bp.get("/anzeige/<token>/offen")
+def open_tasks(token):
+    """Für das Dashboard: IDs der noch offenen Tätigkeiten und "noch frei" – beim Weiterblättern abgefragt."""
+    cfg, err = _check(token)
+    if err:
+        return jsonify({"error": "invalid"}), err[1]
+    from .poster import fmt_h
+    from .tasks import free_summary, open_tasks_for_poster
+    kita = the_kita()
+    free = free_summary(kita.id)
+    text = ""
+    if free["count"]:
+        text = f"Noch frei: {free['count']} Tätigkeit{'en' if free['count'] != 1 else ''}" + \
+               (f" mit ca. {fmt_h(free['hours'])} Stunden" if free["hours"] else "")
+    ids = [t.id for t in open_tasks_for_poster(kita.id)] if cfg["tasks"] else []
+    return jsonify({"open": ids, "free_text": text})
+
+
+@bp.get("/anzeige/<token>")
+def show(token):
+    cfg, err = _check(token)
+    if err:
+        return err
     from markupsafe import Markup
 
     from .poster import _headline, fmt_h, kita_summary, summary_subline
