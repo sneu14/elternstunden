@@ -173,6 +173,20 @@ class FamilyStatus:
         return round(self.done + self.carry_in, 2)
 
     @property
+    def net_yearly_target(self):
+        """Jahressoll abzüglich Übertrag aus dem Vorjahr = in diesem Kita-Jahr noch zu leistende Stunden."""
+        return max(0.0, round(self.yearly_target - self.carry_in, 2))
+
+    @property
+    def net_factor(self):
+        """Anteil des Solls, der nach Abzug des Übertrags tatsächlich zu leisten ist (gleichmäßig verteilt)."""
+        return self.net_yearly_target / self.yearly_target if self.yearly_target else 0.0
+
+    @property
+    def net_target_to_date(self):
+        return round(self.target_to_date * self.net_factor, 2)
+
+    @property
     def carry_out(self):
         """Mehrstunden über dem Jahressoll – werden beim Jahresabschluss ins nächste Kita-Jahr übertragen
         (bei laufendem Jahr: Stand heute)."""
@@ -295,16 +309,17 @@ def compute_status(family, ref=None, start_year=None):
     return compute_statuses([family], ref, start_year)[0]
 
 
-def monthly_series(statuses, ref=None):
+def monthly_series(statuses, ref=None, net=False):
     """Soll/Ist-Kurve über alle übergebenen Familien (für das Dashboard), nach Kalendermonaten.
     Das Soll eines Kita-Monats wird dem Kalendermonat zugeordnet, in dem er beginnt.
-    Überträge aus dem Vorjahr (und Stunden bereinigter Jahre ohne Einzel-Einträge) werden dem ersten
-    Monat des Kita-Jahres gutgeschrieben: als eigene Reihe "carry" und in der kumulierten Ist-Kurve."""
+    Stunden bereinigter Jahre ohne Einzel-Einträge werden dem ersten Monat des Kita-Jahres gutgeschrieben.
+    net=False: Überträge aus dem Vorjahr zählen im ersten Monat zum Ist (eigene Reihe "carry").
+    net=True: Ist ohne Überträge; das Soll ist je Familie um ihren Übertrag gekürzt und gleichmäßig verteilt."""
     ref = ref or date.today()
     cutoff = date(ref.year, ref.month, 1)
     per_month = {}  # "YYYY-MM" -> [soll, ist]
     for s in statuses:
-        per = s.family.yearly_hours / (len(s.period.months) or 12)
+        per = s.family.yearly_hours / (len(s.period.months) or 12) * (s.net_factor if net else 1)
         for m in s.period.months:
             slot = per_month.setdefault(m[0].strftime("%Y-%m"), [0.0, 0.0])
             if is_member(s.family, m):
@@ -312,7 +327,7 @@ def monthly_series(statuses, ref=None):
         for key, hours in s.monthly.items():
             per_month.setdefault(key, [0.0, 0.0])[1] += hours
     labels, soll, ist, soll_cum, ist_cum, carry, carry_cum = [], [], [], [], [], [], []
-    carry_total = round(sum(s.carry_in for s in statuses), 2)
+    carry_total = round(sum(s.carry_in for s in statuses), 2) if not net else 0.0
     archived_total = round(sum(s.archived for s in statuses), 2)
     cs, ci = 0.0, carry_total + archived_total
     for idx, key in enumerate(sorted(per_month)):

@@ -60,7 +60,7 @@ def test_backlog_table_wide_with_amount(app, admin):
     assert "Alle Familien nach Rückstand" in section
 
 
-def test_charts_include_carry(app, admin):
+def test_charts_exclude_carry(app, admin):
     import json
     import re
     from app.calc import close_year
@@ -73,12 +73,21 @@ def test_charts_include_carry(app, admin):
         close_year(k, y - 1, "test")  # 6 h Übertrag ins aktuelle Jahr
     h = admin.get("/admin/").data.decode()
     series = json.loads(re.search(r"const S = (\{.*?\});", h).group(1))
-    assert series["carry_total"] == 6
-    assert series["carry"][0] == 6 and not any(series["carry"][1:])
-    first_ist = next(v for v in series["ist_cum"] if v is not None)
-    assert first_ist >= 6  # kumulierte Ist-Kurve startet mit dem Übertrag
-    assert max(v for v in series["ist_cum"] if v is not None) == 8  # 6 Übertrag + 2 geleistet
-    assert "inkl. 6 h Übertrag" in h and "davon Übertrag aus Vorjahr" in h
+    assert series["carry_total"] == 0 and not any(series["carry"])  # keine Übertrag-Reihe
+    assert max(v for v in series["ist_cum"] if v is not None) == 2  # nur geleistete Stunden
+    assert sum(series["ist"]) == 2
+    with app.app_context():
+        from app.calc import families_for_year
+        statuses = families_for_year(1, y)
+        gross = sum(s.yearly_target for s in statuses)
+    # kumuliertes Soll = Summe der Jahressolls abzüglich 6 h Übertrag, Monats-Soll passend dazu
+    assert abs(series["soll_cum"][-1] - (gross - 6)) < 0.05
+    assert abs(sum(series["soll"]) - (gross - 6)) < 0.05
+    assert "Soll abzgl. 6 h Übertrag" in h and "davon Übertrag aus Vorjahr" not in h
+    # Info-Dashboard und Aushang zählen den Übertrag weiterhin mit
+    with app.app_context():
+        from app.calc import monthly_series
+        assert monthly_series(families_for_year(1, y))["carry_total"] == 6
 
 
 def test_statistics_include_carry(app, admin):
@@ -98,8 +107,10 @@ def test_statistics_include_carry(app, admin):
         db.session.add(F(name="Dritte", kita=db.session.get(Kita, 2)))  # zweite Kita -> Tabelle "Nach Kita"
         db.session.commit()
     h = admin.get("/admin/").data.decode()
-    assert '<div class="v">8</div><div class="l">Ist inkl. Übertrag</div>' in h
-    assert "davon Übertrag aus Vorjahr" in h and "(2 h geleistet)" in h
+    kpis = h[h.index('<div class="kpis">'):h.index('<div class="grid grid-2">')]
+    assert '<div class="v">2</div><div class="l">geleistete Stunden</div>' in kpis  # ohne Übertrag
+    assert "Jahressoll abzgl. Übertrag" in kpis
+    assert '<div class="v">6</div><div class="l">Übertrag aus dem Vorjahr' in kpis   # eigene Kachel
     kita = h[h.index("<h2>Nach Kita</h2>"):]
     assert "Ist inkl. Übertrag" in kita and "davon Übertrag" in kita
     gruppe = h[h.index("<h2>Nach Gruppe</h2>"):]

@@ -38,12 +38,12 @@
 {% endfor %}
 <div class="kpis">
   <div class="kpi"><div class="v">{{ statuses|length }}</div><div class="l">aktive Familien</div></div>
-  <div class="kpi"><div class="v">{{ totals.total|hours }}</div><div class="l">{{ 'Ist inkl. Übertrag' if totals.uebertrag else 'geleistete Stunden' }}</div></div>
-  {% if totals.uebertrag %}<div class="kpi"><div class="v">{{ totals.uebertrag|hours }}</div><div class="l">davon Übertrag aus Vorjahr
-    ({{ totals.ist|hours }} h geleistet)</div></div>{% endif %}
-  <div class="kpi"><div class="v">{{ totals.soll_bisher|hours }}</div><div class="l">Soll bis heute</div></div>
-  <div class="kpi"><div class="v">{{ totals.soll|hours }}</div><div class="l">Jahressoll gesamt</div></div>
-  <div class="kpi"><div class="v" style="color:{{ 'var(--green)' if totals.total >= totals.soll_bisher else 'var(--red)' }}">{{ (totals.total - totals.soll_bisher)|hours(sign=true) }}</div><div class="l">Differenz zum Soll</div></div>
+  <div class="kpi"><div class="v">{{ totals.ist|hours }}</div><div class="l">geleistete Stunden</div></div>
+  <div class="kpi"><div class="v">{{ totals.soll_bisher_netto|hours }}</div><div class="l">Soll bis heute{{ ' (abzgl. Übertrag)' if totals.uebertrag }}</div></div>
+  <div class="kpi"><div class="v">{{ totals.soll_netto|hours }}</div><div class="l">{{ 'Jahressoll abzgl. Übertrag' if totals.uebertrag else 'Jahressoll gesamt' }}</div></div>
+  <div class="kpi"><div class="v" style="color:{{ 'var(--green)' if totals.ist >= totals.soll_bisher_netto else 'var(--red)' }}">{{ (totals.ist - totals.soll_bisher_netto)|hours(sign=true) }}</div><div class="l">Differenz zum Soll</div></div>
+  {% if totals.uebertrag %}<div class="kpi"><div class="v">{{ totals.uebertrag|hours }}</div><div class="l">Übertrag aus dem Vorjahr
+    (Jahressoll ohne Abzug: {{ totals.soll|hours }} h)</div></div>{% endif %}
   <a class="kpi" href="{{ url_for('admin.families', sort='rueckstand') }}"><div class="v">{{ totals.betrag|euro }}</div><div class="l">Beträge nach bisherigem Stand</div></a>
   <a class="kpi" href="{{ url_for('admin.tasks', status='open', kita=kita.id if kita else None, gruppe=tag.id if tag else None) }}">
     <div class="v">{{ free.count }} · {{ free.hours|hours }} h</div><div class="l">Tätigkeiten / Stunden noch frei{% if free.unestimated %} ({{ free.unestimated }} ohne Schätzung){% endif %}</div></a>
@@ -52,11 +52,11 @@
 
 <div class="grid grid-2">
   <div class="card">
-    <h2>Gesamtstunden kumuliert: Soll vs. Ist{% if series.carry_total %} <span class="small muted">(inkl. {{ series.carry_total|hours }} h Übertrag)</span>{% endif %}</h2>
+    <h2>Gesamtstunden kumuliert: Soll vs. Ist{% if totals.uebertrag %} <span class="small muted">(Soll abzgl. {{ totals.uebertrag|hours }} h Übertrag)</span>{% endif %}</h2>
     <div class="chart-box"><canvas id="cum"></canvas></div>
   </div>
   <div class="card">
-    <h2>Geleistete Stunden pro Monat{% if series.carry_total %} <span class="small muted">(+ Übertrag im ersten Monat)</span>{% endif %}</h2>
+    <h2>Geleistete Stunden pro Monat</h2>
     <div class="chart-box"><canvas id="monthly"></canvas></div>
   </div>
 </div>
@@ -165,10 +165,8 @@ new Chart(document.getElementById('cum'), {
   type: 'line',
   data: {labels: S.labels, datasets: [
     {label: 'Soll (kumuliert)', data: S.soll_cum, borderColor: SOLL, borderDash: [6, 4], pointRadius: 0, tension: 0},
-    {label: S.carry_total ? 'Ist inkl. Übertrag (kumuliert)' : 'Ist (kumuliert)', data: S.ist_cum,
-     borderColor: COL.primary, backgroundColor: COL.primary + '1f', fill: true, tension: .2},
-    ...(S.carry_total ? [{label: 'davon Übertrag aus Vorjahr', data: S.carry_cum, borderColor: COL.green,
-                          backgroundColor: COL.green + '33', fill: 'origin', pointRadius: 0, borderWidth: 1.5}] : [])
+    {label: 'Ist (kumuliert)', data: S.ist_cum,
+     borderColor: COL.primary, backgroundColor: COL.primary + '1f', fill: true, tension: .2}
   ]},
   options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
             plugins: {tooltip: tip}, scales: {y: {beginAtZero: true, title: {display: true, text: 'Stunden'}}}}
@@ -176,12 +174,11 @@ new Chart(document.getElementById('cum'), {
 new Chart(document.getElementById('monthly'), {
   type: 'bar',
   data: {labels: S.labels, datasets: [
-    ...(S.carry_total ? [{label: 'Übertrag aus Vorjahr', data: S.carry, backgroundColor: COL.green, stack: 'ist'}] : []),
     {label: 'Ist', data: S.ist, backgroundColor: COL.primary, stack: 'ist'},
     {label: 'Soll', data: S.soll, type: 'line', borderColor: SOLL, borderDash: [6, 4], pointRadius: 0, stepped: 'middle', stack: 'soll'}
   ]},
   options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
-            plugins: {tooltip: {...tip, filter: c => c.parsed.y !== 0 || c.dataset.stack !== 'ist' || c.dataset.label === 'Ist'}},
+            plugins: {tooltip: tip},
             scales: {x: {stacked: true}, y: {stacked: true, beginAtZero: true}}}
 });
 new Chart(document.getElementById('status'), {

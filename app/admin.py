@@ -202,7 +202,7 @@ def dashboard():
     year, years = _year_filter(kita_id)
     tag_id, tag, tags = _tag_filter()
     statuses = families_for_year(kita_id, year, tag_id=tag_id)
-    series = monthly_series(statuses)
+    series = monthly_series(statuses, net=True)  # Übersicht: ohne Überträge, Soll um Überträge gekürzt
     counts = {k: 0 for k in STATUS}
     for s in statuses:
         counts[s.status] += 1
@@ -218,6 +218,8 @@ def dashboard():
     totals = {
         "soll": sum(s.yearly_target for s in statuses),
         "soll_bisher": sum(s.target_to_date for s in statuses),
+        "soll_netto": round(sum(s.net_yearly_target for s in statuses), 2),
+        "soll_bisher_netto": round(sum(s.net_target_to_date for s in statuses), 2),
         "ist": sum(s.done for s in statuses),
         "offen": sum(s.pending for s in statuses),
         "betrag": sum(s.amount_to_date for s in statuses),

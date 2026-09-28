@@ -236,7 +236,7 @@ def test_carry_shown_in_views(app, admin):
     close(app, y - 1)
     assert "Überträge je Kita-Jahr" in admin.get("/admin/familien/1").data.decode()
     assert "+6" in admin.get("/admin/familien").data.decode()
-    assert "Übertrag aus Vorjahr" in admin.get("/admin/").data.decode()
+    assert "Übertrag aus dem Vorjahr" in admin.get("/admin/").data.decode()
     csv = admin.get("/admin/familien/export.csv").data.decode("utf-8-sig")
     assert "Übertrag aus Vorjahr" in csv.splitlines()[0] and ";6,00;" in csv
     fam = app.test_client()
