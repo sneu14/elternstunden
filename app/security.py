@@ -164,7 +164,7 @@ def security_headers(resp):
     if current_app.config["SESSION_COOKIE_SECURE"]:
         h.setdefault("Strict-Transport-Security", "max-age=31536000")
     # Seiten mit persönlichen Daten nicht in geteilten Caches ablegen
-    if request.path.startswith(("/admin", "/app")) and request.endpoint != "family.manifest":
+    if request.path.startswith(("/admin", "/app")):  # inkl. Manifest (enthält den Zugangscode)
         h.setdefault("Cache-Control", "no-store")
     return resp
 

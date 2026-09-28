@@ -7,7 +7,7 @@
   <span class="spacer"></span>{% if not e.id %}<a class="btn sec sm" href="{{ url_for('admin.csv_import') }}">Mehrere Einträge per CSV importieren</a>{% endif %}</div>
 <form method="post" class="card" style="max-width:640px">
   {{ m.csrf() }}
-  <input type="hidden" name="back" value="{{ request.args.get('back', '') }}">
+  <input type="hidden" name="back" value="{{ safe_back(request.args.get('back'), '') }}">
   {% if families is not none %}
     <label>Familie *</label>
     <select name="family_id" required autofocus>
@@ -33,7 +33,7 @@
 </form>
 {% if e.id %}
 <form method="post" action="{{ url_for('admin.entry_delete', eid=e.id) }}" onsubmit="return confirm('Eintrag löschen?')">
-  {{ m.csrf() }}<input type="hidden" name="back" value="{{ request.args.get('back', '') }}">
+  {{ m.csrf() }}<input type="hidden" name="back" value="{{ safe_back(request.args.get('back'), '') }}">
   <button class="danger sm">Eintrag löschen</button>
 </form>
 {% endif %}

@@ -1,0 +1,19 @@
+{# SPDX-License-Identifier: GPL-2.0-only · Copyright (C) 2026 Sebastian Neu -#}
+{% extends "family/base.html" %}
+{% block body %}
+<header class="app-head"><div class="inner{{ ' with-logo' if logo_url() }}">
+  {% if logo_url() %}<img class="logo-app" src="{{ logo_url() }}" alt="Logo">{% endif %}<h1>Elternstunden</h1>
+</div></header>
+<main>
+  <div class="card" style="text-align:center">
+    <h2>Familie wechseln?</h2>
+    <p>Auf diesem Gerät ist bereits <b>Familie {{ current.name }}</b> angemeldet.<br>
+       Möchten Sie stattdessen zu <b>Familie {{ new.name }}</b> wechseln?</p>
+    <form method="post" action="{{ url_for('family.login', token=token) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <p><button class="block">Zu Familie {{ new.name }} wechseln</button></p>
+    </form>
+    <p><a class="btn sec block" href="{{ url_for('family.home') }}">Bei Familie {{ current.name }} bleiben</a></p>
+  </div>
+</main>
+{% endblock %}

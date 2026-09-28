@@ -96,6 +96,8 @@ def create_app(config=Config):
     app.jinja_env.filters["euro"] = fmt_euro
     app.jinja_env.filters["todate"] = lambda s: date.fromisoformat(s) if s else None
     from .utils import to_local
+    from .security import safe_admin_path
+    app.jinja_env.globals["safe_back"] = lambda url, default: safe_admin_path(url) or default
     app.jinja_env.filters["dt"] = lambda v, fmt="%d.%m.%Y %H:%M": to_local(v).strftime(fmt) if v else ""
     app.jinja_env.globals["today"] = date.today
 

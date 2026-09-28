@@ -709,7 +709,7 @@ def csv_import():
 @bp.get("/import/vorlage.csv")
 @login_required
 def csv_import_template():
-    fams = [f.name for f in active_families()[:2]] or ["Müller", "Schmidt"]
+    fams = [_csv_text(f.name).replace(";", ",") for f in active_families()[:2]] or ["Müller", "Schmidt"]
     lines = ["Familienname;Datum;Stunden;Tätigkeit",
              f"{fams[0]};{date.today().replace(day=1).strftime('%d.%m.%Y')};2,5;Gartenaktion",
              f"{fams[-1]};{date.today().strftime('%d.%m.%Y')};1;Kuchen für das Sommerfest"]

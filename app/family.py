@@ -80,7 +80,7 @@ def family_required(view):
     return wrapped
 
 
-@bp.get("/login/<token>")
+@bp.route("/login/<token>", methods=["GET", "POST"])
 def login(token):
     wait = _token_blocked()
     if wait:
@@ -89,6 +89,11 @@ def login(token):
     if not f:
         _token_failed(token)
         return render_template("family/no_login.html", invalid=True), 403
+    current = _current_family()
+    if current and current.id != f.id and request.method == "GET":
+        # Auf diesem Gerät ist bereits eine andere Familie angemeldet: nicht stillschweigend umschalten
+        # (Schutz davor, über einen fremden Link unbemerkt in eine andere Familie gewechselt zu werden).
+        return render_template("family/switch.html", current=current, new=f, token=token)
     target = request.cookies.get("after_login", "")
     resp = redirect(target if re.fullmatch(r"/app/taetigkeiten/\d+", target) else url_for("family.home"))
     resp.delete_cookie("after_login", path="/app/")

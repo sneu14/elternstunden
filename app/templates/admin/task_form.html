@@ -3,13 +3,13 @@
 {% import "admin/_macros.html" as m with context %}
 {% block title %}{{ 'Tätigkeit bearbeiten' if t.id else 'Neue Tätigkeit' }}{% endblock %}
 {% block content %}
-<p><a href="{{ request.args.get('back') or url_for('admin.tasks') }}">← Tätigkeiten</a></p>
+<p><a href="{{ safe_back(request.args.get('back'), url_for('admin.tasks')) }}">← Tätigkeiten</a></p>
 <h1>{{ 'Tätigkeit bearbeiten' if t.id else 'Neue Tätigkeit' }}</h1>
 {% if t.id and t.status == 'booked' %}<div class="flash ok">Übernommen von Familie <b>{{ t.family.name if t.family else '?' }}</b>
   {% if t.booked_at %}am {{ t.booked_at|dt('%d.%m.%Y') }}{% endif %}. Änderungen sieht die Familie sofort in der App.</div>{% endif %}
 <form method="post" class="card" style="max-width:720px">
   {{ m.csrf() }}
-  <input type="hidden" name="back" value="{{ request.args.get('back', '') }}">
+  <input type="hidden" name="back" value="{{ safe_back(request.args.get('back'), '') }}">
   <label for="title">Titel *</label>
   <input id="title" type="text" name="title" maxlength="120" required value="{{ request.form.title or t.title or '' }}"
          placeholder="z.B. Sandkasten auffüllen" autofocus>
@@ -32,7 +32,7 @@
   <label for="fam">Direkt einer Familie zuordnen (optional)</label>
   <select id="fam" name="family_id">
     <option value="">– keine, Familien können sie in der App übernehmen –</option>
-    {% for fa in families %}<option value="{{ fa.id }}" {{ 'selected' if t.family_id == fa.id }}>{{ fa.name }}{% if fa.children %} ({{ fa.children }}){% endif %}{% if kitas|length > 1 %} – {{ fa.kita.name }}{% endif %}</option>{% endfor %}
+    {% for fa in families %}<option value="{{ fa.id }}" {{ 'selected' if t.family_id == fa.id }}>{{ fa.name }}{% if fa.children and g.admin.is_full_admin %} ({{ fa.children }}){% endif %}{% if kitas|length > 1 %} – {{ fa.kita.name }}{% endif %}</option>{% endfor %}
     {% if t.family and not t.family.active %}<option value="{{ t.family.id }}" selected>{{ t.family.name }} (inaktiv)</option>{% endif %}
   </select>
   <p class="small muted" style="margin:.2rem 0 0">Mit Zuordnung gilt die Tätigkeit als übernommen: andere Familien sehen sie nicht,
@@ -48,7 +48,7 @@
   <p class="row">
     <button>Speichern</button>
     {% if not t.id %}<button class="sec" name="again" value="1">Speichern &amp; ähnliche anlegen</button>{% endif %}
-    <a class="btn sec" href="{{ request.args.get('back') or url_for('admin.tasks') }}">Abbrechen</a>
+    <a class="btn sec" href="{{ safe_back(request.args.get('back'), url_for('admin.tasks')) }}">Abbrechen</a>
   </p>
 </form>
 {% endblock %}

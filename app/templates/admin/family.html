@@ -60,7 +60,7 @@
         <p class="row">
           <a class="btn sec sm" href="{{ url_for('admin.qr_print', id=f.id) }}" target="_blank">Drucken</a>
           <a class="btn sec sm" href="{{ url_for('admin.family_qr_svg', fid=f.id) }}" download>SVG</a>
-          <button class="sec sm" type="button" onclick="navigator.clipboard.writeText('{{ login_url }}');this.textContent='kopiert ✓'">Link kopieren</button>
+          <button class="sec sm" type="button" onclick="navigator.clipboard.writeText({{ login_url|tojson|forceescape }});this.textContent='kopiert ✓'">Link kopieren</button>
         </p>
         <form method="post" action="{{ url_for('admin.family_token', fid=f.id) }}"
               onsubmit="return confirm('Neuen QR-Code erzeugen? Der bisherige Code und alle damit angemeldeten Geräte werden ungültig.')">
