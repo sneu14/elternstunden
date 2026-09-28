@@ -32,10 +32,12 @@ def fmt_h(v):
 
 
 def kita_summary(kita, year=None):
+    """Stand der Kita für Aushang und Info-Dashboard: nur in diesem Kita-Jahr geleistete Stunden;
+    Plan und Jahresziel sind je Familie um den Übertrag aus dem Vorjahr gekürzt."""
     statuses = families_for_year(kita.id, year)
-    total = sum(s.total for s in statuses)
-    soll_bisher = sum(s.target_to_date for s in statuses)
-    soll = sum(s.yearly_target for s in statuses)
+    total = round(sum(s.done for s in statuses), 2)
+    soll_bisher = round(sum(s.net_target_to_date for s in statuses), 2)
+    soll = round(sum(s.net_yearly_target for s in statuses), 2)
     n = len(statuses)
     diff = round(total - soll_bisher, 2)
     counts = {k: 0 for k in STATUS}
@@ -48,7 +50,7 @@ def kita_summary(kita, year=None):
         # Ampel der ganzen Kita: durchschnittlicher Rückstand pro Familie
         "status": status_for(-diff / n) if n else "green",
         "period": statuses[0].period if statuses else None,
-        "series": monthly_series(statuses),
+        "series": monthly_series(statuses, net=True),
         "free": free_summary(kita.id),
     }
 
@@ -170,11 +172,13 @@ def _page(c, kita, d, note, contact):
     y -= box_h + 8 * mm
 
     # ---- Kennzahlen
-    kpis = [(fmt_h(d["total"]), "Stunden geleistet" + (" (inkl. Übertrag)" if d["carry"] else "")),
-            (fmt_h(d["soll_bisher"]), "Plan bis heute"),
-            (fmt_h(d["soll"]), "Jahresziel"),
+    kpis = [(fmt_h(d["total"]), "Stunden geleistet"),
+            (fmt_h(d["soll_bisher"]), "Plan bis heute" + (" (abzgl. Übertrag)" if d["carry"] else "")),
+            (fmt_h(d["soll"]), "Jahresziel" + (" (abzgl. Übertrag)" if d["carry"] else "")),
             (fmt_h(d["remaining"]), "noch bis zum Jahresziel")]
-    kw = (W - 2 * M - 3 * 4 * mm) / 4
+    if d["carry"]:
+        kpis.append((fmt_h(d["carry"]), "Übertrag aus dem Vorjahr"))
+    kw = (W - 2 * M - (len(kpis) - 1) * 4 * mm) / len(kpis)
     for i, (v, l) in enumerate(kpis):
         x = M + i * (kw + 4 * mm)
         c.setFillColor(HexColor("#f3f5f8"))

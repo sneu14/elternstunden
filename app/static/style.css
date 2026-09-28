@@ -258,6 +258,8 @@ body.board { margin: 0; }
   .board-sub { font-size: 1.2rem; }
   .board-kpis { grid-template-columns: repeat(4, 1fr); gap: 1.2vw; }
   .board-kpis .kpi .v { font-size: 2.4rem; }
+  .board-kpis.five { grid-template-columns: repeat(5, 1fr); }
+  .board-kpis.five .kpi .v { font-size: 2rem; }
   .board-progress { height: 2.4vh; }
   .board-chart { display: flex; flex-direction: column; min-height: 0; }
   .board-chart-box { flex: 1; height: auto; min-height: 0; }

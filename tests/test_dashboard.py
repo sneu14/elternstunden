@@ -84,7 +84,7 @@ def test_charts_exclude_carry(app, admin):
     assert abs(series["soll_cum"][-1] - (gross - 6)) < 0.05
     assert abs(sum(series["soll"]) - (gross - 6)) < 0.05
     assert "Soll abzgl. 6 h Übertrag" in h and "davon Übertrag aus Vorjahr" not in h
-    # Info-Dashboard und Aushang zählen den Übertrag weiterhin mit
+    # ohne net=True zählt der Übertrag weiterhin im ersten Monat zum Ist
     with app.app_context():
         from app.calc import monthly_series
         assert monthly_series(families_for_year(1, y))["carry_total"] == 6

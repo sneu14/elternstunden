@@ -153,3 +153,35 @@ def test_board_refreshes_in_place(app, admin):
     assert 'id="offline"' in h and "Verbindung unterbrochen" in h
     assert 'http-equiv="refresh"' not in h and "method: 'HEAD'" not in h   # kein komplettes Neuladen mehr
     assert 'id="tasks"' in h
+
+
+def test_board_and_poster_without_carry(app, admin):
+    import io
+
+    import pypdf
+
+    from app.calc import close_year, families_for_year, period_for
+    from app.models import Kita
+    from app.poster import kita_summary
+    with app.app_context():
+        k = db.session.get(Kita, 1)
+        y = period_for(k).year
+        db.session.add(WorkEntry(family_id=1, work_date=date(y - 1, 10, 5), hours=30, description="Vorjahr", status="approved"))
+        db.session.add(WorkEntry(family_id=1, work_date=date.today(), hours=2, description="heute", status="approved"))
+        db.session.commit()
+        close_year(k, y - 1, "test")  # 6 h Übertrag
+        gross = sum(s.yearly_target for s in families_for_year(1, y))
+        d = kita_summary(k)
+        assert d["total"] == 2 and d["carry"] == 6              # geleistet ohne Übertrag
+        assert abs(d["soll"] - (gross - 6)) < 0.05              # Jahresziel abzüglich Übertrag
+        assert d["series"]["carry_total"] == 0 and max(v for v in d["series"]["ist_cum"] if v is not None) == 2
+        assert abs(d["series"]["soll_cum"][-1] - (gross - 6)) < 0.05
+    url = activate(admin)
+    h = anon(app).get(url).data.decode()
+    kpis = h[h.index('data-region="kpis"'):h.index('data-region="progress"')]
+    assert "board-kpis five" in h and "inkl. Übertrag" not in h
+    assert '<div class="v">2</div><div class="l">Stunden geleistet</div>' in kpis
+    assert '<div class="v">6</div><div class="l">Übertrag aus dem Vorjahr</div>' in kpis
+    pdf = admin.get("/admin/aushang.pdf").data
+    text = " ".join(" ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(pdf)).pages).split())
+    assert "Übertrag aus dem Vorjahr" in text and "Jahresziel (abzgl. Übertrag)" in text and "inkl. Übertrag" not in text
