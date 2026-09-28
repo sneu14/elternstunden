@@ -20,7 +20,7 @@
     <div><label>Eintritt</label><input type="date" name="entry_date" value="{{ f.entry_date or '' }}"></div>
     <div><label>Austritt</label><input type="date" name="exit_date" value="{{ f.exit_date or '' }}"></div>
   </div>
-  <p class="small muted">Bei Ein-/Austritt im laufenden Kita-Jahr wird das Soll anteilig pro Monat berechnet (Stichtag 15.).</p>
+  <p class="small muted">Bei Ein-/Austritt im laufenden Kita-Jahr wird das Soll tagesgenau anteilig berechnet (Ein- und Austrittstag zählen mit).</p>
   <label>Gruppen</label>
   <div>
     {% for t in all_tags %}

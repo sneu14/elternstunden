@@ -44,7 +44,7 @@
     {% if s.amount_to_date %}
       <p class="small" style="margin:.5rem 0 0">
         {% if s.period.is_over %}Für das Kita-Jahr {{ s.period.school_year }} fehlen
-        {% else %}Gegenüber dem bisherigen Soll ({{ s.target_to_date|hours }} h nach {{ s.months_done }} Monat{{ 'en' if s.months_done != 1 }}) fehlen
+        {% else %}Gegenüber dem bisherigen Soll ({{ s.target_to_date|hours }} h bis {{ s.soll_until|d }}) fehlen
         {% endif %}
         {{ s.missing_to_date|hours }} h × {{ s.rate|euro }} pro Stunde.
       </p>

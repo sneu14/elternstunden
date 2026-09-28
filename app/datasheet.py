@@ -148,7 +148,7 @@ def build_datasheet(family, admin_name=None):
     rows = []
     for y in years:
         s = compute_status(f, start_year=y)
-        if not (s.member_months or s.done or s.pending or s.carry_in):
+        if not (s.member_days or s.done or s.pending or s.carry_in):
             continue
         extra = []
         r = notes.get(y)

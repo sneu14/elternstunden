@@ -69,7 +69,7 @@ def summary_subline(d):
     if d["soll_bisher"]:
         pct = round(100 * d["total"] / d["soll_bisher"])
         return f"{fmt_h(d['total'])} von {fmt_h(d['soll_bisher'])} geplanten Stunden bis heute geleistet ({pct} %)"
-    return "Der Plan zählt ab dem ersten abgeschlossenen Monat – jede Stunde bringt Vorsprung."
+    return "Der Plan wächst ab morgen jeden Tag ein Stück – jede Stunde bringt Vorsprung."
 
 
 def _text(c, x, y, txt, size=10, font="Helvetica", color=None, align="left"):

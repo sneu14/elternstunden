@@ -26,7 +26,7 @@
   </details>
 </div>
 {% if statuses %}
-<p class="muted small">Kita-Jahr {{ periods|join(' bzw. ') }} · Soll zählt abgeschlossene Kita-Monate · nur freigegebene Stunden werden angerechnet.
+<p class="muted small">Kita-Jahr {{ periods|join(' bzw. ') }} · Soll tagesgenau bis gestern · nur freigegebene Stunden werden angerechnet.
   {% if year and year < cur_year %}<b>Abgeschlossenes Kita-Jahr</b> – Beträge sind endgültig fällig.{% elif year and year > cur_year %}<b>Kommendes Kita-Jahr.</b>{% endif %}</p>
 {% else %}
 <p class="muted">Für dieses Kita-Jahr liegen keine Familien vor.</p>
@@ -53,7 +53,6 @@
 <div class="grid grid-2">
   <div class="card">
     <h2>Gesamtstunden kumuliert: Soll vs. Ist{% if totals.uebertrag %} <span class="small muted">(Soll abzgl. {{ totals.uebertrag|hours }} h Übertrag)</span>{% endif %}</h2>
-    <p class="small muted" style="margin-top:-.4rem">Bis heute zählt ein Monat zum Soll, sobald er abgeschlossen ist – wie bei „Soll bis heute“.</p>
     <div class="chart-box"><canvas id="cum"></canvas></div>
   </div>
   <div class="card">

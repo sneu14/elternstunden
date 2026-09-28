@@ -24,7 +24,15 @@ def test_soll_standard_and_custom_start(app):
     with app.app_context():
         f = db.session.get(Family, 1)
         s = compute_status(f, ref=date(2025, 10, 1), start_year=2025)
-        assert (s.target_to_date, s.months_done) == (2.0, 1)
+        # tagesgenau: 24 h / 365 Tage × 30 Tage September; am 1.10. genau das Soll für September
+        assert (s.target_to_date, s.soll_until, s.yearly_target) == (round(24 * 30 / 365, 2), date(2025, 9, 30), 24.0)
+        assert compute_status(f, ref=date(2025, 9, 1), start_year=2025).target_to_date == 0
+        assert compute_status(f, ref=date(2025, 9, 2), start_year=2025).target_to_date == round(24 / 365, 2)
+        # Ein- und Austritt tagesgenau anteilig (beide Tage zählen mit)
+        f.entry_date, f.exit_date = date(2025, 9, 11), date(2025, 9, 20)
+        s = compute_status(f, ref=date(2025, 10, 1), start_year=2025)
+        assert s.member_days == 10 and s.yearly_target == s.target_to_date == round(24 * 10 / 365, 2)
+        f.entry_date = f.exit_date = None
         db.session.add(KitaPeriod(kita=f.kita, start_year=2025, start_date=date(2025, 8, 15)))
         db.session.commit()
         db.session.expire_all()

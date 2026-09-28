@@ -83,15 +83,11 @@ def test_poster_requires_login(app):
     assert app.test_client().get("/admin/aushang.pdf").status_code == 302
 
 
-def test_poster_at_start_of_year(app, admin):
-    # Kita-Jahr gerade begonnen: noch kein Monat abgeschlossen -> kein "x von 0 geplanten Stunden"
-    with app.app_context():
-        db.session.add(WorkEntry(family_id=1, work_date=date.today(), hours=3, description="x", status="approved"))
-        db.session.commit()
-        started = period_for(db.session.get(Kita, 1)).months[0][1] > date.today()
-    text = _pdf_text(admin.get("/admin/aushang.pdf").data)
-    if started:
-        assert "von 0 geplanten" not in text and "Toller Start: schon 3 Stunden!" in text
+def test_poster_at_start_of_year():
+    # erster Tag des Kita-Jahres: noch kein Soll -> kein "x von 0 geplanten Stunden"
+    from app.poster import _headline, summary_subline
+    d = {"soll_bisher": 0, "total": 3, "diff": 3}
+    assert _headline(d) == "Toller Start: schon 3 Stunden!" and "von 0 geplanten" not in summary_subline(d)
 
 
 def test_poster_tasks_independent_of_families_and_explicit_when_none(app, admin):

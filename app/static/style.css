@@ -222,8 +222,6 @@ body.board { margin: 0; }
 .board-headline { font-size: 1.8rem; font-weight: 800; line-height: 1.15; }
 .board-sub { margin-top: .3rem; }
 .board-label { font-weight: 700; margin-top: .3rem; opacity: .95; }
-.board-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-.board-kpis .kpi { text-align: center; }
 .board-pct { color: var(--primary); }
 .board-progress { height: 22px; margin: .6rem 0 .3rem; }
 .board-chart-box { position: relative; height: 260px; }
@@ -252,14 +250,10 @@ body.board { margin: 0; }
   .board-head h1 { font-size: 2.4rem; }
   .board-clock { font-size: 3rem; }
   .board-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 1.6vw; }
-  .board-left { min-height: 0; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); gap: 1.6vh; }
+  .board-left { min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 1.6vh; }
   .board-right { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 1.6vh; }
   .board-headline { font-size: 2.6rem; }
   .board-sub { font-size: 1.2rem; }
-  .board-kpis { grid-template-columns: repeat(4, 1fr); gap: 1.2vw; }
-  .board-kpis .kpi .v { font-size: 2.4rem; }
-  .board-kpis.five { grid-template-columns: repeat(5, 1fr); }
-  .board-kpis.five .kpi .v { font-size: 2rem; }
   .board-progress { height: 2.4vh; }
   .board-chart { display: flex; flex-direction: column; min-height: 0; }
   .board-chart-box { flex: 1; height: auto; min-height: 0; }

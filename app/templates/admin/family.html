@@ -25,7 +25,7 @@
     <div class="kpis" style="margin-top:.75rem">
       <div class="kpi"><div class="v">{{ s.done|hours }}</div><div class="l">geleistet{% if s.archived %} (davon {{ s.archived|hours }} archiviert){% endif %}</div></div>
       {% if s.carry_in %}<a class="kpi" href="#uebertrag"><div class="v">+{{ s.carry_in|hours }}</div><div class="l">Übertrag aus Vorjahr</div></a>{% endif %}
-      <div class="kpi"><div class="v">{{ s.target_to_date|hours }}</div><div class="l">Soll bisher ({{ s.months_done }} Mon.)</div></div>
+      <div class="kpi"><div class="v">{{ s.target_to_date|hours }}</div><div class="l">Soll bisher{% if s.soll_until %} (bis {{ s.soll_until|d }}){% endif %}</div></div>
       <div class="kpi"><div class="v" style="color:{{ s.status_color }}">{{ s.diff|hours(sign=true) }}</div><div class="l">{{ 'vor' if s.diff >= 0 else 'hinter' }} dem Soll</div></div>
       <div class="kpi"><div class="v">{{ s.yearly_target|hours }}</div><div class="l">Jahressoll</div></div>
       <div class="kpi"><div class="v">{{ s.amount_to_date|euro }}</div><div class="l">{{ 'fällig (Kita-Jahr beendet)' if s.period.is_over else 'Betrag nach bisherigem Stand' }}</div></div>

@@ -14,8 +14,8 @@ Python/Flask-Anwendung mit PostgreSQL. Läuft komplett per Docker Compose inklus
 ### Berechnung
 * Kontingent pro **Kita** (Standard) und optional **pro Familie** individuell.
 * **Kita-Jahr:** Standard ist der 1. des Startmonats der Kita (z. B. 1. September). Unter **Kita → Kita-Jahre** kann pro Kita-Jahr ein abweichender Beginn gesetzt werden, z. B. der 15.08.2025 für 2025/26. Ein Kita-Jahr endet immer am Tag vor dem Beginn des nächsten, sodass keine Lücken entstehen. Der Beginn muss im jeweiligen Kalenderjahr liegen, und ein Kita-Jahr darf zwischen etwa 6 und 18 Monaten lang sein.
-* **Soll bis heute** = Jahreskontingent / Anzahl Kita-Monate × *abgeschlossene* Kita-Monate. Die Kita-Monate zählen ab dem Starttag (Beginn am 15.08. bedeutet 15.08.–14.09., 15.09.–14.10. usw.). Normal sind es 12; ist ein Kita-Jahr länger, zählt der verkürzte letzte Monat mit. Bei Beginn am 1.9. enthält die Mail am 1. Oktober also das Soll für September.
-* Beginnt oder endet die Mitgliedschaft im laufenden Jahr, wird das Soll anteilig pro Kita-Monat berechnet (Stichtag ist der 15. Tag des Kita-Monats).
+* **Soll bis heute** wird tagesgenau berechnet: Jahreskontingent / Tage des Kita-Jahres × vergangene Tage (bis einschließlich gestern). Das Soll wächst also jeden Tag ein Stück; bei Beginn am 1.9. enthält die Mail am 1. Oktober genau das Soll für September. Ist ein Kita-Jahr länger oder kürzer als ein Jahr, verteilt sich das Kontingent auf dessen Tage.
+* Beginnt oder endet die Mitgliedschaft im laufenden Jahr, zählen nur die Tage der Mitgliedschaft (Ein- und Austrittstag eingeschlossen); das Jahressoll ist entsprechend anteilig.
 * **Auswahl des Kita-Jahres:** Übersicht, Familienliste, CSV-Export und Familienansicht haben eine Jahresauswahl. In vergangenen Jahren erscheinen auch inzwischen ausgeschiedene (inaktive) Familien, sofern sie damals Mitglied waren oder Stunden hatten.
 * **Eintragen durch Eltern:** nur für heute und bis zu einer bestimmten Zahl von Tagen rückwirkend – Standard 21 Tage, unter **Kita** einstellbar (0–365). Einträge in der Zukunft sind für Eltern nicht möglich. Die Verwaltung kann weiterhin beliebig nachtragen.
 * **Ist** = nur **freigegebene** Stunden. Von Eltern eingereichte Stunden sind zunächst „offen“. Vom Admin erfasste Stunden gelten sofort als freigegeben.
@@ -46,7 +46,7 @@ Die Kita kann anfallende Arbeiten als **Tätigkeiten** anbieten (Admin → **Tä
 * **Nur per Jahresabschluss:** Überträge entstehen erst, wenn unter **Kita → Kita-Jahre** der **Jahresabschluss** für ein beendetes Kita-Jahr durchgeführt wird. Eine Vorschau zeigt vorher für jede Familie den neuen Übertrag. So können bis dahin noch Stunden korrigiert oder freigegeben werden. Der Abschluss lässt sich nach Korrekturen **erneut durchführen**; die Überträge werden dann neu berechnet. Solange er aussteht, weist die Übersicht darauf hin, und der Übertrag wird nur als „Stand heute“ angezeigt.
 * **Gespeichert pro Familie und Kita-Jahr:** Das Ergebnis des Jahresabschlusses bleibt gespeichert und hängt nicht mehr von den einzelnen Einträgen ab.
 * **Manuell / aus einem früheren System:** Beim Anlegen einer Familie lässt sich ein Start-Übertrag eintragen. In der Familienansicht unter **Überträge je Kita-Jahr** kann für jedes Jahr ein Übertrag von Hand gesetzt werden; er hat immer Vorrang, auch bei einem erneuten Jahresabschluss. „↺ entfernen“ verwirft ihn wieder.
-* **Anzeige:** Der Übertrag zählt zu den angerechneten Stunden (Stand, Ampel, Betrag) und erscheint in Familienliste, Übersicht, Familienansicht, Eltern-App, Monats-Mail und CSV-Export. Die Diagramme und Kennzahl-Kacheln der Übersicht, des Info-Dashboards und des PDF-Aushangs zeigen dagegen nur die tatsächlich geleisteten Stunden; das Soll ist dort um die Überträge gekürzt (gleichmäßig über das Jahr verteilt), und die Summe der Überträge steht in einer eigenen Kachel.
+* **Anzeige:** Der Übertrag zählt zu den angerechneten Stunden (Stand, Ampel, Betrag) und erscheint in Familienliste, Übersicht, Familienansicht, Eltern-App, Monats-Mail und CSV-Export. Die Diagramme und Kennzahlen der Übersicht, des Info-Dashboards und des PDF-Aushangs zeigen dagegen nur die tatsächlich geleisteten Stunden; das Soll ist dort um die Überträge gekürzt (gleichmäßig über das Jahr verteilt), und die Summe der Überträge steht in Übersicht und Aushang in einer eigenen Kachel.
 * **Aufbewahrung der Tätigkeiten:** Die einzelnen Einträge des **aktuellen und des vorherigen Kita-Jahres** bleiben immer erhalten. Ältere, abgeschlossene Jahre lassen sich unter **Kita → Kita-Jahre → bereinigen…** löschen. Dabei bleibt die Jahressumme jeder Familie gespeichert, sodass Stand, Soll, Betrag und Überträge unverändert einsehbar sind.
 
 ### CSV-Import von Stunden
@@ -82,7 +82,7 @@ Unter **Admin → Einstellungen**:
 
 ### Betrag für fehlende Stunden
 * Unter **Kita** wird je **Kita-Jahr** ein Betrag pro fehlender Stunde festgelegt. Ist für ein Jahr nichts eingetragen, gilt der Betrag des letzten Vorjahres.
-* **Betrag nach bisherigem Stand** = (Soll bis heute − freigegebene Stunden) × Betrag. Er bezieht sich also nur auf die bereits abgeschlossenen Monate des Kita-Jahres. Am Jahresende entspricht er dem endgültig fälligen Betrag.
+* **Betrag nach bisherigem Stand** = (Soll bis heute − freigegebene Stunden) × Betrag. Er bezieht sich also nur auf die bereits vergangenen Tage des Kita-Jahres. Am Jahresende entspricht er dem endgültig fälligen Betrag.
 * Angezeigt wird der Betrag in der Eltern-App, in der Monats-Mail, in der Familienliste, in der Familienansicht, im Dashboard (Summe) und im CSV-Export. Ist das Kita-Jahr vorbei, heißt er „fälliger Betrag“.
 * Sind noch eingereichte Stunden offen, wird zusätzlich der Betrag nach deren Freigabe angezeigt.
 

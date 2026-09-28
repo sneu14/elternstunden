@@ -34,14 +34,6 @@
         <div class="board-label">{{ STATUS[d.status][0] }}</div>
       </section>
 
-      <section class="board-kpis{{ ' five' if d.carry }}" data-region="kpis">
-        <div class="kpi"><div class="v">{{ fmt_h(d.total) }}</div><div class="l">Stunden geleistet</div></div>
-        <div class="kpi"><div class="v">{{ fmt_h(d.soll_bisher) }}</div><div class="l">Plan bis heute{{ ' (abzgl. Übertrag)' if d.carry }}</div></div>
-        <div class="kpi"><div class="v">{{ fmt_h(d.soll) }}</div><div class="l">Jahresziel{{ ' (abzgl. Übertrag)' if d.carry }}</div></div>
-        <div class="kpi"><div class="v">{{ fmt_h(d.remaining) }}</div><div class="l">noch bis zum Jahresziel</div></div>
-        {% if d.carry %}<div class="kpi"><div class="v">{{ fmt_h(d.carry) }}</div><div class="l">Übertrag aus dem Vorjahr</div></div>{% endif %}
-      </section>
-
       <section class="card board-card" data-region="progress">
         {% set frac = [1, d.total / d.soll]|min if d.soll else 1 %}
         <div class="row"><h2 style="margin:0">Fortschritt zum Jahresziel</h2><span class="spacer"></span>

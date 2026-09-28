@@ -37,7 +37,8 @@ def test_link_shows_same_content_as_poster(app, admin):
     r = anon(app).get(url)
     h = r.data.decode()
     assert r.status_code == 200 and r.headers["Cache-Control"] == "no-store"
-    for s in ["Elternstunden · Sonnenschein", "Stunden geleistet", "Plan bis heute", "Jahresziel", "Fortschritt zum Jahresziel",
+    assert 'data-region="kpis"' not in h  # keine Kennzahl-Kacheln im Info-Dashboard
+    for s in ["Elternstunden · Sonnenschein", "Fortschritt zum Jahresziel",
               "So stehen die Familien", "Noch frei: 1 Tätigkeit mit ca. 2 Stunden", "Sandkasten auffüllen", ">Garten</span>",
               "<svg", "keine Angaben zu einzelnen Familien", 'id="cum"']:
         assert s in h, s
@@ -146,7 +147,7 @@ def test_board_refreshes_in_place(app, admin):
         db.session.add(Task(title="Sandkasten"))
         db.session.commit()
     h = anon(app).get(activate(admin)).data.decode()
-    for region in ("stand", "status", "kpis", "progress", "families"):
+    for region in ("stand", "status", "progress", "families"):
         assert f'data-region="{region}"' in h, region
     data = json.loads(re.search(r'<script type="application/json" id="board-data">(.*?)</script>', h, re.S).group(1))
     assert data["families"] is True and "soll_cum" in data["series"]
@@ -178,10 +179,7 @@ def test_board_and_poster_without_carry(app, admin):
         assert abs(d["series"]["soll_cum"][-1] - (gross - 6)) < 0.05
     url = activate(admin)
     h = anon(app).get(url).data.decode()
-    kpis = h[h.index('data-region="kpis"'):h.index('data-region="progress"')]
-    assert "board-kpis five" in h and "inkl. Übertrag" not in h
-    assert '<div class="v">2</div><div class="l">Stunden geleistet</div>' in kpis
-    assert '<div class="v">6</div><div class="l">Übertrag aus dem Vorjahr</div>' in kpis
+    assert "inkl. Übertrag" not in h and "Übertrag aus dem Vorjahr" not in h  # keine Kacheln im Dashboard
     pdf = admin.get("/admin/aushang.pdf").data
     text = " ".join(" ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(pdf)).pages).split())
     assert "Übertrag aus dem Vorjahr" in text and "Jahresziel (abzgl. Übertrag)" in text and "inkl. Übertrag" not in text

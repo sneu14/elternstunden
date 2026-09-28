@@ -6,10 +6,10 @@ Regeln:
 * Das Kontingent gilt pro Kita-Jahr. Standard-Beginn ist der 1. des Startmonats der Kita;
   pro Kita-Jahr kann ein abweichender Beginn festgelegt werden (KitaPeriod). Ein Kita-Jahr
   endet am Tag vor dem Beginn des nächsten.
-* Das Soll wächst pro abgeschlossenem Kita-Monat (ab Starttag gezählt) um
-  Jahreskontingent / Anzahl Kita-Monate (normal 12). Gezählt werden nur Monate, in denen die
-  Familie Mitglied war (Stichtag: 15. Tag des Kita-Monats).
-  Bei Beginn am 1.9. zeigt die E-Mail am 1. Oktober also das Soll für September.
+* Das Soll wächst tagesgenau: pro vergangenem Tag um Jahreskontingent / Tage des Kita-Jahres.
+  Gezählt werden nur Tage, an denen die Familie Mitglied war (Ein- und Austrittstag zählen mit).
+  Das Soll bis heute enthält alle Tage bis einschließlich gestern; bei Beginn am 1.9. zeigt
+  die E-Mail am 1. Oktober also das Soll für September.
 * Ist = Summe aller *freigegebenen* Einträge im Kita-Jahr.
 * Übertrag: Mehrstunden (geleistet + Übertrag - Jahressoll, nur positiv) gehen ins nächste
   Kita-Jahr – aber erst, wenn der Jahresabschluss des Vorjahres manuell durchgeführt wurde
@@ -116,15 +116,19 @@ def period_for(kita, ref=None, start_year=None):
     return Period(start_year, year_start(kita, start_year), year_start(kita, start_year + 1))
 
 
-def is_member(family, month):
-    """Mitglied, wenn am 15. Tag des Kita-Monats (bzw. dessen letztem Tag) dabei."""
-    m_start, m_end = month
-    key = min(m_start + timedelta(days=14), m_end - timedelta(days=1))
-    if family.entry_date and family.entry_date > key:
-        return False
-    if family.exit_date and family.exit_date < key:
-        return False
-    return True
+def member_span(family, period):
+    """Mitgliedschaft innerhalb des Kita-Jahres als (beginn, ende_exklusiv); Ein- und Austrittstag zählen mit.
+    None, wenn die Familie in diesem Kita-Jahr an keinem Tag dabei ist."""
+    start = max(period.start, family.entry_date) if family.entry_date else period.start
+    end = min(period.end, family.exit_date + timedelta(days=1)) if family.exit_date else period.end
+    return (start, end) if start < end else None
+
+
+def overlap_days(span, start, end):
+    """Anzahl Tage, die span mit [start, end) gemeinsam hat."""
+    if not span:
+        return 0
+    return max(0, (min(span[1], end) - max(span[0], start)).days)
 
 
 def status_for(deficit):
@@ -150,11 +154,11 @@ class FamilyStatus:
     family: Family
     period: Period
     yearly_target: float        # anteiliges Jahressoll
-    target_to_date: float       # Soll bis heute (abgeschlossene Monate)
+    target_to_date: float       # Soll bis heute (tagesgenau, alle Tage bis einschließlich gestern)
     done: float                 # freigegeben
     pending: float              # noch nicht freigegeben
-    months_done: int
-    member_months: int = 12
+    soll_until: date = None     # letzter Tag, der im Soll bis heute enthalten ist (None: noch keiner)
+    member_days: int = 365
     rate: float = 0.0           # Euro pro fehlender Stunde in diesem Kita-Jahr
     monthly: dict = field(default_factory=dict)  # "YYYY-MM" -> freigegebene Stunden
     carry_in: float = 0.0       # Übertrag aus dem Vorjahr
@@ -271,7 +275,7 @@ def compute_statuses(families, ref=None, start_year=None):
         approved = _hours_by_family_month(ids, period.start, period.end, WorkEntry.APPROVED)
         pending = _hours_by_family_month(ids, period.start, period.end, WorkEntry.PENDING)
         rate = rate_for(kita.id, period.start_year)
-        n_months = len(period.months) or 12
+        period_days = (period.end - period.start).days or 365
         rows = {r.family_id: r for r in FamilyYear.query.filter(FamilyYear.family_id.in_(ids),
                                                                 FamilyYear.start_year == period.year)}
         # Übertrag: nur gespeicherte Werte zählen (manuell oder aus dem Jahresabschluss des Vorjahres)
@@ -283,21 +287,25 @@ def compute_statuses(families, ref=None, start_year=None):
             else:
                 carry[f.id] = (0.0, "none")
         for f in fams:
-            per_month = f.yearly_hours / n_months
-            member_months = [m for m in period.months if is_member(f, m)]
-            done_months = [m for m in member_months if m[1] <= ref]  # abgeschlossene Kita-Monate
+            # Soll tagesgenau: Jahreskontingent gleichmäßig auf die Tage des Kita-Jahres verteilt;
+            # zum Soll bis heute zählen alle vergangenen Tage (bis einschließlich gestern)
+            per_day = f.yearly_hours / period_days
+            span = member_span(f, period)
+            member_days = overlap_days(span, period.start, period.end)
+            days_done = overlap_days(span, period.start, min(ref, period.end))
+            last = min(ref, period.end) - timedelta(days=1)
             monthly = approved.get(f.id, {})
             archived = float(rows[f.id].archived_done) if f.id in rows and rows[f.id].archived_done is not None else 0.0
             c_in, c_src = carry[f.id]
             result.append(FamilyStatus(
                 family=f, period=period,
-                yearly_target=round(per_month * len(member_months), 2),
-                target_to_date=round(per_month * len(done_months), 2),
+                yearly_target=round(per_day * member_days, 2),
+                target_to_date=round(per_day * days_done, 2),
+                soll_until=last if last >= period.start else None,
                 done=round(sum(monthly.values()) + archived, 2),
                 archived=archived, carry_in=round(c_in, 2), carry_source=c_src,
                 pending=round(sum(pending.get(f.id, {}).values()), 2),
-                months_done=len(done_months),
-                member_months=len(member_months),
+                member_days=member_days,
                 rate=rate,
                 monthly=monthly,
             ))
@@ -311,22 +319,26 @@ def compute_status(family, ref=None, start_year=None):
 
 def monthly_series(statuses, ref=None, net=False):
     """Soll/Ist-Kurve über alle übergebenen Familien (für das Dashboard), nach Kalendermonaten.
-    Das Soll eines Kita-Monats wird dem Kalendermonat zugeordnet, in dem er beginnt.
+    Das Soll ist tagesgenau auf die Kalendermonate verteilt.
     Stunden bereinigter Jahre ohne Einzel-Einträge werden dem ersten Monat des Kita-Jahres gutgeschrieben.
     net=False: Überträge aus dem Vorjahr zählen im ersten Monat zum Ist (eigene Reihe "carry").
     net=True: Ist ohne Überträge; das Soll ist je Familie um ihren Übertrag gekürzt und gleichmäßig verteilt.
     "current" ist der Index des laufenden (noch nicht abgeschlossenen) Kalendermonats oder None."""
     ref = ref or date.today()
     cutoff = date(ref.year, ref.month, 1)
-    per_month = {}  # "YYYY-MM" -> [soll, ist, soll abgeschlossener Kita-Monate]
+    per_month = {}  # "YYYY-MM" -> [soll, ist, soll der vergangenen Tage]
     for s in statuses:
-        per = s.family.yearly_hours / (len(s.period.months) or 12) * (s.net_factor if net else 1)
-        for m in s.period.months:
-            slot = per_month.setdefault(m[0].strftime("%Y-%m"), [0.0, 0.0, 0.0])
-            if is_member(s.family, m):
-                slot[0] += per
-                if m[1] <= ref:
-                    slot[2] += per
+        p = s.period
+        per_day = s.family.yearly_hours / ((p.end - p.start).days or 365) * (s.net_factor if net else 1)
+        span = member_span(s.family, p)
+        m = date(p.start.year, p.start.month, 1)
+        while m < p.end:
+            nxt = add_months(m, 1)
+            lo, hi = max(m, p.start), min(nxt, p.end)
+            slot = per_month.setdefault(m.strftime("%Y-%m"), [0.0, 0.0, 0.0])
+            slot[0] += per_day * overlap_days(span, lo, hi)
+            slot[2] += per_day * overlap_days(span, lo, min(hi, ref))
+            m = nxt
         for key, hours in s.monthly.items():
             per_month.setdefault(key, [0.0, 0.0, 0.0])[1] += hours
     labels, soll, ist, soll_cum, ist_cum, carry, carry_cum = [], [], [], [], [], [], []
@@ -347,8 +359,8 @@ def monthly_series(statuses, ref=None, net=False):
         ist.append(round(i + (archived_total if idx == 0 else 0), 2))
         carry.append(carry_total if idx == 0 else 0)
         carry_cum.append(carry_total if m <= cutoff else None)
-        # Bis heute zählt ein Kita-Monat erst zum Soll, wenn er abgeschlossen ist (wie "Soll bis heute"),
-        # damit der letzte Ist-Punkt mit der Differenz der Kennzahlen übereinstimmt; danach der volle Plan.
+        # Bis heute zählen nur vergangene Tage zum Soll (wie "Soll bis heute"), damit der letzte Ist-Punkt
+        # mit der Differenz der Kennzahlen übereinstimmt; danach der volle Plan bis Monatsende.
         soll_cum.append(round(cs_done if m <= cutoff else cs, 2))
         # Ist-Kurve nur bis zum aktuellen Monat zeichnen
         ist_cum.append(round(ci, 2) if m <= cutoff else None)
@@ -371,7 +383,7 @@ def families_for_year(kita_id=None, start_year=None, include_inactive=False, tag
         fams = [f for f in fams if f.active]
     statuses = compute_statuses(fams, start_year=start_year)
     if not current:
-        statuses = [s for s in statuses if s.member_months or s.done or s.pending or s.carry_in]
+        statuses = [s for s in statuses if s.member_days or s.done or s.pending or s.carry_in]
     return statuses
 
 
