@@ -314,37 +314,46 @@ def monthly_series(statuses, ref=None, net=False):
     Das Soll eines Kita-Monats wird dem Kalendermonat zugeordnet, in dem er beginnt.
     Stunden bereinigter Jahre ohne Einzel-Einträge werden dem ersten Monat des Kita-Jahres gutgeschrieben.
     net=False: Überträge aus dem Vorjahr zählen im ersten Monat zum Ist (eigene Reihe "carry").
-    net=True: Ist ohne Überträge; das Soll ist je Familie um ihren Übertrag gekürzt und gleichmäßig verteilt."""
+    net=True: Ist ohne Überträge; das Soll ist je Familie um ihren Übertrag gekürzt und gleichmäßig verteilt.
+    "current" ist der Index des laufenden (noch nicht abgeschlossenen) Kalendermonats oder None."""
     ref = ref or date.today()
     cutoff = date(ref.year, ref.month, 1)
-    per_month = {}  # "YYYY-MM" -> [soll, ist]
+    per_month = {}  # "YYYY-MM" -> [soll, ist, soll abgeschlossener Kita-Monate]
     for s in statuses:
         per = s.family.yearly_hours / (len(s.period.months) or 12) * (s.net_factor if net else 1)
         for m in s.period.months:
-            slot = per_month.setdefault(m[0].strftime("%Y-%m"), [0.0, 0.0])
+            slot = per_month.setdefault(m[0].strftime("%Y-%m"), [0.0, 0.0, 0.0])
             if is_member(s.family, m):
                 slot[0] += per
+                if m[1] <= ref:
+                    slot[2] += per
         for key, hours in s.monthly.items():
-            per_month.setdefault(key, [0.0, 0.0])[1] += hours
+            per_month.setdefault(key, [0.0, 0.0, 0.0])[1] += hours
     labels, soll, ist, soll_cum, ist_cum, carry, carry_cum = [], [], [], [], [], [], []
     carry_total = round(sum(s.carry_in for s in statuses), 2) if not net else 0.0
     archived_total = round(sum(s.archived for s in statuses), 2)
-    cs, ci = 0.0, carry_total + archived_total
+    cs, cs_done, ci = 0.0, 0.0, carry_total + archived_total
+    current = None
     for idx, key in enumerate(sorted(per_month)):
-        so, i = per_month[key]
+        so, i, so_done = per_month[key]
         m = date(int(key[:4]), int(key[5:7]), 1)
         cs += so
+        cs_done += so_done
         ci += i
+        if m == cutoff:
+            current = idx
         labels.append(f"{MONTH_NAMES[m.month - 1]} {m.strftime('%y')}")
         soll.append(round(so, 2))
         ist.append(round(i + (archived_total if idx == 0 else 0), 2))
         carry.append(carry_total if idx == 0 else 0)
         carry_cum.append(carry_total if m <= cutoff else None)
-        soll_cum.append(round(cs, 2))
+        # Bis heute zählt ein Kita-Monat erst zum Soll, wenn er abgeschlossen ist (wie "Soll bis heute"),
+        # damit der letzte Ist-Punkt mit der Differenz der Kennzahlen übereinstimmt; danach der volle Plan.
+        soll_cum.append(round(cs_done if m <= cutoff else cs, 2))
         # Ist-Kurve nur bis zum aktuellen Monat zeichnen
         ist_cum.append(round(ci, 2) if m <= cutoff else None)
     return {"labels": labels, "soll": soll, "ist": ist, "soll_cum": soll_cum, "ist_cum": ist_cum,
-            "carry": carry, "carry_cum": carry_cum, "carry_total": carry_total}
+            "carry": carry, "carry_cum": carry_cum, "carry_total": carry_total, "current": current}
 
 
 def families_for_year(kita_id=None, start_year=None, include_inactive=False, tag_id=None):

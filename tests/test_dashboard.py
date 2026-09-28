@@ -115,3 +115,31 @@ def test_statistics_include_carry(app, admin):
     assert "Ist inkl. Übertrag" in kita and "davon Übertrag" in kita
     gruppe = h[h.index("<h2>Nach Gruppe</h2>"):]
     assert "davon Übertrag" in gruppe and '<td class="num">8</td>' in gruppe and '<td class="num">6</td>' in gruppe
+
+
+def test_cumulative_soll_matches_kpi_difference(app, admin):
+    """Letzter Ist-Punkt minus Soll-Kurve an derselben Stelle = Differenz der Kennzahlen:
+    der laufende Monat zählt erst nach seinem Abschluss zum Soll."""
+    import json
+    import re
+    from datetime import timedelta
+
+    from app.calc import families_for_year, monthly_series
+    with app.app_context():
+        k = db.session.get(Kita, 1)
+        # Kita-Jahr hat vor gut einem Monat begonnen -> ein abgeschlossener Monat plus laufender Monat
+        start = (date.today().replace(day=1) - timedelta(days=1)).replace(day=1)
+        k.year_start_month = start.month
+        db.session.add(WorkEntry(family_id=1, work_date=start + timedelta(days=3), hours=1.5, description="a", status="approved"))
+        db.session.add(WorkEntry(family_id=1, work_date=date.today(), hours=1.5, description="b", status="approved"))
+        db.session.commit()
+        statuses = families_for_year(1)
+        soll_bisher = sum(s.net_target_to_date for s in statuses)
+        ist = sum(s.done for s in statuses)
+        series = monthly_series(statuses, net=True)
+    i = series["current"]
+    assert i is not None and series["ist_cum"][i] == ist
+    assert abs(series["soll_cum"][i] - soll_bisher) < 0.05          # Soll nur abgeschlossener Monate
+    assert series["soll_cum"][-1] > series["soll_cum"][i]            # danach der volle Plan
+    h = admin.get("/admin/").data.decode()
+    assert json.loads(re.search(r"const S = (\{.*?\});", h).group(1))["current"] == i
