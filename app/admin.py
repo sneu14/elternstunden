@@ -317,10 +317,11 @@ def families_csv():
     tag_id, _tag, _tags = _tag_filter()
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
-    w.writerow(["Kita-Jahr", "Kita", "Familie", "Gruppen", "E-Mail", "Jahressoll", "Soll bisher", "Geleistet", "Offen (nicht freigegeben)",
+    multi = Kita.query.count() > 1  # Spalte "Kita" nur bei Altbeständen mit mehreren Kitas
+    w.writerow(["Kita-Jahr", *(["Kita"] if multi else []), "Familie", "Gruppen", "E-Mail", "Jahressoll", "Soll bisher", "Geleistet", "Offen (nicht freigegeben)",
                 "Übertrag aus Vorjahr", "Differenz", "Satz €/h", "Betrag bisher €", "Übertrag ins nächste Jahr", "Status"])
     for s in families_for_year(kita_id, year, tag_id=tag_id):
-        w.writerow([s.period.label, _csv_text(s.family.kita.name), _csv_text(s.family.name),
+        w.writerow([s.period.label, *([_csv_text(s.family.kita.name)] if multi else []), _csv_text(s.family.name),
                     _csv_text(", ".join(t.name for t in s.family.tags)), _csv_text(s.family.email),
                     *[f"{v:.2f}".replace(".", ",") for v in (s.yearly_target, s.target_to_date, s.done, s.pending,
                                                                   s.carry_in, s.diff, s.rate, s.amount_to_date,

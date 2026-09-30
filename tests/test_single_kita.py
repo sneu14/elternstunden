@@ -61,3 +61,16 @@ def test_family_list_hides_kita_column(app, admin):
         db.session.add(Kita(name="Regenbogen"))   # Altbestand mit mehreren Kitas: Spalte bleibt sichtbar
         db.session.commit()
     assert '<th class="hide-sm">Kita</th>' in admin.get("/admin/familien").data.decode()
+
+
+def test_family_view_and_csv_hide_kita(app, admin):
+    assert "<tr><th>Kita</th>" not in admin.get("/admin/familien/1").data.decode()
+    head = admin.get("/admin/familien/export.csv").data.decode("utf-8-sig").splitlines()[0].split(";")
+    assert head[:2] == ["Kita-Jahr", "Familie"] and "Kita" not in head
+    with app.app_context():
+        from app.models import Kita, db
+        db.session.add(Kita(name="Regenbogen"))
+        db.session.commit()
+    assert "<tr><th>Kita</th>" in admin.get("/admin/familien/1").data.decode()
+    head = admin.get("/admin/familien/export.csv").data.decode("utf-8-sig").splitlines()[0].split(";")
+    assert head[:3] == ["Kita-Jahr", "Kita", "Familie"]
