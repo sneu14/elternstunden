@@ -766,7 +766,9 @@ def kitas():
             flash("Speichern fehlgeschlagen (Name bereits vergeben?).", "error")
         return redirect(url_for("admin.kitas"))
     kitas = Kita.query.order_by(Kita.name).all()
-    return render_template("admin/kitas.html", kitas=kitas, period_for=period_for, kita_years=_kita_years)
+    from .calc import first_year
+    return render_template("admin/kitas.html", kitas=kitas, period_for=period_for, kita_years=_kita_years,
+                           first_kita_year=first_year(), school_year_label=school_year_label)
 
 
 def _kita_years(k):
@@ -774,7 +776,7 @@ def _kita_years(k):
     cur = period_for(k).year
     rates = {y.start_year: float(y.hourly_rate) for y in k.years}
     starts = {p.start_year: p.start_date for p in k.periods}
-    first = min([cur - 1, *rates, *starts, *available_years(k.id)])
+    first = min([cur, *rates, *starts, *available_years(k.id)])
     rows, effective = [], 0.0
     for year in range(first, cur + 2):
         if year in rates:
@@ -846,6 +848,13 @@ def kita_years(kid):
                 rates[year].hourly_rate = rate
             else:
                 db.session.add(KitaYear(kita=k, start_year=year, hourly_rate=rate))
+        fy = request.form.get("first_year", type=int)
+        if fy is not None:
+            from .calc import set_first_year
+            if not period_for(k).year - 15 <= fy <= period_for(k).year:
+                raise FormError("Ungültiges erstes Kita-Jahr.")
+            db.session.commit()
+            set_first_year(fy)
         db.session.commit()
         flash(f"Kita-Jahre für {k.name} gespeichert.", "ok")
     except FormError as e:

@@ -26,7 +26,7 @@ from datetime import date, timedelta
 from sqlalchemy import func
 from sqlalchemy.orm import selectinload
 
-from .models import Family, FamilyYear, Kita, KitaClosing, KitaYear, Tag, WorkEntry, db, utcnow
+from .models import Family, FamilyYear, Kita, KitaClosing, KitaYear, Setting, Tag, WorkEntry, db, utcnow
 from .settings import colors, thresholds
 
 MONTH_NAMES = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
@@ -439,19 +439,55 @@ def families_for_year(kita_id=None, start_year=None, include_inactive=False, tag
     return statuses
 
 
+FIRST_YEAR_KEY = "FIRST_KITA_YEAR"
+
+
+def _entry_year():
+    """Kita-Jahr des frühesten Stundeneintrags (None ohne Einträge)."""
+    first = db.session.query(func.min(WorkEntry.work_date)).scalar()
+    k = Kita.query.order_by(Kita.id).first()
+    return period_for(k, first).year if first and k else None
+
+
+def stored_first_year():
+    row = db.session.get(Setting, FIRST_YEAR_KEY)
+    try:
+        return int(row.value) if row and row.value else None
+    except ValueError:
+        return None
+
+
+def first_year():
+    """Erstes Kita-Jahr der Anwendung: frühere Jahre werden nirgends angezeigt (keine Jahresauswahl, keine
+    Zeilen, kein ausstehender Jahresabschluss). Festgehalten beim ersten Start (ensure_first_year); ältere
+    Einträge (z.B. per CSV-Import) erweitern den Zeitraum automatisch."""
+    k = Kita.query.order_by(Kita.id).first()
+    cur = period_for(k).year if k else date.today().year
+    y = stored_first_year() or cur
+    entry = _entry_year()
+    return min(y, entry) if entry else y
+
+
+def ensure_first_year():
+    """Beim Start: erstes Kita-Jahr festhalten, falls noch nicht geschehen (aktuelles Jahr bzw. frühester Eintrag)."""
+    if stored_first_year() is None and Kita.query.first():
+        db.session.merge(Setting(key=FIRST_YEAR_KEY, value=str(first_year())))
+        db.session.commit()
+
+
+def set_first_year(year):
+    db.session.merge(Setting(key=FIRST_YEAR_KEY, value=str(int(year))))
+    db.session.commit()
+
+
 def available_years(kita_id=None):
-    """Auswählbare Kita-Jahre: vom frühesten Eintrag bis zum aktuellen Jahr (+ nächstes Jahr)."""
+    """Auswählbare Kita-Jahre: vom ersten Kita-Jahr der Anwendung bis zum aktuellen Jahr (+ nächstes Jahr)."""
     kitas = [db.session.get(Kita, kita_id)] if kita_id else Kita.query.all()
     kitas = [k for k in kitas if k]
     if not kitas:
         return []
     cur = max(period_for(k).year for k in kitas)
-    q = db.session.query(func.min(WorkEntry.work_date))
-    if kita_id:
-        q = q.join(Family).filter(Family.kita_id == kita_id)
-    first = q.scalar()
-    oldest = min((period_for(k, first).year for k in kitas), default=cur) if first else cur - 1
-    oldest = min(oldest, cur - 1, *[p.start_year for k in kitas for p in k.periods])
+    oldest = min(first_year(), cur)
     return list(range(cur + 1, max(oldest, cur - 15) - 1, -1))
 
 
@@ -472,9 +508,10 @@ def pending_closings(ref=None):
     """Abgelaufene Kita-Jahre (Vorjahr), deren Jahresabschluss noch aussteht: [(kita, period)]."""
     ref = ref or date.today()
     out = []
+    fy = first_year()
     for k in Kita.query.order_by(Kita.name):
         prev = period_for(k, ref, period_for(k, ref).year - 1)
-        if prev.end <= ref and not closing_for(k.id, prev.year) \
+        if prev.year >= fy and prev.end <= ref and not closing_for(k.id, prev.year) \
                 and db.session.query(Family.id).filter_by(kita_id=k.id).first():
             out.append((k, prev))
     return out

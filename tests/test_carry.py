@@ -129,6 +129,9 @@ def test_closing_preview_page(app, admin):
 def test_pending_closing_hint(app, admin):
     y = cur_year(app) - 1
     with app.app_context():
+        assert pending_closings() == []   # Anwendung startet im laufenden Kita-Jahr: kein Vorjahr offen
+        from app.calc import set_first_year
+        set_first_year(y)                 # Vorjahr gehört dazu (z.B. Stunden von dort importiert)
         assert [p.year for _, p in pending_closings()] == [y]
     assert f"Jahresabschluss {label(y)}</b> für Sonnenschein steht noch aus" in admin.get("/admin/").data.decode()
     close(app, y)

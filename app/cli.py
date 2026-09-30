@@ -30,6 +30,8 @@ def init_db(app, retries=30, check_config=True):
             db.session.add(Kita(name=app.config["KITA_NAME"]))
             db.session.commit()
             print(f"Kita '{app.config['KITA_NAME']}' angelegt.")
+        from .calc import ensure_first_year
+        ensure_first_year()  # frühere Kita-Jahre (vor dem Start der Anwendung) werden nicht angezeigt
         if not AdminUser.query.first():
             pw = app.config["ADMIN_PASSWORD"]
             if len(pw) < 10 or pw in ("bitte-aendern", "admin", "password"):

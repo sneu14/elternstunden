@@ -35,6 +35,15 @@
 <form method="post" action="{{ url_for('admin.kita_years', kid=k.id) }}">
   {{ m.csrf() }}
   <h3>Kita-Jahre</h3>
+  {% set cur_y = kita_years(k)|selectattr('current')|map(attribute='year')|first %}
+  <div class="row" style="margin-bottom:.5rem">
+    <label for="first_year" style="margin:0">Erstes Kita-Jahr der Anwendung</label>
+    <select id="first_year" name="first_year" style="max-width:12rem">
+      {% for y in range(cur_y, cur_y - 16, -1) %}<option value="{{ y }}" {{ 'selected' if y == first_kita_year }}>{{ school_year_label(y) }}</option>{% endfor %}
+    </select>
+    <span class="small muted">Frühere Jahre werden nirgends angezeigt (Jahresauswahl, Familien, Datenblatt, Jahresabschluss).
+      Ältere Einträge, z.B. aus einem CSV-Import, erweitern den Zeitraum automatisch.</span>
+  </div>
   <p class="small muted">
     <b>Beginn:</b> Leer lassen = Standard (1. {{ months[(k.year_start_month or 9) - 1] }}). Ein Kita-Jahr endet am Tag vor dem Beginn des nächsten.
     Eine Änderung des Beginns verschiebt die Zuordnung der Einträge zum Kita-Jahr.<br>
