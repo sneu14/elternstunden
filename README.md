@@ -240,7 +240,7 @@ Alle Limits sind in `.env` anpassbar (siehe `.env.example`). Nutzen viele Famili
 **Wichtig:** Der Web-Container darf nur über Caddy erreichbar sein (Standard: keine Port-Freigabe, nur das interne Docker-Netz), da die App der Client-IP aus `X-Forwarded-For` vertraut.
 
 ## Hinweise
-* Tabellen werden beim Start angelegt (`db.create_all()`). Für spätere Änderungen am Schema empfiehlt sich Alembic/Flask-Migrate.
+* Die Datenbank wird beim Start automatisch aktualisiert: neue Tabellen legt `db.create_all()` an, neue Spalten in bestehenden Tabellen ergänzt `migrate_columns()` (Liste `COLUMN_MIGRATIONS` in `app/cli.py`). Umbenennen oder Löschen von Spalten wird nicht automatisch migriert – dafür wäre Alembic/Flask-Migrate nötig.
 * Chart.js wird beim Image-Build heruntergeladen und lokal ausgeliefert, damit kein externes CDN nötig ist (Datenschutz).
 * Der QR-Token ist ein Zugangsschlüssel. Geht ein Code verloren, wird er im Admin unter „QR-Code neu setzen“ ersetzt.
 * Die Stunden aus Vorjahren sind in der Familienansicht über die Jahresauswahl einsehbar (ab dem ersten Kita-Jahr der Anwendung). Mehrstunden gehen erst mit dem **Jahresabschluss** als Übertrag ins neue Kita-Jahr über (siehe „Übertrag von Mehrstunden und Jahresabschluss“); Rückstände werden nicht übertragen, sondern über den Betrag abgerechnet.
