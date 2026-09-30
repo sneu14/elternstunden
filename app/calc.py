@@ -19,6 +19,7 @@ Regeln:
   × Stundensatz des Kita-Jahres; am Jahresende ist das der fällige Betrag. Ist für ein Jahr kein Satz
   hinterlegt, gilt der Satz des letzten vorherigen Jahres (sonst 0 €).
 """
+import math
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -149,6 +150,14 @@ def rate_for(kita_id, start_year):
     return float(ky.hourly_rate) if ky else 0.0
 
 
+AMOUNT_MIN_DEFICIT = 1.0  # Betrag erst anzeigen, wenn eine Familie mehr als so viele Stunden hinter dem Soll ist
+
+
+def ceil_hours(v):
+    """Auf volle Stunden aufrunden (Rundungsreste wie 2.0000001 zählen nicht)."""
+    return float(math.ceil(round(v, 2) - 1e-9)) if v > 0 else 0.0
+
+
 @dataclass
 class FamilyStatus:
     family: Family
@@ -207,6 +216,23 @@ class FamilyStatus:
     @property
     def remaining_year(self):
         return max(0.0, round(self.yearly_target - self.total, 2))
+
+    @property
+    def target_rounded(self):
+        """Soll bis heute auf volle Stunden aufgerundet – Anzeige für Eltern (App, Aushang, Info-Dashboard)."""
+        return ceil_hours(self.target_to_date)
+
+    @property
+    def diff_rounded(self):
+        return round(self.total - self.target_rounded, 2)
+
+    @property
+    def show_amount(self):
+        """Betrag für Eltern anzeigen: im laufenden Jahr erst ab mehr als AMOUNT_MIN_DEFICIT Stunden Rückstand,
+        nach Ende des Kita-Jahres immer (endgültig fälliger Betrag)."""
+        if not self.rate:
+            return False
+        return True if self.period.is_over else self.deficit > AMOUNT_MIN_DEFICIT
 
     @property
     def missing_to_date(self):

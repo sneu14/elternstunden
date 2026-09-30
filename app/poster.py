@@ -16,7 +16,7 @@ from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfgen import canvas
 
-from .calc import STATUS, families_for_year, monthly_series, status_for
+from .calc import STATUS, ceil_hours, families_for_year, monthly_series, status_for
 from .settings import colors, get_logo
 from .tasks import free_summary, open_tasks_for_poster
 
@@ -36,7 +36,8 @@ def kita_summary(kita, year=None):
     Plan und Jahresziel sind je Familie um den Übertrag aus dem Vorjahr gekürzt."""
     statuses = families_for_year(kita.id, year)
     total = round(sum(s.done for s in statuses), 2)
-    soll_bisher = round(sum(s.net_target_to_date for s in statuses), 2)
+    # für Eltern: bisheriges Soll auf volle Stunden aufgerundet (Aushang, Info-Dashboard)
+    soll_bisher = ceil_hours(sum(s.net_target_to_date for s in statuses))
     soll = round(sum(s.net_yearly_target for s in statuses), 2)
     n = len(statuses)
     diff = round(total - soll_bisher, 2)

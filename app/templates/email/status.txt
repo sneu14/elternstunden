@@ -15,7 +15,7 @@ hier Ihr aktueller Stand der Elternarbeitsstunden in der Kita {{ f.kita.name }}
 {% else %}Sie liegen {{ (-s.diff)|hours }} Stunden HINTER dem Soll.
 {% endif %}Status: {{ s.status_label }}
 {% if s.carry_out %}{{ s.carry_out|hours }} h über dem Jahressoll werden beim Jahresabschluss ins nächste Kita-Jahr übertragen.{% else %}Bis zum Jahressoll fehlen noch {{ s.remaining_year|hours }} h.{% endif %}
-{% if s.rate and s.amount_to_date %}
+{% if s.show_amount and s.amount_to_date %}
 Betrag nach bisherigem Stand: {{ s.amount_to_date|euro }}
 ({{ s.missing_to_date|hours }} fehlende h gegenüber dem Soll bis heute × {{ s.rate|euro }};
 abgerechnet wird am Ende des Kita-Jahres am {{ s.period.last_day|d }})

@@ -33,7 +33,7 @@
       {% if s.pending %}<tr><td>Noch nicht freigegeben</td><td align="right">{{ s.pending|hours }} h</td></tr>{% endif %}
       {% if s.carry_out %}<tr><td style="border-top:1px solid #dde1e6">Übertrag ins nächste Kita-Jahr</td><td align="right" style="border-top:1px solid #dde1e6;color:{{ c.green }}"><b>{{ s.carry_out|hours }} h</b></td></tr>
       {% else %}<tr><td style="border-top:1px solid #dde1e6">Offen bis Jahressoll</td><td align="right" style="border-top:1px solid #dde1e6"><b>{{ s.remaining_year|hours }} h</b></td></tr>{% endif %}
-      {% if s.rate and s.amount_to_date %}
+      {% if s.show_amount and s.amount_to_date %}
       <tr><td>Betrag nach bisherigem Stand<br><span style="font-size:12px;color:#6b7785">{{ s.missing_to_date|hours }} fehlende h gegenüber dem Soll bis heute × {{ s.rate|euro }}; abgerechnet wird am {{ s.period.last_day|d }}</span></td>
         <td align="right" style="white-space:nowrap"><b>{{ s.amount_to_date|euro }}</b></td></tr>
       {% endif %}

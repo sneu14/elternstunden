@@ -15,16 +15,16 @@
   {% include "family/_tabs.html" %}
 
   <section class="card status-card {{ s.status }}">
-    <div class="muted small">{{ 'Sie liegen vor dem Soll' if s.diff > 0 else ('Sie liegen genau im Soll' if s.diff == 0 else 'Sie liegen hinter dem Soll') }}</div>
-    <div class="big" style="color:{{ s.status_color }}">{{ s.diff|hours(sign=true) }} h</div>
+    <div class="muted small">{{ 'Sie liegen vor dem Soll' if s.diff_rounded > 0 else ('Sie liegen genau im Soll' if s.diff_rounded == 0 else 'Sie liegen hinter dem Soll') }}</div>
+    <div class="big" style="color:{{ s.status_color }}">{{ s.diff_rounded|hours(sign=true) }} h</div>
     <div><span class="pill {{ s.status }}">{{ s.status_label }}</span></div>
     <div class="progress" style="margin-top:1rem" aria-label="Fortschritt">
       <div class="bar" style="width:{{ s.progress_pct }}%"></div>
-      {% if s.yearly_target %}<div class="mark" style="left:{{ [100, 100 * s.target_to_date / s.yearly_target]|min }}%"></div>{% endif %}
+      {% if s.yearly_target %}<div class="mark" style="left:{{ [100, 100 * s.target_rounded / s.yearly_target]|min }}%"></div>{% endif %}
     </div>
     <div class="stats">
       <div><b>{{ s.total|hours }}</b><span>geleistet{{ ' inkl. Übertrag' if s.carry_in }}</span></div>
-      <div><b>{{ s.target_to_date|hours }}</b><span>Soll bis jetzt</span></div>
+      <div><b>{{ s.target_rounded|hours }}</b><span>Soll bis jetzt</span></div>
       <div><b>{{ s.yearly_target|hours }}</b><span>Jahressoll</span></div>
     </div>
     {% if s.pending %}<p class="small" style="margin-bottom:0">+ {{ s.pending|hours }} h warten noch auf Freigabe</p>{% endif %}
@@ -47,7 +47,7 @@
   </section>
   {% endif %}
 
-  {% if s.rate %}
+  {% if s.show_amount %}
   <section class="card amount-card {{ 'due' if s.amount_to_date else 'none' }}">
     <div class="row" style="align-items:baseline">
       <h2 style="margin:0">{{ 'Fälliger Betrag' if s.period.is_over else 'Betrag nach bisherigem Stand' }}</h2>
@@ -57,7 +57,7 @@
     {% if s.amount_to_date %}
       <p class="small" style="margin:.5rem 0 0">
         {% if s.period.is_over %}Für das Kita-Jahr {{ s.period.school_year }} fehlen
-        {% else %}Gegenüber dem bisherigen Soll ({{ s.target_to_date|hours }} h bis {{ s.soll_until|d }}) fehlen
+        {% else %}Bis zum {{ s.soll_until|d }} fehlen gegenüber dem Soll
         {% endif %}
         {{ s.missing_to_date|hours }} h × {{ s.rate|euro }} pro Stunde.
       </p>
