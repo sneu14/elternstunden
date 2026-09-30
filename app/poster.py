@@ -117,7 +117,10 @@ def _chart(d, width, height):
     soll = [(i, v) for i, v in enumerate(s["soll_cum"])]
     ist = [(i, v) for i, v in enumerate(s["ist_cum"]) if v is not None]
     proj = [(i, v) for i, v in enumerate(s["proj"]) if v is not None]
-    lp.data = [soll, ist or [(0, 0)]] + ([proj] if len(proj) > 1 else [])
+    ahead = [(i, v) for i, v in enumerate(s["ist_ahead_cum"]) if v is not None] if s.get("ahead_total") else []
+    # Reihenfolge: Plan, geleistet, davon über dem Soll (optional), Hochrechnung (optional)
+    lp.data = [soll, ist or [(0, 0)]] + ([ahead] if ahead else []) + ([proj] if len(proj) > 1 else [])
+    i_proj = 3 if ahead else 2
     lp.lines[0].strokeColor = HexColor("#8a96a3")
     lp.lines[0].strokeDashArray = [4, 3]
     lp.lines[0].strokeWidth = 1.5
@@ -134,10 +137,15 @@ def _chart(d, width, height):
     lp.yValueAxis.valueMin = 0
     lp.yValueAxis.labels.fontSize = 7
     lp.yValueAxis.labelTextFormat = lambda v: fmt_h(v)
+    if ahead:
+        lp.lines[2].strokeColor = HexColor(col["green"])
+        lp.lines[2].strokeWidth = 2.5
+        lp.lines[2].symbol = makeMarker("FilledCircle", size=3, fillColor=HexColor(col["green"]),
+                                        strokeColor=HexColor(col["green"]))
     if len(proj) > 1:
-        lp.lines[2].strokeColor = HexColor(col["primary"])
-        lp.lines[2].strokeDashArray = [2, 2]
-        lp.lines[2].strokeWidth = 1.5
+        lp.lines[i_proj].strokeColor = HexColor(col["primary"])
+        lp.lines[i_proj].strokeDashArray = [2, 2]
+        lp.lines[i_proj].strokeWidth = 1.5
     dr.add(lp)
     leg = Legend()
     leg.x, leg.y = 40, height - 10
@@ -146,10 +154,12 @@ def _chart(d, width, height):
     leg.fontSize = 8
     leg.fontName = "Helvetica"
     leg.dx, leg.dy = 14, 3
-    leg.deltax = 150
     leg.colorNamePairs = [(lp.lines[1].strokeColor, "geleistet (kumuliert)"), (lp.lines[0].strokeColor, "Plan (kumuliert)")]
+    if ahead:
+        leg.colorNamePairs.append((HexColor(col["green"]), "davon Familien über dem Soll"))
     if len(proj) > 1:
-        leg.colorNamePairs.append((HexColor(col["primary"]), "Hochrechnung (bisheriges Tempo)"))
+        leg.colorNamePairs.append((HexColor(col["primary"]), "Hochrechnung"))
+    leg.deltax = min(150, (width - 50) / len(leg.colorNamePairs))
     dr.add(leg)
     dr.add(String(4, height - 34, "Std.", fontSize=7, fontName="Helvetica", fillColor=HexColor("#666666")))
     return dr

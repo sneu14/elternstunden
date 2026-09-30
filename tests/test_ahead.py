@@ -55,3 +55,25 @@ def test_no_ahead_line_for_parents_when_nobody_ahead(app, admin):
     text = " ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(admin.get("/admin/aushang.pdf").data)).pages)
     assert "mehr geleistet als geplant" not in text
     assert "Familien über dem Soll, zusammen 0 h" in admin.get("/admin/").data.decode()  # Übersicht: Kachel immer
+
+
+def test_series_split_hours_of_families_above_soll(app, admin):
+    import json
+
+    from app.calc import families_for_year, monthly_series
+    with app.app_context():
+        soll = compute_status(db.session.get(Family, 1)).target_to_date
+        _add(1, soll + 2)                     # Familie 1 über dem Soll
+        _add(2, 0.5)                          # Familie 2 darunter
+        db.session.commit()
+        s = monthly_series(families_for_year(1), net=True)
+        i = s["current"]
+        assert s["ist_ahead"][i] == round(soll + 2, 2) and s["ist"][i] == round(soll + 2.5, 2)
+        assert s["ist_ahead_cum"][i] == s["ahead_total"] == round(soll + 2, 2)
+        assert all(v is None for v in s["ist_ahead_cum"][i + 1:])
+        assert s["ahead_share"] == round(100 * (soll + 2) / (soll + 2.5))
+    h = admin.get("/admin/").data.decode()
+    assert "davon Familien über dem Soll" in h and "übrige Familien" in h and f"({s['ahead_share']} % aller Stunden)" in h
+    assert json.loads(re.search(r"const S = (\{.*?\});", h).group(1))["ahead_total"] == s["ahead_total"]
+    text = " ".join(" ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(admin.get("/admin/aushang.pdf").data)).pages).split())
+    assert "davon Familien über dem Soll" in text

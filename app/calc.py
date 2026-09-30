@@ -357,35 +357,49 @@ def monthly_series(statuses, ref=None, net=False):
     Stunden bereinigter Jahre ohne Einzel-Einträge werden dem ersten Monat des Kita-Jahres gutgeschrieben.
     net=False: Überträge aus dem Vorjahr zählen im ersten Monat zum Ist (eigene Reihe "carry").
     net=True: Ist ohne Überträge; das Soll ist je Familie um ihren Übertrag gekürzt und gleichmäßig verteilt.
-    "current" ist der Index des laufenden (noch nicht abgeschlossenen) Kalendermonats oder None."""
+    "current" ist der Index des laufenden (noch nicht abgeschlossenen) Kalendermonats oder None.
+    "ist_ahead"/"ist_ahead_cum": davon die Stunden der Familien, die heute über ihrem Soll liegen."""
     ref = ref or date.today()
     cutoff = date(ref.year, ref.month, 1)
-    per_month = {}  # "YYYY-MM" -> [soll, ist, soll der vergangenen Tage]
+    per_month = {}  # "YYYY-MM" -> [soll, ist, soll der vergangenen Tage, ist von Familien über dem Soll]
+    ahead_archived = 0.0
     for s in statuses:
         p = s.period
         per_day = s.family.yearly_hours / ((p.end - p.start).days or 365) * (s.net_factor if net else 1)
         span = member_span(s.family, p)
+        # Familie liegt heute über ihrem Soll (wie ahead_summary; ohne net mit Übertrag)
+        ahead = (round(s.done - s.net_target_to_date, 2) if net else s.diff) > 0
         m = date(p.start.year, p.start.month, 1)
         while m < p.end:
             nxt = add_months(m, 1)
             lo, hi = max(m, p.start), min(nxt, p.end)
-            slot = per_month.setdefault(m.strftime("%Y-%m"), [0.0, 0.0, 0.0])
+            slot = per_month.setdefault(m.strftime("%Y-%m"), [0.0, 0.0, 0.0, 0.0])
             slot[0] += per_day * overlap_days(span, lo, hi)
             slot[2] += per_day * overlap_days(span, lo, min(hi, ref))
             m = nxt
         for key, hours in s.monthly.items():
-            per_month.setdefault(key, [0.0, 0.0, 0.0])[1] += hours
+            slot = per_month.setdefault(key, [0.0, 0.0, 0.0, 0.0])
+            slot[1] += hours
+            if ahead:
+                slot[3] += hours
+        if ahead:
+            ahead_archived += s.archived
     labels, soll, ist, soll_cum, ist_cum, carry, carry_cum = [], [], [], [], [], [], []
     carry_total = round(sum(s.carry_in for s in statuses), 2) if not net else 0.0
     archived_total = round(sum(s.archived for s in statuses), 2)
     cs, cs_done, ci = 0.0, 0.0, carry_total + archived_total
+    ca = ahead_archived
+    ist_ahead, ist_ahead_cum = [], []
     current = None
     for idx, key in enumerate(sorted(per_month)):
-        so, i, so_done = per_month[key]
+        so, i, so_done, ia = per_month[key]
         m = date(int(key[:4]), int(key[5:7]), 1)
         cs += so
         cs_done += so_done
         ci += i
+        ca += ia
+        ist_ahead.append(round(ia + (ahead_archived if idx == 0 else 0), 2))
+        ist_ahead_cum.append(round(ca, 2) if m <= cutoff else None)
         if m == cutoff:
             current = idx
         labels.append(f"{MONTH_NAMES[m.month - 1]} {m.strftime('%y')}")
@@ -400,7 +414,10 @@ def monthly_series(statuses, ref=None, net=False):
         ist_cum.append(round(ci, 2) if m <= cutoff else None)
     out = {"labels": labels, "soll": soll, "ist": ist, "soll_cum": soll_cum, "ist_cum": ist_cum,
            "carry": carry, "carry_cum": carry_cum, "carry_total": carry_total, "current": current,
-           "proj": [None] * len(labels), "forecast": None, "forecast_pct": None}
+           "proj": [None] * len(labels), "forecast": None, "forecast_pct": None,
+           # Anteil der Stunden von Familien, die heute über ihrem Soll liegen
+           "ist_ahead": ist_ahead, "ist_ahead_cum": ist_ahead_cum, "ahead_total": round(ca, 2),
+           "ahead_share": round(100 * ca / (ci - carry_total)) if ci - carry_total > 0 else 0}
     if net and statuses and current is not None:
         _forecast(out, statuses[0].period, ref, cs)
     return out

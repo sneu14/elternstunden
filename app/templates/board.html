@@ -136,9 +136,13 @@
         {label: 'geleistet (kumuliert)', data: S.ist_cum, borderColor: COL.primary, backgroundColor: COL.primary + '1f',
          fill: true, tension: .2, pointRadius: 4, borderWidth: 4},
         {label: 'Hochrechnung', data: S.proj, borderColor: COL.primary, borderDash: [4, 4], pointRadius: 0, borderWidth: 2.5,
-         hidden: S.forecast === null}
+         hidden: S.forecast === null},
+        {label: 'davon Familien über dem Soll', data: S.ist_ahead_cum, borderColor: COL.green, backgroundColor: COL.green + '40',
+         fill: 'origin', tension: .2, pointRadius: 0, borderWidth: 2, hidden: !S.ahead_total}
       ]},
-      options: {maintainAspectRatio: false, animation: false, plugins: {legend: {labels: {boxWidth: 18}}},
+      options: {maintainAspectRatio: false, animation: false,
+                // ausgeblendete Reihen (keine Hochrechnung / niemand über dem Soll) nicht in der Legende zeigen
+                plugins: {legend: {labels: {boxWidth: 18, filter: (item, data) => !data.datasets[item.datasetIndex].hidden}}},
                 scales: {y: {beginAtZero: true, title: {display: true, text: 'Stunden'}}}}
     });
   }
@@ -189,6 +193,8 @@
       chart.data.datasets[1].data = nd.series.ist_cum;
       chart.data.datasets[2].data = nd.series.proj;
       chart.data.datasets[2].hidden = nd.series.forecast === null;
+      chart.data.datasets[3].data = nd.series.ist_ahead_cum;
+      chart.data.datasets[3].hidden = !nd.series.ahead_total;
       chart.update('none');
     }
     mergeTasks(doc);
