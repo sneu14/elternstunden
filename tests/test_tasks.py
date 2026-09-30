@@ -480,3 +480,50 @@ def test_task_qr_without_valid_login_shows_hint(app):
     # normale App-Seite ohne Anmeldung: kein Tätigkeits-Hinweis
     h = app.test_client().get("/app/").data.decode()
     assert "Bitte anmelden" in h and "persönlichen QR-Code scannen" not in h
+
+
+def test_visible_from_hides_task_until_date(app, admin):
+    import io
+    from datetime import timedelta
+
+    import pypdf
+
+    from app.models import Family, Task, db
+    from app.tasks import book, free_summary, open_tasks_for, open_tasks_for_poster
+    from app.utils import FormError
+    tomorrow = date.today() + timedelta(days=1)
+    r = admin.post("/admin/taetigkeiten/neu", data={"title": "Laternen basteln", "visible_from": tomorrow.isoformat()})
+    assert r.status_code == 302
+    admin.post("/admin/taetigkeiten/neu", data={"title": "Sandkasten auffüllen"})
+    with app.app_context():
+        later = Task.query.filter_by(title="Laternen basteln").one()
+        assert later.visible_from == tomorrow and later.scheduled
+        fam = db.session.get(Family, 1)
+        assert [t.title for t in open_tasks_for(fam)] == ["Sandkasten auffüllen"]
+        assert [t.title for t in open_tasks_for_poster(1)] == ["Sandkasten auffüllen"]
+        assert free_summary(1, published_only=True)["count"] == 1
+        assert free_summary(1) == {**free_summary(1), "count": 2, "scheduled": 1}   # Verwaltung zählt alle
+        try:
+            book(later.id, fam, 5)
+            raise AssertionError("noch nicht sichtbare Tätigkeit darf nicht übernommen werden")
+        except FormError:
+            pass
+        tok, lid = fam.token, later.id
+    h = admin.get("/admin/taetigkeiten").data.decode()
+    assert f"sichtbar ab <b>{tomorrow.strftime('%d.%m.%Y')}</b>" in h and "davon 1 noch nicht sichtbar" in h
+    text = " ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(admin.get("/admin/aushang.pdf").data)).pages)
+    assert "Laternen" not in text and "Sandkasten" in text
+    c = app.test_client()
+    c.environ_base["HTTP_X_FORWARDED_FOR"] = "10.0.0.9"
+    c.get(f"/app/login/{tok}")
+    assert "Laternen basteln" not in c.get("/app/taetigkeiten").data.decode()
+    assert "Laternen basteln" not in c.get(f"/app/taetigkeiten/{lid}", follow_redirects=True).data.decode()
+    # nach dem Datum sichtbar
+    with app.app_context():
+        db.session.get(Task, lid).visible_from = date.today()
+        db.session.commit()
+        assert len(open_tasks_for(db.session.get(Family, 1))) == 2
+    # "sichtbar ab" nach "zu erledigen bis" wird abgelehnt
+    r = admin.post("/admin/taetigkeiten/neu", data={"title": "X", "visible_from": tomorrow.isoformat(),
+                                                    "due_date": date.today().isoformat()}, follow_redirects=True)
+    assert "liegt nach dem Datum" in r.data.decode()

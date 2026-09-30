@@ -47,6 +47,7 @@ HELP = click.help_option("--help", "-h", help="Diese Hilfe anzeigen und beenden.
 # Neue Spalten in bestehenden Tabellen: (Tabelle, Spalte, SQL-Typ). create_all legt nur neue Tabellen an.
 COLUMN_MIGRATIONS = [
     ("kita", "entry_days_back", "INTEGER"),
+    ("task", "visible_from", "DATE"),
 ]
 
 

@@ -168,6 +168,7 @@ class Task(db.Model):
     kita_id = db.Column(db.Integer, db.ForeignKey("kita.id", ondelete="CASCADE"))  # None = alle Kitas
     estimated_hours = db.Column(db.Numeric(5, 2))
     due_date = db.Column(db.Date)
+    visible_from = db.Column(db.Date)  # für Familien erst ab diesem Tag sichtbar (None = sofort)
     status = db.Column(db.String(10), nullable=False, default=OPEN, index=True)
     family_id = db.Column(db.Integer, db.ForeignKey("family.id", ondelete="SET NULL"), index=True)
     booked_at = db.Column(db.DateTime(timezone=True))
@@ -185,6 +186,12 @@ class Task(db.Model):
     @property
     def status_label(self):
         return self.STATUS_LABELS.get(self.status, self.status)
+
+    @property
+    def scheduled(self):
+        """Noch nicht veröffentlicht: "sichtbar ab" liegt in der Zukunft."""
+        from datetime import date
+        return bool(self.visible_from and self.visible_from > date.today())
 
     @property
     def overdue(self):

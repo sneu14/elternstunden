@@ -16,7 +16,7 @@
 </div>
 {% if not show_done %}
 <div class="kpis">
-  <div class="kpi"><div class="v">{{ free.count }}</div><div class="l">Tätigkeiten frei{% if kita_id or tag %} (Filter){% endif %}</div></div>
+  <div class="kpi"><div class="v">{{ free.count }}</div><div class="l">Tätigkeiten frei{% if kita_id or tag %} (Filter){% endif %}{% if free.scheduled %}, davon {{ free.scheduled }} noch nicht sichtbar{% endif %}</div></div>
   <div class="kpi"><div class="v">{{ free.hours|hours }} h</div><div class="l">frei verfügbar (geschätzt){% if free.unestimated %}, {{ free.unestimated }} ohne Schätzung{% endif %}</div></div>
   <div class="kpi"><div class="v">{{ counts.booked }}</div><div class="l">übernommen, noch nicht erledigt</div></div>
 </div>
@@ -61,6 +61,7 @@
       <td class="nowrap small {{ 'overdue' if t.overdue }}">{{ t.due_date|d }}</td>
       <td class="small">
         {% if t.status == 'open' %}<span class="pill pending">offen</span>
+          {% if t.scheduled %}<div class="nowrap">sichtbar ab <b>{{ t.visible_from|d }}</b></div>{% endif %}
         {% elif t.status == 'booked' %}<span class="pill neutral">übernommen</span>
           <div>Familie <b>{{ t.family.name if t.family else '?' }}</b>{% if t.booked_at %}, {{ t.booked_at|dt('%d.%m.%y') }}{% endif %}</div>
         {% else %}<span class="pill approved">erledigt</span>

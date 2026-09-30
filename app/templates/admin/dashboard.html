@@ -49,7 +49,7 @@
     (Jahressoll ohne Abzug: {{ totals.soll|hours }} h)</div></div>{% endif %}
   <a class="kpi" href="{{ url_for('admin.families', sort='rueckstand') }}"><div class="v">{{ totals.betrag|euro }}</div><div class="l">Beträge nach bisherigem Stand</div></a>
   <a class="kpi" href="{{ url_for('admin.tasks', status='open', kita=kita.id if kita else None, gruppe=tag.id if tag else None) }}">
-    <div class="v">{{ free.count }} · {{ free.hours|hours }} h</div><div class="l">Tätigkeiten / Stunden noch frei{% if free.unestimated %} ({{ free.unestimated }} ohne Schätzung){% endif %}</div></a>
+    <div class="v">{{ free.count }} · {{ free.hours|hours }} h</div><div class="l">Tätigkeiten / Stunden noch frei{% if free.unestimated %} ({{ free.unestimated }} ohne Schätzung){% endif %}{% if free.scheduled %}, davon {{ free.scheduled }} noch nicht sichtbar{% endif %}</div></a>
   <a class="kpi" href="{{ url_for('admin.approvals') }}"><div class="v">{{ totals.offen|hours }}</div><div class="l">h warten auf Freigabe</div></a>
 </div>
 

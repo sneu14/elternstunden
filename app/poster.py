@@ -51,7 +51,7 @@ def kita_summary(kita, year=None):
         "status": status_for(-diff / n) if n else "green",
         "period": statuses[0].period if statuses else None,
         "series": monthly_series(statuses, net=True),
-        "free": free_summary(kita.id),
+        "free": free_summary(kita.id, published_only=True),
     }
 
 
@@ -323,7 +323,7 @@ def _task_pages(c, kita, tasks, base_url):
     primary, text, grey = HexColor(col["primary"]), HexColor(col["text"]), HexColor("#555555")
     PW, PH = landscape(A4)
     per_page = 6
-    fr = free_summary(kita.id)
+    fr = free_summary(kita.id, published_only=True)
     m = 12 * mm
     strip_w = (PW - 2 * m) / per_page
     qr = min(34 * mm, strip_w - 8 * mm)

@@ -41,7 +41,7 @@ def open_tasks(token):
     from .poster import fmt_h
     from .tasks import free_summary, open_tasks_for_poster
     kita = the_kita()
-    free = free_summary(kita.id)
+    free = free_summary(kita.id, published_only=True)
     text = ""
     if free["count"]:
         text = f"Noch frei: {free['count']} Tätigkeit{'en' if free['count'] != 1 else ''}" + \

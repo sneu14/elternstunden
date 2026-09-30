@@ -21,6 +21,9 @@ def _task_from_form(t, form):
     t.kita_id = kid or None
     t.estimated_hours = parse_hours(form.get("estimated_hours"), required=False, max_value=24)
     t.due_date = parse_date(form.get("due_date"), required=False)
+    t.visible_from = parse_date(form.get("visible_from"), required=False)
+    if t.visible_from and t.due_date and t.visible_from > t.due_date:
+        raise FormError("„Sichtbar ab“ liegt nach dem Datum „zu erledigen bis“.")
     ids = set(form.getlist("tags", type=int))
     t.tags = Tag.query.filter(Tag.id.in_(ids)).order_by(Tag.name).all() if ids else []
     if "family_id" in form and t.status != Task.DONE:
@@ -84,7 +87,7 @@ def task_new():
         src = db.session.get(Task, request.args.get("von", type=int) or 0)
         if src and (src.status != Task.DONE or g.admin.is_full_admin):
             t.title, t.description, t.kita_id = src.title, src.description, src.kita_id
-            t.estimated_hours, t.due_date = src.estimated_hours, src.due_date
+            t.estimated_hours, t.due_date, t.visible_from = src.estimated_hours, src.due_date, src.visible_from
             selected = {tg.id for tg in src.tags}
     if request.method == "POST":
         selected = set(request.form.getlist("tags", type=int))

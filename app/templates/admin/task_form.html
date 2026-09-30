@@ -22,6 +22,9 @@
              value="{{ request.form.estimated_hours or (t.estimated_hours|hours if t.estimated_hours else '') }}"></div>
     <div><label for="due">Zu erledigen bis</label>
       <input id="due" type="date" name="due_date" value="{{ request.form.due_date or t.due_date or '' }}"></div>
+    <div><label for="vis">Sichtbar ab</label>
+      <input id="vis" type="date" name="visible_from" value="{{ request.form.visible_from or t.visible_from or '' }}">
+      <div class="small muted">leer = sofort; vorher sehen Familien, Aushang und Info-Dashboard sie nicht</div></div>
     {% if kitas|length > 1 %}
     <div><label for="kita">Kita</label>
       <select id="kita" name="kita_id"><option value="">alle Kitas</option>
