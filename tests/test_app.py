@@ -92,3 +92,11 @@ def test_timestamps_shown_in_local_timezone(app, admin):
         db.session.commit()
     h = admin.get("/admin/mail").data.decode()
     assert "01.07.2026 14:00" in h and "15.01.2026 13:00" in h
+
+
+def test_page_order_family_view_and_settings(admin):
+    h = admin.get("/admin/familien/1").data.decode()
+    assert h.index("<h2>Einträge") < h.index("Überträge je Kita-Jahr")  # Überträge ganz unten
+    s = admin.get("/admin/einstellungen").data.decode()
+    ids = [s.index(f'id="{i}"') for i in ("colors", "gruppen", "logo", "dashboard", "thresholds", "privacy")]
+    assert ids == sorted(ids)                                             # Farben oben, dann Gruppen, dann Kacheln

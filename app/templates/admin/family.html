@@ -99,6 +99,41 @@
   {% else %}<p class="small muted" style="margin:.5rem 0 0">Keine festen Tätigkeiten zugeordnet.</p>{% endif %}
 </div>
 
+<div class="card" style="padding:0">
+  <div style="padding:1rem 1rem 0"><h2>Einträge {{ s.period.label }}</h2></div>
+  <div class="table-wrap"><table>
+    <tr><th>Datum</th><th class="num">Std.</th><th>Tätigkeit</th><th class="hide-sm">Erfasst</th><th>Freigabe</th><th></th></tr>
+    {% for e in entries %}
+    <tr>
+      <td class="nowrap">{{ e.work_date|d }}</td>
+      <td class="num"><b>{{ e.hours|hours }}</b></td>
+      <td>{{ e.description }}{% if e.person %}<div class="small muted">{{ e.person }}</div>{% endif %}
+          {% if e.review_note %}<div class="small" style="color:var(--red)">Grund: {{ e.review_note }}</div>{% endif %}</td>
+      <td class="small muted hide-sm">{{ {'family': 'Eltern', 'import': 'CSV-Import'}.get(e.source, 'Admin') }}, {{ e.created_at|dt('%d.%m.%y') }}
+          {% if e.reviewed_by %}<br>geprüft: {{ e.reviewed_by }}{% endif %}</td>
+      <td>{{ m.entry_pill(e) }}</td>
+      <td class="nowrap right">
+        {% if e.status == 'pending' %}
+          <form class="inline" method="post" action="{{ url_for('admin.entry_status', eid=e.id) }}">{{ m.csrf() }}
+            <input type="hidden" name="back" value="{{ request.full_path }}">
+            <button class="ok sm" name="action" value="approve" title="Freigeben">✓</button>
+          </form>
+          {{ m.reject_button(e, request.full_path) }}
+        {% elif e.status == 'rejected' %}
+          <form class="inline" method="post" action="{{ url_for('admin.entry_status', eid=e.id) }}">{{ m.csrf() }}
+            <input type="hidden" name="back" value="{{ request.full_path }}">
+            <button class="sec sm" name="action" value="reset">zurücksetzen</button>
+          </form>
+        {% endif %}
+        <a class="btn sec sm" href="{{ url_for('admin.entry_edit', eid=e.id, back=request.full_path) }}">✎</a>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="muted">Keine Einträge in diesem Kita-Jahr.</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+
 <div class="card" id="uebertrag">
   <h2>Überträge je Kita-Jahr</h2>
   <p class="small muted">Mehrstunden (geleistet + Übertrag − Jahressoll) werden beim <a href="{{ url_for('admin.kitas') }}#kita-{{ f.kita_id }}">Jahresabschluss</a>
@@ -131,41 +166,6 @@
         </form>
       </td>
     </tr>
-    {% endfor %}
-  </table></div>
-</div>
-
-<div class="card" style="padding:0">
-  <div style="padding:1rem 1rem 0"><h2>Einträge {{ s.period.label }}</h2></div>
-  <div class="table-wrap"><table>
-    <tr><th>Datum</th><th class="num">Std.</th><th>Tätigkeit</th><th class="hide-sm">Erfasst</th><th>Freigabe</th><th></th></tr>
-    {% for e in entries %}
-    <tr>
-      <td class="nowrap">{{ e.work_date|d }}</td>
-      <td class="num"><b>{{ e.hours|hours }}</b></td>
-      <td>{{ e.description }}{% if e.person %}<div class="small muted">{{ e.person }}</div>{% endif %}
-          {% if e.review_note %}<div class="small" style="color:var(--red)">Grund: {{ e.review_note }}</div>{% endif %}</td>
-      <td class="small muted hide-sm">{{ {'family': 'Eltern', 'import': 'CSV-Import'}.get(e.source, 'Admin') }}, {{ e.created_at|dt('%d.%m.%y') }}
-          {% if e.reviewed_by %}<br>geprüft: {{ e.reviewed_by }}{% endif %}</td>
-      <td>{{ m.entry_pill(e) }}</td>
-      <td class="nowrap right">
-        {% if e.status == 'pending' %}
-          <form class="inline" method="post" action="{{ url_for('admin.entry_status', eid=e.id) }}">{{ m.csrf() }}
-            <input type="hidden" name="back" value="{{ request.full_path }}">
-            <button class="ok sm" name="action" value="approve" title="Freigeben">✓</button>
-          </form>
-          {{ m.reject_button(e, request.full_path) }}
-        {% elif e.status == 'rejected' %}
-          <form class="inline" method="post" action="{{ url_for('admin.entry_status', eid=e.id) }}">{{ m.csrf() }}
-            <input type="hidden" name="back" value="{{ request.full_path }}">
-            <button class="sec sm" name="action" value="reset">zurücksetzen</button>
-          </form>
-        {% endif %}
-        <a class="btn sec sm" href="{{ url_for('admin.entry_edit', eid=e.id, back=request.full_path) }}">✎</a>
-      </td>
-    </tr>
-    {% else %}
-    <tr><td colspan="6" class="muted">Keine Einträge in diesem Kita-Jahr.</td></tr>
     {% endfor %}
   </table></div>
 </div>

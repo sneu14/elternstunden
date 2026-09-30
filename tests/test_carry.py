@@ -263,7 +263,8 @@ def test_family_delete_removes_years(app, admin):
 def _carry_cells(admin, fid=1):
     import re
     h = admin.get(f"/admin/familien/{fid}").data.decode()
-    sec = h[h.index("Überträge je Kita-Jahr"):h.index("Einträge ")]
+    sec = h[h.index("Überträge je Kita-Jahr"):]  # letzter Bereich der Familienansicht
+    sec = sec[:sec.index("</table>")]
     rows = re.findall(r"<tr[^>]*>(.*?)</tr>", sec, re.S)[1:]
     return {re.sub(r"<[^>]+>|\s+", " ", re.findall(r"<td[^>]*>(.*?)</td>", r, re.S)[0]).strip():
             re.sub(r"<[^>]+>|\s+", " ", re.findall(r"<td[^>]*>(.*?)</td>", r, re.S)[2]).strip() for r in rows}

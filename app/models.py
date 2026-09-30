@@ -321,6 +321,17 @@ class WorkEntry(db.Model):
     def status_label(self):
         return self.STATUS_LABELS.get(self.status, self.status)
 
+    @classmethod
+    def suggestions(cls, family_id=None, limit=300):
+        """Bisher verwendete Tätigkeiten für die Autovervollständigung, häufigste zuerst.
+        Mit family_id nur die der Familie; automatische Buchungen fester Tätigkeiten ausgenommen."""
+        q = db.session.query(cls.description, db.func.count(cls.id).label("n")).filter(
+            cls.source != "auto", cls.status != cls.REJECTED)
+        if family_id:
+            q = q.filter(cls.family_id == family_id)
+        rows = q.group_by(cls.description).order_by(db.desc("n"), cls.description).limit(limit).all()
+        return [r[0] for r in rows]
+
 
 class FixedTask(db.Model):
     """Feste Tätigkeit mit festem Stundensatz pro Monat (z.B. Hausmeisterdienst, Wäsche).

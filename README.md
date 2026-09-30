@@ -6,8 +6,8 @@ Python/Flask-Anwendung mit PostgreSQL. Läuft komplett per Docker Compose inklus
 
 | Bereich | Inhalt |
 |---|---|
-| **Admin** `/admin` | Übersicht mit Diagrammen (Soll/Ist kumuliert, Stunden pro Monat, Statusverteilung), farbige Familienliste, Stunden erfassen, Freigaben, Tätigkeiten, Kita-Einstellungen, E-Mail-Versand, Benutzer, CSV-Export |
-| **Eltern-App** `/app` | Für Smartphones: Stand ansehen, Stunden einreichen, eigene Einträge sehen, noch offene Einträge zurückziehen |
+| **Admin** `/admin` | Übersicht mit Diagrammen (Soll/Ist kumuliert, Stunden pro Monat, Statusverteilung), farbige Familienliste, Stunden erfassen (Tätigkeit mit Vorschlägen aus allen bisherigen Einträgen), Freigaben, Tätigkeiten, Kita-Einstellungen, E-Mail-Versand, Benutzer, CSV-Export |
+| **Eltern-App** `/app` | Für Smartphones: Stand ansehen, Stunden einreichen (Tätigkeit mit Vorschlägen aus den eigenen bisherigen Einträgen), eigene Einträge sehen, noch offene Einträge zurückziehen |
 | **Login Eltern** | QR-Code mit persönlichem Token → Cookie (≈ 13 Monate). Der Code lässt sich im Admin neu setzen, dann ist der alte sofort ungültig. Einzeln oder gesammelt druckbar (A4, 2 Karten pro Zeile) |
 | **Monats-Mail** | Container `scheduler`, standardmäßig am 1. des Monats um 07:00. Pro Monat höchstens eine Mail je Familie. Text- und HTML-Version mit Stand und Hinweis „vor/hinter dem Soll“ |
 

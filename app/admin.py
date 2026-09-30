@@ -583,7 +583,7 @@ def entry_new():
         except FormError as ex:
             db.session.rollback()
             flash(str(ex), "error")
-    return render_template("admin/entry_form.html", e=e, families=fams)
+    return render_template("admin/entry_form.html", e=e, families=fams, suggestions=WorkEntry.suggestions())
 
 
 @bp.route("/eintraege/<int:eid>/bearbeiten", methods=["GET", "POST"])
@@ -599,7 +599,7 @@ def entry_edit(eid):
         except FormError as ex:
             db.session.rollback()
             flash(str(ex), "error")
-    return render_template("admin/entry_form.html", e=e, families=None)
+    return render_template("admin/entry_form.html", e=e, families=None, suggestions=WorkEntry.suggestions())
 
 
 @bp.post("/eintraege/<int:eid>/loeschen")

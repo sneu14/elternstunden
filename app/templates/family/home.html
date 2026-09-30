@@ -85,7 +85,9 @@
           <input id="h" type="text" inputmode="decimal" name="hours" value="{{ form.hours or '' }}" placeholder="z.B. 2,5" required></div>
       </div>
       <label for="t">Was wurde gemacht?</label>
-      <input id="t" type="text" name="description" value="{{ form.description or '' }}" placeholder="z.B. Gartenaktion" maxlength="500" required>
+      <input id="t" type="text" name="description" value="{{ form.description or '' }}" placeholder="z.B. Gartenaktion" maxlength="500" required
+             list="activity-suggestions" autocomplete="off">
+      <datalist id="activity-suggestions">{% for d in suggestions %}<option value="{{ d }}">{% endfor %}</datalist>
       <label for="p">Wer? (optional)</label>
       <input id="p" type="text" name="person" value="{{ form.person or '' }}" placeholder="z.B. Mama" maxlength="120">
       <p style="margin-bottom:0"><button class="block">Einreichen</button></p>

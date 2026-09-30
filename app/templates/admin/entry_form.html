@@ -24,7 +24,9 @@
     <div><label>Stunden *</label><input type="text" inputmode="decimal" name="hours" value="{{ request.form.hours or (e.hours|hours if e.hours else '') }}" placeholder="z.B. 2,5 oder 1:30" required></div>
   </div>
   <label>Tätigkeit *</label>
-  <input type="text" name="description" value="{{ request.form.description or e.description or '' }}" placeholder="z.B. Gartenaktion, Kuchenverkauf" required>
+  <input type="text" name="description" value="{{ request.form.description or e.description or '' }}" placeholder="z.B. Gartenaktion, Kuchenverkauf" required
+         list="activity-suggestions" autocomplete="off">
+  <datalist id="activity-suggestions">{% for d in suggestions %}<option value="{{ d }}">{% endfor %}</datalist>
   <label>Person (optional)</label>
   <input type="text" name="person" value="{{ request.form.person or e.person or '' }}">
   {% if not e.id %}<p class="small muted">Vom Admin erfasste Stunden sind sofort freigegeben.</p>{% endif %}

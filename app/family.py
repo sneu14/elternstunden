@@ -171,6 +171,7 @@ def home():
                                       WorkEntry.work_date < s.period.end)
                .order_by(WorkEntry.work_date.desc(), WorkEntry.id.desc()).all())
     return render_template("family/home.html", f=f, s=s, entries=entries, form=form, today=date.today(),
+                           suggestions=WorkEntry.suggestions(family_id=f.id, limit=100),
                            min_date=date.today() - timedelta(days=f.kita.days_back))
 
 
