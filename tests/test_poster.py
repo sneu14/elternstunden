@@ -129,6 +129,8 @@ def test_poster_tasks_as_tear_off_strips(app, admin):
         assert page.mediabox.width > page.mediabox.height                   # Querformat, Streifen hängen nach unten
         assert "Streifen abreißen, QR-Code mit dem Handy scannen" in text   # Kopfleiste bleibt am Aushang
         assert "bis zur gepunkteten Linie einschneiden" in text             # Anleitung
+        assert text.count("Bitte heute noch scannen!") >= 2                  # Hinweis auf jedem Streifen
+        assert "am nächsten Tag wieder ausgehängt" in " ".join(text.split())
         content = page.get_contents().get_data().decode("latin-1")
         assert "[4 3] 0 d" in content and "[1 2.5] 0 d" in content          # gestrichelte / gepunktete Linien
     text = "\n".join(p.extract_text() for p in reader.pages)

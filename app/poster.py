@@ -339,7 +339,8 @@ def _task_pages(c, kita, tasks, base_url):
               + (f", zusammen ca. {fmt_h(fr['hours'])} Stunden" if fr["hours"] else ""), 10, color=grey)
         bw = PW - 2 * m
         ty = _wrap(c, m, y - 20 * mm, "Streifen abreißen, QR-Code mit dem Handy scannen, Tätigkeit in der Elternstunden-App "
-                   "übernehmen und nach Erledigung dort die Stunden eintragen. Wer zuerst übernimmt, bekommt die Aufgabe.",
+                   "übernehmen und nach Erledigung dort die Stunden eintragen. Wer zuerst übernimmt, bekommt die Aufgabe. "
+                   "Bitte noch am selben Tag scannen – nicht übernommene Aufgaben werden am nächsten Tag wieder ausgehängt.",
                    bw, 9.5, color=text)
         hint = ("Wichtig: Die QR-Codes funktionieren nur, wenn Sie auf Ihrem Handy vorher einmal Ihren persönlichen "
                 "QR-Code gescannt haben. Alle offenen Tätigkeiten finden Sie auch direkt in der App unter „Tätigkeiten“.")
@@ -398,7 +399,7 @@ def _task_pages(c, kita, tasks, base_url):
                     _text(c, cx + cw / 2, yy - 3.2 * mm, tg.name, 7.5, "Helvetica-Bold", HexColor(tg.text_color), "center")
                     cx += cw + 1.2 * mm
                 yy -= 6.5 * mm
-            qr_y = bot + 7 * mm
+            qr_y = bot + 12 * mm  # darunter der Hinweis, noch heute zu scannen
             if t.description:  # so viele Zeilen, wie bis zum QR-Code passen
                 desc = simpleSplit(t.description.replace("\n", " "), "Helvetica", 8, tw)
                 room = int((yy - 2 * mm - (qr_y + qr + 3 * mm)) / (3.6 * mm))
@@ -408,7 +409,12 @@ def _task_pages(c, kita, tasks, base_url):
                     _text(c, tx, yy - 3 * mm, line, 8, color=grey)
                     yy -= 3.6 * mm
             renderPDF.draw(_qr(f"{base_url}/app/taetigkeiten/{t.id}", qr), c, x0 + (strip_w - qr) / 2, qr_y)
-            _text(c, x0 + strip_w / 2, bot + 3 * mm, "QR-Code scannen", 7, color=grey, align="center")
+            _text(c, x0 + strip_w / 2, bot + 8 * mm, "Bitte heute noch scannen!", _fit(c, "Bitte heute noch scannen!",
+                  "Helvetica-Bold", 7.5, tw, 6), "Helvetica-Bold", primary, "center")
+            ly = bot + 5 * mm
+            for line in simpleSplit("Sonst hängt die Aufgabe morgen wieder aus.", "Helvetica", 6.5, tw)[:2]:
+                _text(c, x0 + strip_w / 2, ly, line, 6.5, color=grey, align="center")
+                ly -= 2.6 * mm
 
         # ---- Linien: gepunktete Abreißlinie, gestrichelte Schnittlinien bis zum unteren Seitenrand
         c.saveState()
