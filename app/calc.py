@@ -421,6 +421,8 @@ def monthly_series(statuses, ref=None, net=False):
            "proj": [None] * len(labels), "forecast": None, "forecast_pct": None,
            # davon Stunden über dem Soll (Überschuss der Familien, zuletzt geleistete Stunden)
            "ist_ahead": ist_ahead, "ist_ahead_cum": ist_ahead_cum, "ahead_total": round(ca, 2),
+           # Untergrenze des grünen Bandes im Verlauf (geleistet ohne die Stunden über dem Soll)
+           "ist_base_cum": [None if v is None else round(v - a, 2) for v, a in zip(ist_cum, ist_ahead_cum)],
            "ahead_share": round(100 * ca / (ci - carry_total)) if ci - carry_total > 0 else 0}
     if net and statuses and current is not None:
         _forecast(out, statuses[0].period, ref, cs)

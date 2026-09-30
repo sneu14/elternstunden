@@ -77,8 +77,6 @@ def test_series_split_hours_of_families_above_soll(app, admin):
     h = admin.get("/admin/").data.decode()
     assert "davon Stunden über dem Soll" in h and "übrige Stunden" in h and f"({s['ahead_share']} % aller Stunden)" in h
     assert json.loads(re.search(r"const S = (\{.*?\});", h).group(1))["ahead_total"] == s["ahead_total"]
-    text = " ".join(" ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(admin.get("/admin/aushang.pdf").data)).pages).split())
-    assert "davon über dem Soll" in text
 
 
 def test_surplus_goes_to_latest_months():
@@ -95,3 +93,16 @@ def test_surplus_goes_to_latest_months():
     out = monthly_series([s], ref=date(2026, 9, 30), net=True)
     assert out["ist_ahead"][:2] == [1.0, 3.0]          # September ganz, August 1 h
     assert out["ahead_total"] == 4.0
+
+
+def test_poster_draws_green_band_over_several_months(app, admin):
+    from datetime import timedelta
+    with app.app_context():
+        k = db.session.get(Kita, 1)
+        start = (date.today().replace(day=1) - timedelta(days=1)).replace(day=1)  # Kita-Jahr seit Vormonat
+        k.year_start_month = start.month
+        db.session.add(WorkEntry(family_id=1, work_date=start + timedelta(days=3), hours=20, description="a", status="approved"))
+        _add(1, 5)
+        db.session.commit()
+    text = " ".join(" ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(admin.get("/admin/aushang.pdf").data)).pages).split())
+    assert "davon über dem Soll" in text

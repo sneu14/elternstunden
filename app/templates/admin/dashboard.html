@@ -175,22 +175,27 @@ new Chart(document.getElementById('cum'), {
     {label: 'Soll (kumuliert)', data: S.soll_cum, borderColor: SOLL, borderDash: [6, 4], pointRadius: 0, tension: 0},
     {label: 'Ist (kumuliert)', data: S.ist_cum,
      borderColor: COL.primary, backgroundColor: COL.primary + '1f', fill: true, tension: .2},
-    ...(S.ahead_total ? [{label: 'davon Stunden über dem Soll', data: S.ist_ahead_cum, borderColor: COL.green,
-                          backgroundColor: COL.green + '40', fill: 'origin', tension: .2, pointRadius: 0, borderWidth: 1.5}] : []),
+    // grünes Band oben: von "geleistet ohne Stunden über dem Soll" (unsichtbare Hilfslinie) bis zur Ist-Linie
+    ...(S.ahead_total ? [{label: 'davon Stunden über dem Soll', data: S.ist_cum, ahead: true, borderWidth: 0, pointRadius: 0,
+                          backgroundColor: COL.green + '66', fill: '+1', tension: .2},
+                         {label: '', data: S.ist_base_cum, borderWidth: 0, pointRadius: 0, fill: false, tension: .2}] : []),
     ...(S.forecast !== null ? [{label: 'Hochrechnung', data: S.proj, borderColor: COL.primary, borderDash: [3, 3],
                                 pointRadius: 0, borderWidth: 2, tension: 0}] : [])
   ]},
   options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
-            plugins: {tooltip: tip}, scales: {y: {beginAtZero: true, title: {display: true, text: 'Stunden'}}}}
+            plugins: {legend: {labels: {filter: item => item.text}},   // Hilfslinie ohne Legende
+                      tooltip: {filter: c => c.dataset.label, callbacks: {label: c => `${c.dataset.label}: ${
+                        fmt(c.dataset.ahead ? S.ist_ahead_cum[c.dataIndex] : c.parsed.y)} h`}}},
+            scales: {y: {beginAtZero: true, title: {display: true, text: 'Stunden'}}}}
 });
 new Chart(document.getElementById('monthly'), {
   type: 'bar',
   data: {labels: S.labels, datasets: [
-    // Ist gestapelt: Stunden über dem Soll (grün) + übrige Stunden (blau); laufender Monat jeweils heller
-    ...(S.ahead_total ? [{label: 'über dem Soll', data: S.ist_ahead, stack: 'ist',
-     backgroundColor: S.labels.map((_, i) => i === S.current ? COL.green + '66' : COL.green)}] : []),
+    // Ist gestapelt: übrige Stunden (blau) unten, Stunden über dem Soll (grün) obendrauf; laufender Monat heller
     {label: S.ahead_total ? 'übrige Stunden' : 'Ist', data: S.ist.map((v, i) => Math.round((v - (S.ist_ahead[i] || 0)) * 100) / 100),
      stack: 'ist', backgroundColor: S.labels.map((_, i) => i === S.current ? COL.primary + '66' : COL.primary)},
+    ...(S.ahead_total ? [{label: 'über dem Soll', data: S.ist_ahead, stack: 'ist',
+     backgroundColor: S.labels.map((_, i) => i === S.current ? COL.green + '66' : COL.green)}] : []),
     {label: 'Soll', data: S.soll, type: 'line', borderColor: SOLL, borderDash: [6, 4], pointRadius: 0, stepped: 'middle', stack: 'soll'}
   ]},
   options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},

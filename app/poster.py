@@ -10,7 +10,7 @@ from reportlab.graphics.barcode.qr import QrCodeWidget
 from reportlab.graphics.charts.lineplots import LinePlot
 from reportlab.graphics.widgets.markers import makeMarker
 from reportlab.graphics.shapes import Drawing, String
-from reportlab.lib.colors import HexColor, white
+from reportlab.lib.colors import Color, HexColor, white
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader, simpleSplit
@@ -108,6 +108,12 @@ def _wrap(c, x, y, txt, width, size=10, leading=None, font="Helvetica", color=No
     return y
 
 
+def _tint(hex_color, f):
+    """Farbe um den Anteil f in Richtung Weiß aufhellen (für Flächen)."""
+    c = HexColor(hex_color)
+    return Color(c.red + (1 - c.red) * f, c.green + (1 - c.green) * f, c.blue + (1 - c.blue) * f)
+
+
 def _chart(d, width, height):
     col = colors()
     s = d["series"]
@@ -117,17 +123,23 @@ def _chart(d, width, height):
     soll = [(i, v) for i, v in enumerate(s["soll_cum"])]
     ist = [(i, v) for i, v in enumerate(s["ist_cum"]) if v is not None]
     proj = [(i, v) for i, v in enumerate(s["proj"]) if v is not None]
-    ahead = [(i, v) for i, v in enumerate(s["ist_ahead_cum"]) if v is not None] if s.get("ahead_total") else []
-    # Reihenfolge: Plan, geleistet, davon über dem Soll (optional), Hochrechnung (optional)
-    lp.data = [soll, ist or [(0, 0)]] + ([ahead] if ahead else []) + ([proj] if len(proj) > 1 else [])
-    i_proj = 3 if ahead else 2
+    # grünes Band über dem blauen Bereich: Fläche unter "geleistet" grün, darüber (in Zeichenreihenfolge)
+    # die Fläche unter "geleistet ohne Stunden über dem Soll" hellblau – sichtbar bleibt oben ein grünes Band
+    base = [(i, v) for i, v in enumerate(s["ist_base_cum"]) if v is not None] if s.get("ahead_total") else []
+    # ReportLab schließt Füllflächen am rechten Achsenende – daher reine Flächen-Reihen (ohne Linie), die am
+    # letzten Monat senkrecht auf die Achse fallen
+    fills = [ist + [(ist[-1][0], 0)], base + [(base[-1][0], 0)]] if base and len(ist) > 1 else []
+    # Reihenfolge: Plan, Flächen grün/hellblau (optional), geleistet, Hochrechnung (optional)
+    lp.data = [soll] + fills + [ist or [(0, 0)]] + ([proj] if len(proj) > 1 else [])
+    i_ist = 1 + len(fills)
+    i_proj = i_ist + 1
     lp.lines[0].strokeColor = HexColor("#8a96a3")
     lp.lines[0].strokeDashArray = [4, 3]
     lp.lines[0].strokeWidth = 1.5
-    lp.lines[1].strokeColor = HexColor(col["primary"])
-    lp.lines[1].strokeWidth = 3
-    lp.lines[1].symbol = makeMarker("FilledCircle", size=4, fillColor=HexColor(col["primary"]),
-                                    strokeColor=HexColor(col["primary"]))  # sichtbar auch bei nur einem Monat
+    lp.lines[i_ist].strokeColor = HexColor(col["primary"])
+    lp.lines[i_ist].strokeWidth = 3
+    lp.lines[i_ist].symbol = makeMarker("FilledCircle", size=4, fillColor=HexColor(col["primary"]),
+                                        strokeColor=HexColor(col["primary"]))  # sichtbar auch bei nur einem Monat
     lp.xValueAxis.valueMin, lp.xValueAxis.valueMax = 0, max(len(s["labels"]) - 1, 1)
     lp.xValueAxis.valueSteps = list(range(len(s["labels"])))
     lp.xValueAxis.labelTextFormat = lambda v: s["labels"][int(v)] if 0 <= int(v) < len(s["labels"]) else ""
@@ -137,11 +149,11 @@ def _chart(d, width, height):
     lp.yValueAxis.valueMin = 0
     lp.yValueAxis.labels.fontSize = 7
     lp.yValueAxis.labelTextFormat = lambda v: fmt_h(v)
-    if ahead:
-        lp.lines[2].strokeColor = HexColor(col["green"])
-        lp.lines[2].strokeWidth = 2.5
-        lp.lines[2].symbol = makeMarker("FilledCircle", size=3, fillColor=HexColor(col["green"]),
-                                        strokeColor=HexColor(col["green"]))
+    # Flächen in Zeichenreihenfolge: erst grün (bis "geleistet"), darüber hellblau (bis zur Untergrenze)
+    for k, color in enumerate((_tint(col["green"], 0.55), _tint(col["primary"], 0.8)) if fills else ()):
+        lp.lines[1 + k].inFill = True
+        lp.lines[1 + k].fillColor = color
+        lp.lines[1 + k].strokeColor = None
     if len(proj) > 1:
         lp.lines[i_proj].strokeColor = HexColor(col["primary"])
         lp.lines[i_proj].strokeDashArray = [2, 2]
@@ -154,9 +166,9 @@ def _chart(d, width, height):
     leg.fontSize = 8
     leg.fontName = "Helvetica"
     leg.dx, leg.dy = 14, 3
-    leg.colorNamePairs = [(lp.lines[1].strokeColor, "geleistet (kumuliert)"), (lp.lines[0].strokeColor, "Plan (kumuliert)")]
-    if ahead:
-        leg.colorNamePairs.append((HexColor(col["green"]), "davon über dem Soll"))
+    leg.colorNamePairs = [(HexColor(col["primary"]), "geleistet (kumuliert)"), (lp.lines[0].strokeColor, "Plan (kumuliert)")]
+    if fills:
+        leg.colorNamePairs.append((_tint(col["green"], 0.55), "davon über dem Soll"))
     if len(proj) > 1:
         leg.colorNamePairs.append((HexColor(col["primary"]), "Hochrechnung"))
     leg.deltax = min(150, (width - 50) / len(leg.colorNamePairs))
