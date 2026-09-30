@@ -59,14 +59,16 @@
     </table>
     {% endif %}
 
+    {% if app_url %}
     <p style="margin:24px 0 8px" align="center">
       <a href="{{ app_url }}" style="display:inline-block;background:{{ c.primary }};color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold">Stunden eintragen &amp; Stand ansehen</a>
     </p>
+    {% endif %}
     <p style="margin:18px 0 0">Viele Grüße<br>Ihre Kita {{ f.kita.name }}</p>
   </td></tr>
   <tr><td style="padding:12px 22px;background:#f7f9fb;font-size:11px;color:#6b7785">
     Diese Nachricht wurde automatisch erstellt.{% if f.kita.contact_email %} Fragen bitte an <a href="mailto:{{ f.kita.contact_email }}">{{ f.kita.contact_email }}</a>.{% endif %}
-    Der Link oben ist Ihr persönlicher Zugang – bitte nicht weiterleiten.
+    {% if app_url %}Der Link oben ist Ihr persönlicher Zugang – bitte nicht weiterleiten.{% endif %}
     <a href="{{ privacy_url }}" style="color:#6b7785">Datenschutzhinweise</a>
   </td></tr>
 </table>

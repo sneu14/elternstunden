@@ -24,9 +24,9 @@ abgerechnet wird am Ende des Kita-Jahres am {{ s.period.last_day|d }})
 {% for e in entries %}  {{ e.work_date|d }}  {{ '%6s'|format(e.hours|hours) }} h  {{ e.description }} ({{ e.status_label }})
 {% if e.status == 'rejected' and e.review_note %}{{ ' ' * 24 }}Grund der Ablehnung: {{ e.review_note }}
 {% endif %}{% endfor %}{% endif %}
-Stunden selbst eintragen und Stand ansehen:
+{% if app_url %}Stunden selbst eintragen und Stand ansehen:
 {{ app_url }}
-
+{% endif %}
 Viele Grüße
 Ihre Kita {{ f.kita.name }}
 

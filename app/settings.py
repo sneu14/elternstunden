@@ -169,6 +169,21 @@ def save_mail_log_limit(n):
     db.session.commit()
 
 
+MAIL_APP_LINK_KEY = "MAIL_APP_LINK"
+
+
+def mail_app_link():
+    """Persönlichen Link zur Eltern-App in den Status-Mails anzeigen (Standard: ja).
+    Aus = Mails nur zur Information, z.B. solange die Eltern-App noch nicht genutzt werden soll."""
+    row = db.session.get(Setting, MAIL_APP_LINK_KEY)
+    return row is None or row.value != "0"
+
+
+def save_mail_app_link(enabled):
+    db.session.merge(Setting(key=MAIL_APP_LINK_KEY, value="1" if enabled else "0"))
+    db.session.commit()
+
+
 # ---------------------------------------------------------------- Datenschutz
 
 # Schlüssel -> (Bezeichnung, Vorgabe, mehrzeilig?)

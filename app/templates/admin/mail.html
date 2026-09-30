@@ -16,6 +16,18 @@
       <p><button name="action" value="monthly">Jetzt an alle senden</button></p>
     </form>
   </div>
+  <div class="card" id="inhalt">
+    <h2>Inhalt der Status-Mail</h2>
+    <form method="post">{{ m.csrf() }}
+      <input type="hidden" name="app_link" value="0">
+      <label class="check"><input type="checkbox" name="app_link" value="1" {{ 'checked' if app_link }}>
+        persönlichen Link zur Eltern-App anzeigen („Stunden eintragen &amp; Stand ansehen“)</label>
+      <p class="small muted">Ohne Link dienen die Mails nur zur Information über den Stand – z.B. solange die Kita die Stunden
+        selbst erfasst. Die Eltern-App lässt sich später durch Einschalten freigeben. Der Link zu den Datenschutzhinweisen bleibt immer enthalten.</p>
+      <p style="margin-bottom:0"><button class="sec" name="action" value="app_link">Speichern</button>
+        {% if not app_link %}<span class="pill neutral">aktuell ohne App-Link</span>{% endif %}</p>
+    </form>
+  </div>
   <div class="card">
     <h2>Testmail</h2>
     <form method="post">{{ m.csrf() }}

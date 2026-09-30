@@ -23,7 +23,7 @@ from .security import (RateLimited, check_and_record, clear, client_ip, dummy_pa
                        password_fingerprint, record, safe_admin_path)
 from .settings import (dashboard_config, save_dashboard_options, set_dashboard_token,
                        COLORS, HEX, LOGO_MAX_BYTES, PRIVACY_FIELDS, PRIVACY_MAX, privacy, save_privacy, LOGO_TYPES, colors, delete_logo, detect_image_type,
-                       logo_info, logo_url, mail_log_limit, reset_colors, save_mail_log_limit, save_colors, save_logo, save_thresholds, thresholds)
+                       logo_info, logo_url, mail_app_link, mail_log_limit, reset_colors, save_mail_app_link, save_mail_log_limit, save_colors, save_logo, save_thresholds, thresholds)
 from .utils import FormError, check_work_date, parse_date, parse_decimal, parse_hours
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -1031,6 +1031,12 @@ def mail():
             ok, fail, skipped = send_monthly(force=request.form.get("force") == "1")
             flash(f"Monatsversand: {ok} gesendet, {fail} fehlgeschlagen, {skipped} übersprungen.",
                   "ok" if not fail else "error")
+        elif action == "app_link":
+            on = "1" in request.form.getlist("app_link")  # verstecktes Feld "0" + Checkbox "1"
+            save_mail_app_link(on)
+            flash("Status-Mails enthalten jetzt den persönlichen Link zur Eltern-App." if on else
+                  "Status-Mails enthalten jetzt keinen Link zur Eltern-App (nur zur Information).", "ok")
+            return redirect(url_for("admin.mail") + "#inhalt")
         elif action == "log_limit":
             n = request.form.get("limit", type=int)
             if n is None or not 0 <= n <= 100000:
@@ -1053,7 +1059,7 @@ def mail():
     total = MailLog.query.count()
     cfg = current_app.config
     return render_template("admin/mail.html", logs=logs, limit=limit, total=total, cron=cfg["MAIL_CRON"], smtp=cfg["SMTP_HOST"],
-                           mail_from=cfg["MAIL_FROM"])
+                           mail_from=cfg["MAIL_FROM"], app_link=mail_app_link())
 
 
 # ---------------------------------------------------------------- Admins

@@ -11,7 +11,7 @@ from flask import current_app, render_template
 
 from .calc import MONTH_NAMES, active_families, compute_statuses
 from .models import MailLog, WorkEntry, db
-from .settings import colors, get_logo
+from .settings import colors, get_logo, mail_app_link
 
 
 def error_text(e):
@@ -93,7 +93,8 @@ def render_status_mail(status, ref=None, logo_src=None):
     ctx = dict(
         s=status, f=f, entries=entries, c=colors(), logo_src=logo_src,
         month_name=MONTH_NAMES[ref.month - 1], ref=ref,
-        app_url=f"{current_app.config['PUBLIC_BASE_URL']}/app/login/{f.token}",
+        # ohne App-Link: Mail nur zur Information (Einstellung auf der E-Mail-Seite)
+        app_url=f"{current_app.config['PUBLIC_BASE_URL']}/app/login/{f.token}" if mail_app_link() else None,
         privacy_url=f"{current_app.config['PUBLIC_BASE_URL']}/datenschutz",
     )
     subject = f"Elternstunden {f.kita.name}: Ihr Stand zum {ref.strftime('%d.%m.%Y')}"

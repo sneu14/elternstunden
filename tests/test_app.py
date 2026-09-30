@@ -100,3 +100,28 @@ def test_page_order_family_view_and_settings(admin):
     s = admin.get("/admin/einstellungen").data.decode()
     ids = [s.index(f'id="{i}"') for i in ("colors", "gruppen", "logo", "dashboard", "thresholds", "privacy")]
     assert ids == sorted(ids)                                             # Farben oben, dann Gruppen, dann Kacheln
+
+
+def test_mail_app_link_can_be_disabled(app, admin):
+    from conftest import FakeSMTP
+    admin.post("/admin/familien/1/mail")
+    msg = FakeSMTP.sent[-1]
+    with app.app_context():
+        tok = db.session.get(Family, 1).token
+    assert f"/app/login/{tok}" in msg.get_body(("plain",)).get_content()
+    assert f"/app/login/{tok}" in msg.get_body(("html",)).get_content()
+    # ausschalten (verstecktes Feld "0" + nicht angehakte Checkbox)
+    r = admin.post("/admin/mail", data={"action": "app_link", "app_link": "0"}, follow_redirects=True)
+    assert any("keinen Link zur Eltern-App" in f for f in flashes(r))
+    assert "aktuell ohne App-Link" in r.data.decode()
+    admin.post("/admin/familien/1/mail")
+    plain = FakeSMTP.sent[-1].get_body(("plain",)).get_content()
+    html = FakeSMTP.sent[-1].get_body(("html",)).get_content()
+    assert "/app/login/" not in plain and "/app/login/" not in html
+    assert "Stunden eintragen" not in html and "persönlicher Zugang" not in html
+    assert "https://stunden.test/datenschutz" in plain and "/datenschutz" in html   # Datenschutz bleibt
+    assert "/app/login/" not in admin.get("/admin/familien/1/mail-vorschau").data.decode()
+    # wieder einschalten
+    admin.post("/admin/mail", data={"action": "app_link", "app_link": ["0", "1"]})
+    admin.post("/admin/familien/1/mail")
+    assert f"/app/login/{tok}" in FakeSMTP.sent[-1].get_body(("plain",)).get_content()
