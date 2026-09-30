@@ -1,4 +1,4 @@
-{# SPDX-License-Identifier: GPL-2.0-only · Copyright (C) 2026 Sebastian Neu -#}
+{# SPDX-License-Identifier: GPL-2.0-or-later · Copyright (C) 2026 Sebastian Neu -#}
 {% extends "family/base.html" %}
 {% macro tagchips(t) -%}
   {% if t.tags %}<span class="tags">{% for tg in t.tags %}<span class="tag" style="background:{{ tg.color }};color:{{ tg.text_color }}">{{ tg.name }}</span>{% endfor %}</span>{% endif %}

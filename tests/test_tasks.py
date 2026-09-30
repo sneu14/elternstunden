@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Sebastian Neu
 """Tätigkeiten: Rollen, Sichtbarkeit, Übernehmen, Erledigen."""
 from datetime import date, timedelta

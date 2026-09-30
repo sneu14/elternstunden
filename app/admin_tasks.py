@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Sebastian Neu
 """Verwaltung der Tätigkeiten – für die Administration und Benutzer mit der Rolle "Tätigkeiten"."""
 from flask import abort, flash, g, redirect, render_template, request, url_for

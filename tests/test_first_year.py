@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Sebastian Neu
 """Erstes Kita-Jahr der Anwendung: frühere Jahre werden nicht angezeigt."""
 import io

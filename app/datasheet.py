@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Sebastian Neu
 """PDF mit allen zu einer Familie gespeicherten Daten (z.B. für eine Auskunft nach Art. 15 DSGVO)."""
 import io

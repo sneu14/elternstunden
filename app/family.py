@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Sebastian Neu
 """Smartphone-Web-App für Familien (Login per QR-Code-Token)."""
 from datetime import date, timedelta

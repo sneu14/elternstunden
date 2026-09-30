@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Sebastian Neu
 """Feste Tätigkeiten: fester Stundensatz pro Monat, automatische Buchung am Monatsanfang."""
 from datetime import date

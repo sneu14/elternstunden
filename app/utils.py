@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Sebastian Neu
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Sebastian Neu
 """Eigener Prozess (Container 'scheduler') für den monatlichen Mailversand und die Buchung fester Tätigkeiten.
 

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Sebastian Neu
 """Info-Dashboard: Stand der Kita als Webseite (gleiche Inhalte wie der PDF-Aushang).
 Zugang über einen geheimen, im Admin neu setzbaren Link – ohne Angaben zu einzelnen Familien."""

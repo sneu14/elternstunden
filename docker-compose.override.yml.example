@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-only
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Sebastian Neu
 #
 # NUR NÖTIG, wenn auf dem Server bereits ein Caddy (oder anderer Reverse-Proxy) läuft.

@@ -249,10 +249,14 @@ Alle Limits sind in `.env` anpassbar (siehe `.env.example`). Nutzen viele Famili
 
 Copyright (C) 2026 Sebastian Neu
 
-Dieses Programm ist freie Software. Sie können es unter den Bedingungen der **GNU General Public License, Version 2**, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder modifizieren (`SPDX-License-Identifier: GPL-2.0-only`).
+Dieses Programm ist freie Software. Sie können es unter den Bedingungen der **GNU General Public License**, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder modifizieren, entweder gemäß **Version 2** der Lizenz oder (nach Ihrer Wahl) **jeder späteren Version** (`SPDX-License-Identifier: GPL-2.0-or-later`).
 
 Die Veröffentlichung dieses Programms erfolgt in der Hoffnung, dass es Ihnen von Nutzen sein wird, aber **ohne irgendeine Garantie**, sogar ohne die implizite Garantie der Marktreife oder der Verwendbarkeit für einen bestimmten Zweck. Details finden Sie in der GNU General Public License.
 
-Den vollständigen Lizenztext enthält die Datei [`LICENSE`](LICENSE).
+Den vollständigen Text der GPL Version 2 enthält die Datei [`LICENSE`](LICENSE); spätere Versionen: <https://www.gnu.org/licenses/>.
 
-Verwendete Bibliotheken und ihre Lizenzen (alle mit der GPLv2 vereinbar): Flask, Werkzeug, Jinja2, Flask-WTF (BSD-3-Clause), Flask-SQLAlchemy/SQLAlchemy (BSD/MIT), qrcode (BSD), APScheduler (MIT), gunicorn (MIT), psycopg2 (LGPL-3.0 mit Ausnahme), Chart.js (MIT, wird beim Build heruntergeladen und lokal ausgeliefert).
+Verwendete Komponenten und ihre Lizenzen:
+
+* **Permissiv (MIT, BSD, PSF):** Flask, Werkzeug, Jinja2, MarkupSafe, click, itsdangerous, blinker (BSD-3-Clause/MIT), Flask-WTF, WTForms (BSD-3-Clause), Flask-SQLAlchemy (BSD-3-Clause), SQLAlchemy (MIT), qrcode (BSD), Pillow (MIT-CMU), reportlab (BSD), charset-normalizer (MIT), APScheduler, tzlocal, gunicorn (MIT), typing_extensions (PSF-2.0), packaging (BSD-2-Clause oder Apache-2.0), Chart.js (MIT, wird beim Build heruntergeladen und lokal ausgeliefert).
+* **psycopg2-binary** (LGPL-3.0-or-later mit Ausnahmen; das Wheel enthält u. a. OpenSSL 3 unter Apache-2.0) und **tzdata** (Apache-2.0): mit der GPL Version 3 vereinbar – deshalb steht das Projekt unter „GPLv2 oder später“.
+* **PostgreSQL** (PostgreSQL License) und **Caddy** (Apache-2.0) laufen als eigene Programme in eigenen Containern und sind nicht Teil des Programms.
