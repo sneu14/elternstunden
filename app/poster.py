@@ -130,7 +130,9 @@ def _chart(d, width, height):
     # letzten Monat senkrecht auf die Achse fallen
     fills = [ist + [(ist[-1][0], 0)], base + [(base[-1][0], 0)]] if base and len(ist) > 1 else []
     # Reihenfolge: Plan, Flächen grün/hellblau (optional), geleistet, Hochrechnung (optional)
-    lp.data = [soll] + fills + [ist or [(0, 0)]] + ([proj] if len(proj) > 1 else [])
+    proj_base = [(i, v) for i, v in enumerate(s.get("proj_base") or []) if v is not None] if base else []
+    lp.data = ([soll] + fills + [ist or [(0, 0)]] + ([proj] if len(proj) > 1 else [])
+               + ([proj_base] if len(proj) > 1 and len(proj_base) > 1 else []))
     i_ist = 1 + len(fills)
     i_proj = i_ist + 1
     lp.lines[0].strokeColor = HexColor("#8a96a3")
@@ -158,6 +160,11 @@ def _chart(d, width, height):
         lp.lines[i_proj].strokeColor = HexColor(col["primary"])
         lp.lines[i_proj].strokeDashArray = [2, 2]
         lp.lines[i_proj].strokeWidth = 1.5
+    has_proj_base = len(lp.data) > i_proj + 1
+    if has_proj_base:  # Hochrechnung der Stunden ohne Überschuss (Untergrenze des grünen Bandes)
+        lp.lines[i_proj + 1].strokeColor = _tint(col["primary"], 0.45)
+        lp.lines[i_proj + 1].strokeDashArray = [2, 2]
+        lp.lines[i_proj + 1].strokeWidth = 1.5
     dr.add(lp)
     leg = Legend()
     leg.x, leg.y = 40, height - 10
@@ -171,7 +178,11 @@ def _chart(d, width, height):
         leg.colorNamePairs.append((_tint(col["green"], 0.55), "davon über dem Soll"))
     if len(proj) > 1:
         leg.colorNamePairs.append((HexColor(col["primary"]), "Hochrechnung"))
-    leg.deltax = min(150, (width - 50) / len(leg.colorNamePairs))
+    if has_proj_base:
+        leg.colorNamePairs.append((_tint(col["primary"], 0.45), "Hochrechnung ohne Überschuss"))
+        leg.columnMaximum = 2  # zwei Zeilen, sonst reicht die Breite nicht
+    cols = -(-len(leg.colorNamePairs) // leg.columnMaximum)
+    leg.deltax = min(150, (width - 50) / cols)
     dr.add(leg)
     dr.add(String(4, height - 34, "Std.", fontSize=7, fontName="Helvetica", fillColor=HexColor("#666666")))
     return dr

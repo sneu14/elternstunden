@@ -180,7 +180,9 @@ new Chart(document.getElementById('cum'), {
                           backgroundColor: COL.green + '66', fill: '+1', tension: .2},
                          {label: '', data: S.ist_base_cum, borderWidth: 0, pointRadius: 0, fill: false, tension: .2}] : []),
     ...(S.forecast !== null ? [{label: 'Hochrechnung', data: S.proj, borderColor: COL.primary, borderDash: [3, 3],
-                                pointRadius: 0, borderWidth: 2, tension: 0}] : [])
+                                pointRadius: 0, borderWidth: 2, tension: 0}] : []),
+    ...(S.forecast !== null && S.ahead_total ? [{label: 'Hochrechnung ohne Stunden über dem Soll', data: S.proj_base,
+                                borderColor: COL.primary + '80', borderDash: [3, 3], pointRadius: 0, borderWidth: 2, tension: 0}] : [])
   ]},
   options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
             plugins: {legend: {labels: {filter: item => item.text}},   // Hilfslinie ohne Legende

@@ -106,3 +106,19 @@ def test_poster_draws_green_band_over_several_months(app, admin):
         db.session.commit()
     text = " ".join(" ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(admin.get("/admin/aushang.pdf").data)).pages).split())
     assert "davon über dem Soll" in text
+
+
+def test_forecast_for_hours_without_surplus():
+    from types import SimpleNamespace
+
+    from app.calc import FamilyStatus, Period, monthly_series
+    p = Period(2026, date(2026, 8, 1), date(2027, 8, 1))
+    fam = SimpleNamespace(yearly_hours=24, entry_date=None, exit_date=None)
+    s = FamilyStatus(family=fam, period=p, yearly_target=24, target_to_date=4.0, done=8.0, pending=0,
+                     monthly={"2026-08": 5.0, "2026-09": 3.0})
+    out = monthly_series([s], ref=date(2026, 9, 30), net=True)
+    i = out["current"]
+    assert out["proj_base"][i] == out["ist_base_cum"][i] == 4.0              # startet an der Untergrenze
+    assert out["proj_base"][-1] == round(4.0 / 61 * 365, 2)                 # gleiches Tempo bis Jahresende
+    assert out["proj"][-1] == out["forecast"] == round(8.0 / 61 * 365, 2)
+    assert all(v is None for v in out["proj_base"][:i])

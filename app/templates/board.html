@@ -140,7 +140,9 @@
         // grünes Band oben: von "geleistet ohne Stunden über dem Soll" (Hilfslinie) bis zur geleistet-Linie
         {label: 'davon über dem Soll', data: S.ist_cum, backgroundColor: COL.green + '66', fill: '+1', tension: .2,
          pointRadius: 0, borderWidth: 0, hidden: !S.ahead_total},
-        {label: '', data: S.ist_base_cum, fill: false, tension: .2, pointRadius: 0, borderWidth: 0, hidden: !S.ahead_total}
+        {label: '', data: S.ist_base_cum, fill: false, tension: .2, pointRadius: 0, borderWidth: 0, hidden: !S.ahead_total},
+        {label: 'Hochrechnung ohne Stunden über dem Soll', data: S.proj_base, borderColor: COL.primary + '80', borderDash: [4, 4],
+         pointRadius: 0, borderWidth: 2.5, hidden: S.forecast === null || !S.ahead_total}
       ]},
       options: {maintainAspectRatio: false, animation: false,
                 // ausgeblendete Reihen (keine Hochrechnung / niemand über dem Soll) und die Hilfslinie nicht in der Legende
@@ -198,6 +200,8 @@
       chart.data.datasets[3].data = nd.series.ist_cum;
       chart.data.datasets[4].data = nd.series.ist_base_cum;
       chart.data.datasets[3].hidden = chart.data.datasets[4].hidden = !nd.series.ahead_total;
+      chart.data.datasets[5].data = nd.series.proj_base;
+      chart.data.datasets[5].hidden = nd.series.forecast === null || !nd.series.ahead_total;
       chart.update('none');
     }
     mergeTasks(doc);
