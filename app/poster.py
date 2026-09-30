@@ -156,7 +156,7 @@ def _chart(d, width, height):
     leg.dx, leg.dy = 14, 3
     leg.colorNamePairs = [(lp.lines[1].strokeColor, "geleistet (kumuliert)"), (lp.lines[0].strokeColor, "Plan (kumuliert)")]
     if ahead:
-        leg.colorNamePairs.append((HexColor(col["green"]), "davon Familien über dem Soll"))
+        leg.colorNamePairs.append((HexColor(col["green"]), "davon über dem Soll"))
     if len(proj) > 1:
         leg.colorNamePairs.append((HexColor(col["primary"]), "Hochrechnung"))
     leg.deltax = min(150, (width - 50) / len(leg.colorNamePairs))

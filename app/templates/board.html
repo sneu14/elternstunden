@@ -137,7 +137,7 @@
          fill: true, tension: .2, pointRadius: 4, borderWidth: 4},
         {label: 'Hochrechnung', data: S.proj, borderColor: COL.primary, borderDash: [4, 4], pointRadius: 0, borderWidth: 2.5,
          hidden: S.forecast === null},
-        {label: 'davon Familien über dem Soll', data: S.ist_ahead_cum, borderColor: COL.green, backgroundColor: COL.green + '40',
+        {label: 'davon über dem Soll', data: S.ist_ahead_cum, borderColor: COL.green, backgroundColor: COL.green + '40',
          fill: 'origin', tension: .2, pointRadius: 0, borderWidth: 2, hidden: !S.ahead_total}
       ]},
       options: {maintainAspectRatio: false, animation: false,

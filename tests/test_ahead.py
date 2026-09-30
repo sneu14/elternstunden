@@ -68,12 +68,30 @@ def test_series_split_hours_of_families_above_soll(app, admin):
         db.session.commit()
         s = monthly_series(families_for_year(1), net=True)
         i = s["current"]
-        assert s["ist_ahead"][i] == round(soll + 2, 2) and s["ist"][i] == round(soll + 2.5, 2)
-        assert s["ist_ahead_cum"][i] == s["ahead_total"] == round(soll + 2, 2)
+        # grün nur der Überschuss (2 h), der Rest blau
+        assert s["ist_ahead"][i] == 2 and s["ist"][i] == round(soll + 2.5, 2)
+        assert s["ist_ahead_cum"][i] == s["ahead_total"] == 2
+        assert s["ahead_total"] == ahead_summary(families_for_year(1))["hours"]   # = Kennzahl
         assert all(v is None for v in s["ist_ahead_cum"][i + 1:])
-        assert s["ahead_share"] == round(100 * (soll + 2) / (soll + 2.5))
+        assert s["ahead_share"] == round(100 * 2 / (soll + 2.5))
     h = admin.get("/admin/").data.decode()
-    assert "davon Familien über dem Soll" in h and "übrige Familien" in h and f"({s['ahead_share']} % aller Stunden)" in h
+    assert "davon Stunden über dem Soll" in h and "übrige Stunden" in h and f"({s['ahead_share']} % aller Stunden)" in h
     assert json.loads(re.search(r"const S = (\{.*?\});", h).group(1))["ahead_total"] == s["ahead_total"]
     text = " ".join(" ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(admin.get("/admin/aushang.pdf").data)).pages).split())
-    assert "davon Familien über dem Soll" in text
+    assert "davon über dem Soll" in text
+
+
+def test_surplus_goes_to_latest_months():
+    """Überschuss wird den zuletzt geleisteten Stunden zugerechnet."""
+    from types import SimpleNamespace
+
+    from app.calc import FamilyStatus, Period, monthly_series
+    p = Period(2026, date(2026, 8, 1), date(2027, 8, 1))
+    fam = SimpleNamespace(yearly_hours=24, entry_date=None, exit_date=None)
+    s = FamilyStatus(family=fam, period=p, yearly_target=24, target_to_date=0, done=0, pending=0,
+                     monthly={"2026-08": 5.0, "2026-09": 3.0})
+    s.target_to_date = 4.0             # Soll bis heute 4 h, geleistet 8 h -> 4 h darüber
+    s.done = 8.0
+    out = monthly_series([s], ref=date(2026, 9, 30), net=True)
+    assert out["ist_ahead"][:2] == [1.0, 3.0]          # September ganz, August 1 h
+    assert out["ahead_total"] == 4.0

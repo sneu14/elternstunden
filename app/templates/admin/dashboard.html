@@ -63,8 +63,8 @@
   </div>
   <div class="card">
     <h2>Geleistete Stunden pro Monat{% if series.current is not none %} <span class="small muted">(laufender Monat heller)</span>{% endif %}</h2>
-    {% if series.ahead_total %}<p class="small muted" style="margin-top:-.4rem">Grün: Stunden der Familien, die heute über ihrem Soll liegen
-      ({{ series.ahead_share }} % aller Stunden).</p>{% endif %}
+    {% if series.ahead_total %}<p class="small muted" style="margin-top:-.4rem">Grün: Stunden über dem Soll – je Familie der heutige Überschuss,
+      den zuletzt geleisteten Stunden zugerechnet ({{ series.ahead_share }} % aller Stunden).</p>{% endif %}
     <div class="chart-box"><canvas id="monthly"></canvas></div>
   </div>
 </div>
@@ -175,7 +175,7 @@ new Chart(document.getElementById('cum'), {
     {label: 'Soll (kumuliert)', data: S.soll_cum, borderColor: SOLL, borderDash: [6, 4], pointRadius: 0, tension: 0},
     {label: 'Ist (kumuliert)', data: S.ist_cum,
      borderColor: COL.primary, backgroundColor: COL.primary + '1f', fill: true, tension: .2},
-    ...(S.ahead_total ? [{label: 'davon Familien über dem Soll', data: S.ist_ahead_cum, borderColor: COL.green,
+    ...(S.ahead_total ? [{label: 'davon Stunden über dem Soll', data: S.ist_ahead_cum, borderColor: COL.green,
                           backgroundColor: COL.green + '40', fill: 'origin', tension: .2, pointRadius: 0, borderWidth: 1.5}] : []),
     ...(S.forecast !== null ? [{label: 'Hochrechnung', data: S.proj, borderColor: COL.primary, borderDash: [3, 3],
                                 pointRadius: 0, borderWidth: 2, tension: 0}] : [])
@@ -186,10 +186,10 @@ new Chart(document.getElementById('cum'), {
 new Chart(document.getElementById('monthly'), {
   type: 'bar',
   data: {labels: S.labels, datasets: [
-    // Ist gestapelt: Familien über dem Soll (grün) + übrige Familien; laufender Monat jeweils heller
-    ...(S.ahead_total ? [{label: 'Familien über dem Soll', data: S.ist_ahead, stack: 'ist',
+    // Ist gestapelt: Stunden über dem Soll (grün) + übrige Stunden (blau); laufender Monat jeweils heller
+    ...(S.ahead_total ? [{label: 'über dem Soll', data: S.ist_ahead, stack: 'ist',
      backgroundColor: S.labels.map((_, i) => i === S.current ? COL.green + '66' : COL.green)}] : []),
-    {label: S.ahead_total ? 'übrige Familien' : 'Ist', data: S.ist.map((v, i) => Math.round((v - (S.ist_ahead[i] || 0)) * 100) / 100),
+    {label: S.ahead_total ? 'übrige Stunden' : 'Ist', data: S.ist.map((v, i) => Math.round((v - (S.ist_ahead[i] || 0)) * 100) / 100),
      stack: 'ist', backgroundColor: S.labels.map((_, i) => i === S.current ? COL.primary + '66' : COL.primary)},
     {label: 'Soll', data: S.soll, type: 'line', borderColor: SOLL, borderDash: [6, 4], pointRadius: 0, stepped: 'middle', stack: 'soll'}
   ]},
