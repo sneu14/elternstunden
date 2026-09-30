@@ -237,3 +237,63 @@ def save_dashboard_options(note, tasks):
     db.session.merge(Setting(key="DASHBOARD_NOTE", value=(note or "").strip()[:300]))
     db.session.merge(Setting(key="DASHBOARD_TASKS", value="1" if tasks else "0"))
     db.session.commit()
+
+
+# ---- Zeitplan (Container "scheduler"): Monatsversand und Buchung der festen Tätigkeiten
+SCHEDULE_KEYS = {"mail": "SCHEDULE_MAIL_CRON", "fixed": "SCHEDULE_FIXED_CRON"}
+FIXED_CRON_DEFAULT = "5 0 * * *"  # täglich 00:05 (pro Monat nur einmal gebucht)
+
+
+def cron_trigger(expr):
+    """CronTrigger zum Ausdruck (Minute Stunde Tag Monat Wochentag) in der Zeitzone der App; ValueError bei Fehlern."""
+    from apscheduler.triggers.cron import CronTrigger
+    expr = " ".join((expr or "").split())
+    if len(expr.split(" ")) != 5:
+        raise ValueError("bitte genau fünf Felder angeben: Minute Stunde Tag Monat Wochentag")
+    return CronTrigger.from_crontab(expr, timezone=current_app.config["TIMEZONE"])
+
+
+def schedule_config():
+    """Aktueller Zeitplan: {'mail': cron, 'fixed': cron}; Voreinstellung aus MAIL_CRON bzw. täglich 00:05."""
+    defaults = {"mail": current_app.config["MAIL_CRON"], "fixed": FIXED_CRON_DEFAULT}
+    out = {}
+    for k, key in SCHEDULE_KEYS.items():
+        row = db.session.get(Setting, key)
+        out[k] = row.value if row and row.value else defaults[k]
+    return out
+
+
+def save_schedule(mail, fixed):
+    """Prüft und speichert beide Ausdrücke; ValueError mit verständlicher Meldung bei ungültigen Angaben."""
+    values = {}
+    for k, label, expr in (("mail", "Monatsversand", mail), ("fixed", "Buchung feste Tätigkeiten", fixed)):
+        expr = " ".join((expr or "").split())
+        try:
+            cron_trigger(expr)
+        except ValueError as e:
+            detail = str(e) if "fünf Felder" in str(e) else (
+                "erlaubt sind Minute 0–59, Stunde 0–23, Tag 1–31, Monat 1–12, Wochentag 0–6 bzw. mon–sun sowie * , - /")
+            raise ValueError(f"{label}: ungültiger Cron-Ausdruck „{expr}“ – {detail}.") from None
+        values[k] = expr
+    for k, expr in values.items():
+        db.session.merge(Setting(key=SCHEDULE_KEYS[k], value=expr))
+    db.session.commit()
+    return values
+
+
+def next_runs(expr, n=3):
+    """Die nächsten n Ausführungszeitpunkte (für die Anzeige in den Einstellungen)."""
+    from datetime import datetime
+    try:
+        trig = cron_trigger(expr)
+    except ValueError:
+        return []
+    out, prev = [], None
+    now = datetime.now(trig.timezone)
+    for _ in range(n):
+        nxt = trig.get_next_fire_time(prev, prev or now)
+        if not nxt:
+            break
+        out.append(nxt)
+        prev = nxt
+    return out

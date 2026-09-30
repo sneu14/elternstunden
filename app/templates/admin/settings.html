@@ -78,6 +78,24 @@
     </table></div>
   </div>
 
+  <form method="post" class="card" id="schedule">
+    {{ m.csrf() }}
+    <h2>Zeitplan</h2>
+    <p class="small muted">Cron-Ausdrücke mit fünf Feldern: <code>Minute Stunde Tag Monat Wochentag</code>
+      (Zeitzone {{ config.TIMEZONE }}). Beispiel <code>0 7 1 * *</code> = am 1. jedes Monats um 07:00.
+      Vor jedem Monatsversand werden die fälligen festen Tätigkeiten gebucht – die Mail enthält sie also immer.</p>
+    {% for key, label, name in [('mail', 'Monatsversand der Status-Mails', 'mail_cron'), ('fixed', 'Buchung der festen Tätigkeiten', 'fixed_cron')] %}
+    <label for="{{ name }}">{{ label }}</label>
+    <input id="{{ name }}" type="text" name="{{ name }}" value="{{ schedule[key] }}" required spellcheck="false" autocomplete="off"
+           style="font-family:ui-monospace,monospace">
+    {% set runs = next_runs(schedule[key]) %}
+    <div class="small muted">{% if runs %}nächste Termine: {% for r in runs %}{{ r.strftime('%d.%m.%Y %H:%M') }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</div>
+    {% endfor %}
+    <p class="small muted">Feste Tätigkeiten werden pro Monat nur einmal gebucht; ein täglicher Lauf (Standard <code>5 0 * * *</code>)
+      holt Buchungen auch nach, wenn der Server zum Monatswechsel aus war.</p>
+    <p style="margin-bottom:0"><button name="action" value="schedule">Speichern</button></p>
+  </form>
+
   <div class="card" id="logo">
     <h2>Logo</h2>
     <p class="small muted">Wird im Admin, in der Eltern-App, auf den QR-Karten, auf der Anmeldeseite und in der Monats-Mail angezeigt.

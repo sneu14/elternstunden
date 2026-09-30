@@ -7,7 +7,8 @@
 <div class="grid grid-2">
   <div class="card">
     <h2>Monatsversand</h2>
-    <p class="small">Automatisch nach Zeitplan <code>{{ cron }}</code> (Cron-Syntax; Standard: am 1. des Monats um 07:00).
+    <p class="small">Automatisch nach Zeitplan <code>{{ cron }}</code> (Cron-Syntax; Standard: am 1. des Monats um 07:00;
+      änderbar unter <a href="{{ url_for('admin.settings') }}#schedule">Einstellungen → Zeitplan</a>). Vorher werden die fälligen festen Tätigkeiten gebucht.
       Pro Monat wird jede Familie höchstens einmal angeschrieben.</p>
     <p class="small muted">SMTP: {{ smtp or 'nicht konfiguriert' }} · Absender: {{ mail_from }}</p>
     <form method="post" onsubmit="return confirm('Status-Mails jetzt an alle aktiven Familien senden?')">

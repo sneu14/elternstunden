@@ -123,8 +123,11 @@ def send_status_mail(status, period_key=None, manual=False, ref=None):
 
 
 def send_monthly(force=False, ref=None):
-    """Versendet den Monatsstand an alle aktiven Familien (idempotent pro Monat)."""
+    """Versendet den Monatsstand an alle aktiven Familien (idempotent pro Monat).
+    Vorher werden fällige feste Tätigkeiten gebucht, damit die Mail die Monatsstunden schon enthält."""
+    from .fixed import book_fixed
     ref = ref or date.today()
+    book_fixed(ref=ref)
     period_key = ref.strftime("%Y-%m")
     ok = fail = skipped = 0
     for s in compute_statuses(active_families(), ref):

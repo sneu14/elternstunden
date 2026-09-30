@@ -23,7 +23,7 @@ from .security import (RateLimited, check_and_record, clear, client_ip, dummy_pa
                        password_fingerprint, record, safe_admin_path)
 from .settings import (dashboard_config, save_dashboard_options, set_dashboard_token,
                        COLORS, HEX, LOGO_MAX_BYTES, PRIVACY_FIELDS, PRIVACY_MAX, privacy, save_privacy, LOGO_TYPES, colors, delete_logo, detect_image_type,
-                       logo_info, logo_url, mail_app_link, mail_log_limit, reset_colors, save_mail_app_link, save_mail_log_limit, save_colors, save_logo, save_thresholds, thresholds)
+                       logo_info, logo_url, mail_app_link, mail_log_limit, reset_colors, save_mail_app_link, save_mail_log_limit, save_colors, save_logo, save_thresholds, thresholds, next_runs, schedule_config)
 from .utils import FormError, check_work_date, parse_date, parse_decimal, parse_hours
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -1002,6 +1002,13 @@ def settings():
             elif action == "logo_delete":
                 delete_logo()
                 flash("Logo entfernt.", "ok")
+            elif action == "schedule":
+                from .settings import save_schedule
+                try:
+                    save_schedule(request.form.get("mail_cron"), request.form.get("fixed_cron"))
+                except ValueError as e:
+                    raise FormError(str(e)) from None
+                flash("Zeitplan gespeichert. Der Scheduler übernimmt ihn innerhalb einer Minute.", "ok")
             else:
                 abort(400)
         except FormError as e:
@@ -1015,7 +1022,7 @@ def settings():
                            current_colors=colors(), logo=logo_info(), privacy=privacy(),
                            privacy_fields=PRIVACY_FIELDS, privacy_max=PRIVACY_MAX,
                            all_tags=Tag.query.order_by(Tag.name).all(), next_tag_color=_next_tag_color(),
-                           board=dashboard_config())
+                           board=dashboard_config(), schedule=schedule_config(), next_runs=next_runs)
 
 
 # ---------------------------------------------------------------- Mail
@@ -1058,7 +1065,7 @@ def mail():
     logs = (q.limit(limit) if limit else q).all()
     total = MailLog.query.count()
     cfg = current_app.config
-    return render_template("admin/mail.html", logs=logs, limit=limit, total=total, cron=cfg["MAIL_CRON"], smtp=cfg["SMTP_HOST"],
+    return render_template("admin/mail.html", logs=logs, limit=limit, total=total, cron=schedule_config()["mail"], smtp=cfg["SMTP_HOST"],
                            mail_from=cfg["MAIL_FROM"], app_link=mail_app_link())
 
 
