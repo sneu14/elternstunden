@@ -84,6 +84,21 @@
   </div>
 </div>
 
+<div class="card" id="feste-taetigkeiten">
+  <div class="row"><h2 style="margin:0">Feste Tätigkeiten</h2><span class="spacer"></span>
+    <a class="btn sec sm" href="{{ url_for('admin.fixed_tasks') }}">Feste Tätigkeiten verwalten</a></div>
+  {% if f.fixed_assignments %}
+  <ul style="margin-bottom:0">
+    {% for a in f.fixed_assignments|sort(attribute='fixed_task.title') %}
+    <li><a href="{{ url_for('admin.fixed_task', fid=a.fixed_task.id) }}">{{ a.fixed_task.title }}</a> –
+      {{ a.fixed_task.hours_per_month|hours }} h pro Monat ab {{ a.start_month.strftime('%m/%Y') }}
+      {% if not a.fixed_task.active %}<span class="pill">pausiert</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  <p class="small muted" style="margin-bottom:0">Die Stunden werden am Monatsanfang automatisch als freigegebener Eintrag gebucht.</p>
+  {% else %}<p class="small muted" style="margin:.5rem 0 0">Keine festen Tätigkeiten zugeordnet.</p>{% endif %}
+</div>
+
 <div class="card" id="uebertrag">
   <h2>Überträge je Kita-Jahr</h2>
   <p class="small muted">Mehrstunden (geleistet + Übertrag − Jahressoll) werden beim <a href="{{ url_for('admin.kitas') }}#kita-{{ f.kita_id }}">Jahresabschluss</a>

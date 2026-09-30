@@ -1,0 +1,35 @@
+{# SPDX-License-Identifier: GPL-2.0-only · Copyright (C) 2026 Sebastian Neu -#}
+{% extends "admin/base.html" %}
+{% import "admin/_macros.html" as m with context %}
+{% block title %}Feste Tätigkeiten{% endblock %}
+{% block content %}
+<div class="row" style="margin-bottom:.75rem">
+  <h1 style="margin:0">Feste Tätigkeiten</h1>
+  <span class="spacer"></span>
+  <a class="btn sec" href="{{ url_for('admin.tasks') }}">Zu den Tätigkeiten</a>
+  <a class="btn" href="{{ url_for('admin.fixed_task_new') }}">+ Feste Tätigkeit</a>
+</div>
+<p class="muted small">Feste Tätigkeiten haben einen festen Stundensatz pro Monat (z.B. Hausmeisterdienst, Wäsche).
+  Zugeordnete Familien bekommen die Stunden <b>am Monatsanfang automatisch</b> als freigegebenen Eintrag gutgeschrieben –
+  nur solange die Tätigkeit aktiv ist und die Familie aktiv und in dem Monat Mitglied ist.</p>
+{% if items %}
+<div class="kpis">
+  <div class="kpi"><div class="v">{{ items|selectattr('active')|list|length }}</div><div class="l">aktive feste Tätigkeiten</div></div>
+  <div class="kpi"><div class="v">{{ monthly|hours }} h</div><div class="l">werden pro Monat automatisch gebucht</div></div>
+</div>
+<div class="card" style="padding:0"><div class="table-wrap"><table>
+  <tr><th>Tätigkeit</th><th class="num">Std./Monat</th><th>Familien</th><th>Status</th></tr>
+  {% for t in items %}
+  <tr>
+    <td><a href="{{ url_for('admin.fixed_task', fid=t.id) }}"><b>{{ t.title }}</b></a>
+      {% if t.description %}<div class="small muted">{{ t.description }}</div>{% endif %}</td>
+    <td class="num">{{ t.hours_per_month|hours }}</td>
+    <td>{% for a in t.assignments|sort(attribute='family.name') %}<a href="{{ url_for('admin.family', fid=a.family.id) }}">{{ a.family.name }}</a>{{ m.tags(a.family) }}{{ ', ' if not loop.last }}{% else %}<span class="muted">–</span>{% endfor %}</td>
+    <td>{% if t.active %}<span class="pill green">aktiv</span>{% else %}<span class="pill">pausiert</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table></div></div>
+{% else %}
+<div class="card"><p class="muted" style="margin:0">Noch keine festen Tätigkeiten angelegt.</p></div>
+{% endif %}
+{% endblock %}

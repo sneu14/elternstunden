@@ -1,0 +1,87 @@
+{# SPDX-License-Identifier: GPL-2.0-only · Copyright (C) 2026 Sebastian Neu -#}
+{% extends "admin/base.html" %}
+{% import "admin/_macros.html" as m with context %}
+{% block title %}{{ t.title or 'Neue feste Tätigkeit' }}{% endblock %}
+{% block content %}
+<div class="row" style="margin-bottom:.75rem">
+  <h1 style="margin:0">{{ t.title if t.id else 'Neue feste Tätigkeit' }}</h1>
+  <span class="spacer"></span>
+  <a class="btn sec" href="{{ url_for('admin.fixed_tasks') }}">Alle festen Tätigkeiten</a>
+</div>
+<div class="grid grid-2">
+<form method="post" class="card">
+  {{ m.csrf() }}
+  <h2>Tätigkeit</h2>
+  <label for="title">Titel *</label>
+  <input id="title" type="text" name="title" maxlength="120" required value="{{ request.form.title or t.title or '' }}" placeholder="z.B. Hausmeisterdienst">
+  <label for="description">Beschreibung (optional)</label>
+  <input id="description" type="text" name="description" maxlength="500" value="{{ request.form.description or t.description or '' }}">
+  <label for="hours">Stunden pro Monat *</label>
+  <input id="hours" type="text" name="hours_per_month" inputmode="decimal" required placeholder="z.B. 2 oder 1,5"
+         value="{{ request.form.hours_per_month or (t.hours_per_month|hours if t.hours_per_month else '') }}">
+  <label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if t.active }}> aktiv – Stunden werden monatlich gebucht</label>
+  <p class="small muted">Geänderte Stunden gelten ab der nächsten Buchung; bereits gebuchte Monate bleiben unverändert.
+    Pausieren stoppt die Buchung, ohne die Zuordnungen zu löschen.</p>
+  <p style="margin-bottom:0"><button>{{ 'Speichern' if t.id else 'Anlegen' }}</button></p>
+</form>
+
+{% if t.id %}
+<div class="card">
+  <h2>Zugeordnete Familien</h2>
+  {% if t.assignments %}
+  <div class="table-wrap"><table>
+    <tr><th>Familie</th><th>ab</th><th></th></tr>
+    {% for a in t.assignments|sort(attribute='family.name') %}
+    <tr>
+      <td><a href="{{ url_for('admin.family', fid=a.family.id) }}">{{ a.family.name }}</a> {{ m.tags(a.family) }}
+        {% if not a.family.active %}<span class="pill">inaktiv</span>{% endif %}</td>
+      <td class="nowrap">{{ month_label(a.start_month) }}</td>
+      <td class="right"><form class="inline" method="post" action="{{ url_for('admin.fixed_task_unassign', fid=t.id, aid=a.id) }}"
+            onsubmit="return confirm('Zuordnung entfernen? Bereits gebuchte Monate bleiben erhalten.')">
+        {{ m.csrf() }}<button class="sec sm">entfernen</button></form></td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="muted">Noch keine Familie zugeordnet.</p>{% endif %}
+
+  <form method="post" action="{{ url_for('admin.fixed_task_assign', fid=t.id) }}" style="margin-top:1rem">
+    {{ m.csrf() }}
+    <label for="family_id">Familie zuordnen</label>
+    <select name="family_id" id="family_id" class="family-picker" required aria-label="Familie">
+      <option value="">– bitte wählen –</option>
+      {% for f in families %}<option value="{{ f.id }}" data-name="{{ f.name }}" data-sub="{{ f.children or '' }}" data-tags="{{ f|tags_json }}"
+        >{{ f.name }}{% if f.children %} ({{ f.children }}){% endif %}</option>{% endfor %}
+    </select>
+    <label for="start_month">ab Monat</label>
+    <input id="start_month" type="month" name="start_month" value="{{ month.strftime('%Y-%m') }}" required>
+    <p class="small muted">Liegt der Startmonat im laufenden Monat oder davor, werden die Stunden sofort gebucht
+      (frühestens ab Beginn des laufenden Kita-Jahres), danach jeweils am Monatsanfang.</p>
+    <p style="margin-bottom:0"><button>Zuordnen</button></p>
+  </form>
+</div>
+{% endif %}
+</div>
+
+{% if t.id %}
+<div class="card">
+  <h2>Letzte Buchungen</h2>
+  {% if bookings %}
+  <div class="table-wrap"><table>
+    <tr><th>Monat</th><th>Familie</th><th class="num">Std.</th><th>gebucht am</th></tr>
+    {% for b in bookings %}
+    <tr><td>{{ month_label(b.month) }}</td>
+      <td><a href="{{ url_for('admin.family', fid=b.family.id) }}">{{ b.family.name }}</a></td>
+      <td class="num">{{ b.hours|hours }}</td><td class="small">{{ b.booked_at|dt }}</td></tr>
+    {% endfor %}
+  </table></div>
+  <p class="small muted" style="margin-bottom:0">Gebuchte Stunden erscheinen als freigegebene Einträge bei der Familie und
+    können dort bei Bedarf bearbeitet oder gelöscht werden; ein gelöschter Monat wird nicht erneut gebucht.</p>
+  {% else %}<p class="muted" style="margin:0">Noch keine Buchungen.</p>{% endif %}
+</div>
+
+<form method="post" action="{{ url_for('admin.fixed_task_delete', fid=t.id) }}"
+      onsubmit="return confirm('Feste Tätigkeit löschen? Zuordnungen werden entfernt, gebuchte Stunden bleiben bei den Familien.')">
+  {{ m.csrf() }}<button class="danger sm">Feste Tätigkeit löschen</button>
+</form>
+{% endif %}
+{% endblock %}

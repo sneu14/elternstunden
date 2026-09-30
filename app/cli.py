@@ -91,3 +91,10 @@ def register(app):
         from .mailer import send_monthly
         ok, fail, skipped = send_monthly(force=force)
         click.echo(f"gesendet: {ok}, fehlgeschlagen: {fail}, übersprungen: {skipped}")
+
+    @app.cli.command("book-fixed")
+    @HELP
+    def book_fixed_cmd():
+        """Fällige Monatsstunden der festen Tätigkeiten jetzt buchen (pro Monat nur einmal)."""
+        from .fixed import book_fixed
+        click.echo(f"gebucht: {book_fixed()}")

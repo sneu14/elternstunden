@@ -18,7 +18,7 @@ from .settings import colors
 from .utils import now_local, to_local
 
 M = 16 * mm
-SOURCES = {"family": "Eltern (App)", "admin": "Verwaltung", "import": "CSV-Import"}
+SOURCES = {"family": "Eltern (App)", "admin": "Verwaltung", "import": "CSV-Import", "auto": "automatisch (feste Tätigkeit)"}
 
 
 def _h(v):
@@ -193,16 +193,30 @@ def build_datasheet(family, admin_name=None):
     story.append(_table(["Tätigkeit", "Status", "übernommen am", "erledigt am", "Stunden"], rows,
                         [width - 100 * mm, 22 * mm, 28 * mm, 28 * mm, 22 * mm], st))
 
+    # ---- Feste Tätigkeiten
+    from .fixed import month_label
+    from .models import FixedBooking
+    rows = [[a.fixed_task.title, f"{_h(a.fixed_task.hours_per_month)} h", month_label(a.start_month),
+             "aktiv" if a.fixed_task.active else "pausiert"]
+            for a in sorted(f.fixed_assignments, key=lambda a: a.fixed_task.title.lower())]
+    n_book = FixedBooking.query.filter_by(family_id=f.id).count()
+    story.append(Paragraph(f"6. Feste Tätigkeiten ({len(rows)})", st["h2"]))
+    story.append(_table(["Tätigkeit", "pro Monat", "ab", "Status"], rows,
+                        [width - 80 * mm, 22 * mm, 36 * mm, 22 * mm], st))
+    if n_book:
+        story.append(Paragraph(f"Automatisch gebuchte Monate: {n_book} (als Einträge in Abschnitt 4 enthalten, "
+                               "Herkunft „automatisch“).", st["p"]))
+
     # ---- Mail-Protokoll
     logs = MailLog.query.filter_by(family_id=f.id).order_by(MailLog.sent_at).all()
     rows = [[_d(l.sent_at), l.recipients, l.period_key or ("manuell" if l.manual else ""),
              "gesendet" if l.success else f"Fehler: {l.error or ''}"] for l in logs]
-    story.append(Paragraph(f"6. Versandprotokoll der Status-Mails ({len(logs)})", st["h2"]))
+    story.append(Paragraph(f"7. Versandprotokoll der Status-Mails ({len(logs)})", st["h2"]))
     story.append(_table(["Zeitpunkt", "Empfänger", "Monat", "Ergebnis"], rows,
                         [30 * mm, width - 95 * mm, 20 * mm, 45 * mm], st))
 
     story.append(KeepTogether([
-        Paragraph("7. Weitere Hinweise", st["h2"]),
+        Paragraph("8. Weitere Hinweise", st["h2"]),
         Paragraph("Kurzzeitig (höchstens 24 Stunden) werden zum Schutz vor Missbrauch außerdem Zeitpunkte von "
                   "Einreichungen und fehlgeschlagenen Anmeldeversuchen gespeichert. Server-Protokolle werden fortlaufend "
                   "überschrieben. Weitere Informationen enthalten die Datenschutzhinweise der Anwendung.", st["p"]),

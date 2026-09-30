@@ -9,6 +9,7 @@
   <span class="spacer"></span>
   {% if not show_done %}<a class="btn" href="{{ url_for('admin.task_new', kita=kita_id) }}">+ Tätigkeit</a>{% endif %}
   {% if g.admin.is_full_admin %}
+    <a class="btn sec" href="{{ url_for('admin.fixed_tasks') }}">Feste Tätigkeiten</a>
     {% if show_done %}<a class="btn sec" href="{{ url_for('admin.tasks') }}">Zu den offenen</a>
     {% else %}<a class="btn sec" href="{{ url_for('admin.tasks', erledigt=1) }}">Erledigte anzeigen</a>{% endif %}
   {% endif %}

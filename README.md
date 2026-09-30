@@ -34,6 +34,16 @@ Die Kita kann anfallende Arbeiten als **Tätigkeiten** anbieten (Admin → **Tä
 * **Direkt buchen (Admins):** Bei einer übernommenen Tätigkeit bucht „⏱ buchen“ die Stunden gleich für die Familie – der Eintrag ist sofort freigegeben, die Tätigkeit gilt als erledigt. Praktisch, wenn die Kita die Erledigung selbst bestätigt.
 * „⧉“ legt eine neue Tätigkeit mit einer bestehenden als Vorlage an.
 
+### Feste Tätigkeiten
+
+Dauerhafte Aufgaben mit **festem Stundensatz pro Monat** (z. B. Hausmeisterdienst, Wäsche) werden unter Admin → Tätigkeiten → **Feste Tätigkeiten** angelegt und einer oder mehreren Familien zugeordnet (jeweils mit Startmonat).
+
+* **Automatische Buchung:** Am Monatsanfang (Container `scheduler`, täglich 00:05, also vor dem Mailversand) bekommt jede zugeordnete Familie die Monatsstunden als **freigegebenen Eintrag** am 1. des Monats gutgeschrieben (Herkunft „automatisch“). Je Tätigkeit, Familie und Monat wird höchstens einmal gebucht. Lief der Scheduler nicht, wird beim Start nachgeholt, innerhalb des laufenden Kita-Jahres. Manuell: `docker compose exec web flask book-fixed`.
+* **Beim Zuordnen** wird der laufende Monat sofort gebucht (bzw. alle Monate ab dem Startmonat innerhalb des laufenden Kita-Jahres).
+* **Gebucht wird nur**, solange die feste Tätigkeit aktiv ist (Pausieren möglich) und die Familie aktiv und im jeweiligen Monat Mitglied ist.
+* **Änderungen** (Stunden, Zuordnung entfernen, Tätigkeit löschen) wirken nur auf künftige Monate; gebuchte Einträge bleiben erhalten und lassen sich bei der Familie bearbeiten oder löschen. Ein gelöschter Monat wird nicht erneut gebucht.
+* Familienansicht, Eltern-App und Datenblatt zeigen die zugeordneten festen Tätigkeiten.
+
 ### PDF-Ausgaben
 
 * **Aushang für alle Eltern** (Übersicht → „PDF-Aushang“): eine A4-Seite mit dem Stand der ganzen Kita – vor oder hinter dem Plan, Kennzahlen, Fortschritt zum Jahresziel, Verlauf und eine anonyme Verteilung der Familien nach Ampel. Optional mit eigenem Hinweistext (z. B. nächste Aktion) und – standardmäßig – mit den offenen Tätigkeiten als **Abreißzettel** im Querformat (sechs pro Seite): jede Tätigkeit ist ein senkrecht nach unten hängender Streifen mit QR-Code; an den gestrichelten Linien von unten (mit Schere) bis zur gepunkteten Linie einschneiden, dann kann man sich die Tätigkeit abreißen und mitnehmen. Die Kopfleiste mit der Anleitung bleibt am Aushang. Der Aushang enthält **keine Angaben zu einzelnen Familien**.

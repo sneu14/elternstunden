@@ -322,6 +322,50 @@ class WorkEntry(db.Model):
         return self.STATUS_LABELS.get(self.status, self.status)
 
 
+class FixedTask(db.Model):
+    """Feste Tätigkeit mit festem Stundensatz pro Monat (z.B. Hausmeisterdienst, Wäsche).
+    Zugeordnete Familien bekommen die Stunden am Monatsanfang automatisch gutgeschrieben."""
+    __tablename__ = "fixed_task"
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(120), nullable=False)
+    description = db.Column(db.String(500))
+    hours_per_month = db.Column(db.Numeric(5, 2), nullable=False)
+    active = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
+
+    assignments = db.relationship("FixedAssignment", back_populates="fixed_task", cascade="all, delete-orphan")
+
+
+class FixedAssignment(db.Model):
+    """Zuordnung einer festen Tätigkeit zu einer Familie; gebucht wird ab start_month (1. des Monats)."""
+    __tablename__ = "fixed_assignment"
+    __table_args__ = (db.UniqueConstraint("fixed_task_id", "family_id"),)
+    id = db.Column(db.Integer, primary_key=True)
+    fixed_task_id = db.Column(db.Integer, db.ForeignKey("fixed_task.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id = db.Column(db.Integer, db.ForeignKey("family.id", ondelete="CASCADE"), nullable=False, index=True)
+    start_month = db.Column(db.Date, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
+
+    fixed_task = db.relationship("FixedTask", back_populates="assignments")
+    family = db.relationship("Family", backref=db.backref("fixed_assignments", cascade="all, delete-orphan"))
+
+
+class FixedBooking(db.Model):
+    """Protokoll der automatischen Buchungen: je feste Tätigkeit, Familie und Monat höchstens einmal.
+    Wird ein gebuchter Eintrag gelöscht, bleibt das Protokoll bestehen – der Monat wird nicht erneut gebucht."""
+    __tablename__ = "fixed_booking"
+    __table_args__ = (db.UniqueConstraint("fixed_task_id", "family_id", "month"),)
+    id = db.Column(db.Integer, primary_key=True)
+    fixed_task_id = db.Column(db.Integer, db.ForeignKey("fixed_task.id", ondelete="CASCADE"), nullable=False)
+    family_id = db.Column(db.Integer, db.ForeignKey("family.id", ondelete="CASCADE"), nullable=False, index=True)
+    month = db.Column(db.Date, nullable=False)
+    hours = db.Column(db.Numeric(5, 2), nullable=False)
+    booked_at = db.Column(db.DateTime(timezone=True), default=utcnow)
+
+    fixed_task = db.relationship("FixedTask", backref=db.backref("bookings", cascade="all, delete-orphan"))
+    family = db.relationship("Family", backref=db.backref("fixed_bookings", cascade="all, delete-orphan"))
+
+
 class MailLog(db.Model):
     __tablename__ = "mail_log"
     id = db.Column(db.Integer, primary_key=True)

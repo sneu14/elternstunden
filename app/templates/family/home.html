@@ -34,6 +34,19 @@
     {% else %}    <p class="small muted" style="margin-bottom:0">Noch {{ s.remaining_year|hours }} h bis zum Jahressoll.</p>{% endif %}
   </section>
 
+  {% set fixed = f.fixed_assignments|selectattr('fixed_task.active')|sort(attribute='fixed_task.title') %}
+  {% if fixed %}
+  <section class="card">
+    <h2>Feste Tätigkeiten</h2>
+    <ul style="margin:0 0 .4rem">
+      {% for a in fixed %}
+      <li><b>{{ a.fixed_task.title }}</b> – {{ a.fixed_task.hours_per_month|hours }} h pro Monat</li>
+      {% endfor %}
+    </ul>
+    <p class="small muted" style="margin:0">Diese Stunden werden jeweils am Monatsanfang automatisch gutgeschrieben.</p>
+  </section>
+  {% endif %}
+
   {% if s.rate %}
   <section class="card amount-card {{ 'due' if s.amount_to_date else 'none' }}">
     <div class="row" style="align-items:baseline">
