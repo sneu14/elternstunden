@@ -161,14 +161,14 @@
     <p class="small muted">Maßgeblich ist der Rückstand gegenüber dem Soll bis heute (Soll bis heute − geleistete Stunden).
       Die Grenzen gelten für alle Kitas, die Familienliste, das Dashboard, die Eltern-App und die Monats-Mail.</p>
     <div class="form-grid">
-      <div><label><span class="pill green">grün</span> wenn Rückstand kleiner als (h)</label>
+      <div><label><span class="pill green">grün</span> wenn Rückstand kleiner oder gleich (h)</label>
         <input type="text" inputmode="decimal" name="green" value="{{ t.green|hours }}" required></div>
       <div><label><span class="pill yellow">gelb</span> wenn Rückstand größer als (h)</label>
         <input type="text" inputmode="decimal" name="yellow" value="{{ t.yellow|hours }}" required></div>
       <div><label><span class="pill red">rot</span> wenn Rückstand größer als (h)</label>
         <input type="text" inputmode="decimal" name="red" value="{{ t.red|hours }}" required></div>
     </div>
-    <p class="small muted">Liegt der Rückstand zwischen der Grenze für grün und der für gelb, wird die Familie
+    <p class="small muted">Liegt der Rückstand über der Grenze für grün, aber nicht über der für gelb, wird die Familie
       <span class="pill neutral">grau</span> markiert. Soll es keinen grauen Bereich geben, beide Werte gleich setzen.
       Vorgabe aus der Konfiguration: {{ defaults.green|hours }} / {{ defaults.yellow|hours }} / {{ defaults.red|hours }} h.</p>
     <p><button name="action" value="thresholds">Speichern</button></p>

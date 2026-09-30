@@ -91,6 +91,6 @@ class Config:
     MAIL_ACTIONS_PER_10MIN = int(os.environ.get("MAIL_ACTIONS_PER_10MIN", "10"))  # manuelle Mails pro Admin
 
     # Ampel-Schwellen (Rückstand in Stunden gegenüber dem Soll)
-    THRESHOLD_GREEN = _float("THRESHOLD_GREEN", 2)    # Rückstand < 2   -> grün
+    THRESHOLD_GREEN = _float("THRESHOLD_GREEN", 2)    # Rückstand ≤ 2   -> grün
     THRESHOLD_YELLOW = _float("THRESHOLD_YELLOW", 5)  # Rückstand > 5   -> gelb
     THRESHOLD_RED = _float("THRESHOLD_RED", 7.5)      # Rückstand > 7,5 -> rot

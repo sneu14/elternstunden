@@ -88,8 +88,8 @@
 {% macro legend() -%}
   {% set t = thresholds() %}
   <div class="legend">
-    <span class="pill green">{{ STATUS.green[0] }}: Rückstand &lt; {{ t.green|hours }} h</span>
-    {% if t.yellow > t.green %}<span class="pill neutral">{{ STATUS.neutral[0] }}: {{ t.green|hours }}–{{ t.yellow|hours }} h</span>{% endif %}
+    <span class="pill green">{{ STATUS.green[0] }}: Rückstand ≤ {{ t.green|hours }} h</span>
+    {% if t.yellow > t.green %}<span class="pill neutral">{{ STATUS.neutral[0] }}: über {{ t.green|hours }} bis {{ t.yellow|hours }} h</span>{% endif %}
     <span class="pill yellow">{{ STATUS.yellow[0] }}: &gt; {{ t.yellow|hours }} h</span>
     <span class="pill red">{{ STATUS.red[0] }}: &gt; {{ t.red|hours }} h</span>
     {% if g.admin and g.admin.is_full_admin %}<a class="small" href="{{ url_for('admin.settings') }}">ändern</a>{% endif %}

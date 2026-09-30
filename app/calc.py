@@ -138,7 +138,7 @@ def status_for(deficit):
         return "red"
     if deficit > t["yellow"]:
         return "yellow"
-    if deficit < t["green"]:
+    if deficit <= t["green"]:  # grün auch genau auf der Grenze
         return "green"
     return "neutral"
 

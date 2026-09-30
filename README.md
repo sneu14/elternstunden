@@ -103,8 +103,8 @@ Die Grenzen werden im Admin unter **Einstellungen** festgelegt. Die Werte in `.e
 
 | Farbe | Bedingung (Standard) | Variable |
 |---|---|---|
-| grün | Rückstand < 2 h (auch alle, die vor dem Soll liegen) | `THRESHOLD_GREEN` |
-| grau | 2 h bis 5 h | – |
+| grün | Rückstand ≤ 2 h (auch alle, die vor dem Soll liegen) | `THRESHOLD_GREEN` |
+| grau | über 2 h bis 5 h | – |
 | gelb | > 5 h | `THRESHOLD_YELLOW` |
 | rot | > 7,5 h | `THRESHOLD_RED` |
 

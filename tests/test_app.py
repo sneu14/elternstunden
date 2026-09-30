@@ -125,3 +125,14 @@ def test_mail_app_link_can_be_disabled(app, admin):
     admin.post("/admin/mail", data={"action": "app_link", "app_link": ["0", "1"]})
     admin.post("/admin/familien/1/mail")
     assert f"/app/login/{tok}" in FakeSMTP.sent[-1].get_body(("plain",)).get_content()
+
+
+def test_green_includes_threshold(app):
+    from app.calc import status_for
+    from app.settings import save_thresholds
+    with app.app_context():
+        save_thresholds(2, 5, 7.5)
+        assert [status_for(d) for d in (-3, 0, 1.99, 2, 2.01, 5, 5.01, 7.5, 7.51)] == [
+            "green", "green", "green", "green", "neutral", "neutral", "yellow", "yellow", "red"]
+        save_thresholds(3, 3, 6)          # kein grauer Bereich, auch nicht genau auf der Grenze
+        assert [status_for(d) for d in (3, 3.01)] == ["green", "yellow"]
