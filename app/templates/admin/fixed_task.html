@@ -16,7 +16,7 @@
   <input id="title" type="text" name="title" maxlength="120" required value="{{ request.form.title or t.title or '' }}" placeholder="z.B. Hausmeisterdienst">
   <label for="description">Beschreibung (optional)</label>
   <input id="description" type="text" name="description" maxlength="500" value="{{ request.form.description or t.description or '' }}">
-  <label for="hours">Stunden pro Monat *</label>
+  <label for="hours">Stunden pro Monat je Familie *</label>
   <input id="hours" type="text" name="hours_per_month" inputmode="decimal" required placeholder="z.B. 2 oder 1,5"
          value="{{ request.form.hours_per_month or (t.hours_per_month|hours if t.hours_per_month else '') }}">
   <label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if t.active }}> aktiv – Stunden werden monatlich gebucht</label>
@@ -33,8 +33,8 @@
     <tr><th>Familie</th><th>ab</th><th></th></tr>
     {% for a in t.assignments|sort(attribute='family.name') %}
     <tr>
-      <td><a href="{{ url_for('admin.family', fid=a.family.id) }}">{{ a.family.name }}</a> {{ m.tags(a.family) }}
-        {% if not a.family.active %}<span class="pill">inaktiv</span>{% endif %}</td>
+      <td><span class="name-tags"><a href="{{ url_for('admin.family', fid=a.family.id) }}">{{ a.family.name }}</a>{{ m.tags(a.family) }}
+        {% if not a.family.active %}<span class="pill">inaktiv</span>{% endif %}</span></td>
       <td class="nowrap">{{ month_label(a.start_month) }}</td>
       <td class="right"><form class="inline" method="post" action="{{ url_for('admin.fixed_task_unassign', fid=t.id, aid=a.id) }}"
             onsubmit="return confirm('Zuordnung entfernen? Bereits gebuchte Monate bleiben erhalten.')">

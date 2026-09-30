@@ -179,6 +179,10 @@ body.app input, body.app select, body.app textarea { font-size: 16px; } /* verhi
 td .tags { margin-top: .15rem; }
 .tag-check { display: inline-flex; align-items: center; gap: .35rem; margin: .2rem .8rem .2rem 0; font-weight: normal; }
 .tags-col { width: 1%; min-width: 7rem; }
+/* Name mit Gruppen-Chips daneben (mittig ausgerichtet), mehrere Namen umbrechend untereinander/nebeneinander */
+.name-tags { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
+.name-tags .tags { flex-wrap: nowrap; }
+.name-list { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
 td.tags-col .tags { margin-top: 0; }
 
 /* Übersicht: breite Tabelle + schmale Spalte daneben */
