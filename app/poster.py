@@ -16,7 +16,7 @@ from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfgen import canvas
 
-from .calc import STATUS, ceil_hours, families_for_year, monthly_series, status_for
+from .calc import STATUS, ahead_summary, ceil_hours, families_for_year, monthly_series, status_for
 from .settings import colors, get_logo
 from .tasks import free_summary, open_tasks_for_poster
 
@@ -58,7 +58,16 @@ def kita_summary(kita, year=None):
         "period": statuses[0].period if statuses else None,
         "series": monthly_series(statuses, net=True),
         "free": free_summary(kita.id, published_only=True),
+        "ahead": ahead_summary(statuses),
     }
+
+
+def ahead_text(a):
+    """Satz für Eltern (Aushang, Info-Dashboard); leer, solange noch keine Familie über dem Soll liegt."""
+    if not a["count"]:
+        return ""
+    fam = "1 Familie hat" if a["count"] == 1 else f"{a['count']} Familien haben"
+    return f"{fam} schon zusammen {fmt_h(a['hours'])} Stunden mehr geleistet als geplant – vielen Dank!"
 
 
 def _headline(d):
@@ -230,6 +239,8 @@ def _page(c, kita, d, note, contact):
     _text(c, M, y, "Verlauf im Kita-Jahr", 11, "Helvetica-Bold")
     # Diagrammhöhe aus dem Platz, den der Rest der Seite braucht (Familien, Tätigkeiten-Hinweis, Kita-Hinweis, Fuß)
     below = 27 * mm  # "So stehen die Familien": Überschrift, Balken, Legende
+    if ahead_text(d["ahead"]):
+        below += 6 * mm
     if d.get("with_tasks", True):
         below += (5 * mm + len(simpleSplit(SCAN_TODAY, "Helvetica-Bold", 9.5, bw)) * 9.5 * 1.35 + 4 * mm
                   if d["free"]["count"] else 8 * mm)
@@ -263,6 +274,10 @@ def _page(c, kita, d, note, contact):
         _text(c, lx + 5 * mm, y - 0.2 * mm, label, 8.5)
         lx += c.stringWidth(label, "Helvetica", 8.5) + 12 * mm
     y -= 9 * mm
+    if ahead_text(d["ahead"]):  # Familien über dem Soll
+        _text(c, M, y, ahead_text(d["ahead"]), _fit(c, ahead_text(d["ahead"]), "Helvetica-Bold", 10.5, bw),
+              "Helvetica-Bold", HexColor(col["green"]))
+        y -= 6 * mm
     fr = d["free"]
     if fr["count"] and d.get("with_tasks", True):
         txt = (f"Noch frei: {fr['count']} Tätigkeit{'en' if fr['count'] != 1 else ''}"

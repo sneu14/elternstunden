@@ -343,6 +343,14 @@ def compute_status(family, ref=None, start_year=None):
     return compute_statuses([family], ref, start_year)[0]
 
 
+def ahead_summary(statuses):
+    """Familien über ihrem Soll bis heute: Anzahl und Summe der Stunden darüber – ohne Überträge
+    (geleistet in diesem Kita-Jahr gegenüber dem um den Übertrag gekürzten Soll), wie die übrigen Kennzahlen."""
+    ahead = [round(s.done - s.net_target_to_date, 2) for s in statuses]
+    ahead = [a for a in ahead if a > 0]
+    return {"count": len(ahead), "hours": round(sum(ahead), 2)}
+
+
 def monthly_series(statuses, ref=None, net=False):
     """Soll/Ist-Kurve über alle übergebenen Familien (für das Dashboard), nach Kalendermonaten.
     Das Soll ist tagesgenau auf die Kalendermonate verteilt.

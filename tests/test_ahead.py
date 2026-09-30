@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 Sebastian Neu
+"""Kennzahl: wie viele Familien wie viele Stunden über ihrem Soll bis heute liegen."""
+import io
+import re
+from datetime import date
+
+import pypdf
+
+from app.calc import ahead_summary, compute_status
+from app.models import Family, Kita, WorkEntry, db
+from app.poster import ahead_text
+
+
+def _add(fid, hours):
+    db.session.add(WorkEntry(family_id=fid, work_date=date.today(), hours=hours, description="x", status="approved"))
+
+
+def test_ahead_summary_counts_only_families_above_soll(app):
+    with app.app_context():
+        k = db.session.get(Kita, 1)
+        db.session.add(Family(name="Meyer", kita=k))
+        db.session.commit()
+        soll = compute_status(db.session.get(Family, 1)).target_to_date
+        _add(1, soll + 3)          # 3 h über dem Soll
+        _add(2, soll + 1.5)        # 1,5 h über dem Soll
+        # Familie 3 ohne Stunden: unter dem Soll
+        db.session.commit()
+        from app.calc import families_for_year
+        a = ahead_summary(families_for_year(1))
+        assert a == {"count": 2, "hours": 4.5}
+        assert ahead_text(a) == "2 Familien haben schon zusammen 4,5 Stunden mehr geleistet als geplant – vielen Dank!"
+        assert ahead_text({"count": 1, "hours": 2}).startswith("1 Familie hat schon zusammen 2 Stunden")
+        assert ahead_text({"count": 0, "hours": 0}) == ""
+
+
+def test_ahead_shown_in_overview_board_and_poster(app, admin):
+    with app.app_context():
+        soll = compute_status(db.session.get(Family, 1)).target_to_date
+        _add(1, soll + 2)
+        db.session.commit()
+    h = admin.get("/admin/").data.decode()
+    kpis = h[h.index('<div class="kpis">'):h.index('<div class="grid grid-2">')]
+    assert re.search(r">1</div>\s*<div class=\"l\">Familien über dem Soll, zusammen 2 h", kpis)
+    text = " ".join(" ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(admin.get("/admin/aushang.pdf").data)).pages).split())
+    assert "1 Familie hat schon zusammen 2 Stunden mehr geleistet als geplant" in text
+    admin.post("/admin/einstellungen", data={"action": "board_new"})
+    link = re.search(r'href="(/anzeige/[A-Za-z0-9_-]+)"', admin.get("/admin/einstellungen").data.decode()).group(1)
+    c = app.test_client()
+    c.environ_base["HTTP_X_FORWARDED_FOR"] = "10.9.0.5"
+    assert "1 Familie hat schon zusammen 2 Stunden mehr geleistet" in c.get(link).data.decode()
+
+
+def test_no_ahead_line_for_parents_when_nobody_ahead(app, admin):
+    text = " ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(admin.get("/admin/aushang.pdf").data)).pages)
+    assert "mehr geleistet als geplant" not in text
+    assert "Familien über dem Soll, zusammen 0 h" in admin.get("/admin/").data.decode()  # Übersicht: Kachel immer

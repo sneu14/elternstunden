@@ -57,7 +57,7 @@ def show(token):
         return err
     from markupsafe import Markup
 
-    from .poster import _headline, fmt_h, kita_summary, summary_subline
+    from .poster import _headline, ahead_text, fmt_h, kita_summary, summary_subline
     from .tasks import open_tasks_for_poster
     kita = the_kita()
     d = kita_summary(kita)
@@ -68,5 +68,6 @@ def show(token):
             svg = qr_svg(f"{base}/app/taetigkeiten/{t.id}")
             tasks.append((t, Markup(svg.split("?>", 1)[1] if svg.startswith("<?xml") else svg)))
     return render_template("board.html", kita=kita, d=d, headline=_headline(d), subline=summary_subline(d),
+                           ahead=ahead_text(d["ahead"]),
                            fmt_h=fmt_h, tasks=tasks, note=cfg["note"], show_tasks=cfg["tasks"],
                            refresh=max(30, current_app.config["BOARD_REFRESH_SECONDS"]))

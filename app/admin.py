@@ -13,7 +13,7 @@ from flask import (Blueprint, Response, abort, current_app, flash, g, redirect,
 from sqlalchemy import func
 
 from . import fmt_hours
-from .calc import (STATUS, active_families, available_years, compute_status, compute_statuses, default_start,
+from .calc import (STATUS, active_families, ahead_summary, available_years, compute_status, compute_statuses, default_start,
                    families_for_year, monthly_series, pending_closings, period_for, purge_allowed, purge_year,
                    school_year_label, year_start, close_year, closing_for, closing_preview)
 from .mailer import error_text, render_status_mail, send_monthly, send_status_mail, smtp_send
@@ -220,6 +220,7 @@ def dashboard():
         "soll_bisher": sum(s.target_to_date for s in statuses),
         "soll_netto": round(sum(s.net_yearly_target for s in statuses), 2),
         "soll_bisher_netto": round(sum(s.net_target_to_date for s in statuses), 2),
+        "ahead": ahead_summary(statuses),
         "ist": sum(s.done for s in statuses),
         "offen": sum(s.pending for s in statuses),
         "betrag": sum(s.amount_to_date for s in statuses),

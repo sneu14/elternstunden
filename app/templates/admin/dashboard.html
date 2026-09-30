@@ -42,6 +42,9 @@
   <div class="kpi"><div class="v">{{ totals.soll_bisher_netto|hours }}</div><div class="l">Soll bis heute{{ ' (abzgl. Übertrag)' if totals.uebertrag }}</div></div>
   <div class="kpi"><div class="v">{{ totals.soll_netto|hours }}</div><div class="l">{{ 'Jahressoll abzgl. Übertrag' if totals.uebertrag else 'Jahressoll gesamt' }}</div></div>
   <div class="kpi"><div class="v" style="color:{{ 'var(--green)' if totals.ist >= totals.soll_bisher_netto else 'var(--red)' }}">{{ (totals.ist - totals.soll_bisher_netto)|hours(sign=true) }}</div><div class="l">Differenz zum Soll</div></div>
+  <div class="kpi" title="Familien, die mehr geleistet haben als ihr Soll bis heute (ohne Überträge), und die Summe der Stunden darüber">
+    <div class="v" style="color:var(--green)">{{ totals.ahead.count }}</div>
+    <div class="l">Familien über dem Soll, zusammen {{ totals.ahead.hours|hours }} h</div></div>
   {% if series.forecast_pct is not none %}<div class="kpi" title="Bisheriges Tempo bis zum Ende des Kita-Jahres fortgeschrieben">
     <div class="v" style="color:{{ 'var(--green)' if series.forecast_pct >= 100 else 'var(--red)' }}">{{ series.forecast_pct }} %</div>
     <div class="l">des Jahressolls bis Jahresende erreichbar (Hochrechnung: {{ series.forecast|hours }} h)</div></div>{% endif %}

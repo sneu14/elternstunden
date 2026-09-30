@@ -62,6 +62,7 @@
         <div class="legend board-legend">
           {% for key in ['green', 'neutral', 'yellow', 'red'] %}<span class="pill {{ key }}">{{ STATUS[key][0] }}: {{ d.counts[key] }}</span>{% endfor %}
         </div>
+        {% if ahead %}<div class="board-ahead" style="color:{{ col.green }};font-weight:700;margin-top:.6rem">{{ ahead }}</div>{% endif %}
         <div class="board-free" id="free">{% if d.free.count %}Noch frei: {{ d.free.count }} Tätigkeit{{ 'en' if d.free.count != 1 }}{% if d.free.hours %} mit ca. {{ fmt_h(d.free.hours) }} Stunden{% endif %}{% endif %}</div>
         {% if note %}<div class="board-note pre">{{ note }}</div>{% endif %}
       </section>
