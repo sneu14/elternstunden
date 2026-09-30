@@ -43,8 +43,8 @@ h3 { font-size: 1rem; margin: 0 0 .5rem; }
 main { max-width: 1200px; margin: 0 auto; padding: 1rem 16px 3rem; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; margin-bottom: 1rem; }
 .grid { display: grid; gap: 1rem; }
-.grid-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-.grid-3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.grid-2 { grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+.grid-3 { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
 .kpi { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: .75rem 1rem; }
 .kpi .v { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -183,7 +183,7 @@ td.tags-col .tags { margin-top: 0; }
 
 /* Übersicht: breite Tabelle + schmale Spalte daneben */
 .grid-wide { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
-@media (max-width: 900px) { .grid-wide { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .grid-wide { grid-template-columns: minmax(0, 1fr); } }
 
 /* PDF-Aushang-Menü in der Übersicht */
 .poster-menu { position: relative; }
@@ -191,6 +191,11 @@ td.tags-col .tags { margin-top: 0; }
 .poster-menu > summary::-webkit-details-marker { display: none; }
 .poster-form { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 10; width: min(360px, 90vw);
                box-shadow: 0 6px 24px rgba(0,0,0,.15); margin: 0; }
+/* Handy: Formular unter dem Button in voller Breite statt als Popup (ragte sonst links aus dem Bild) */
+@media (max-width: 600px) {
+  .poster-menu[open] { flex: 1 1 100%; }
+  .poster-form { position: static; width: auto; margin-top: .5rem; box-shadow: none; }
+}
 
 /* Tätigkeiten */
 .overdue { color: var(--red); font-weight: 600; }
@@ -316,4 +321,9 @@ body.board { margin: 0; }
 
 /* Ablehnen mit Grund */
 .reject-pop { position: absolute; right: 0; z-index: 6; width: 320px; margin-top: .3rem; box-shadow: 0 6px 24px rgba(0,0,0,.15); }
+/* Handy: Grund unten einblenden – die Tabelle scrollt seitlich, ein Popup daran läge außerhalb des Bildes */
+@media (max-width: 600px) {
+  .reject-pop { position: fixed; left: 1rem; right: 1rem; bottom: 1rem; width: auto; z-index: 50; }
+  .table-wrap:has(details[open] .reject-pop) { overflow-x: auto; }  /* Tabelle bleibt seitlich scrollbar */
+}
 .bulk-actions { margin-top: .5rem; }
