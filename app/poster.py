@@ -31,6 +31,10 @@ def fmt_h(v):
     return s[:-2] if s.endswith(",0") else s
 
 
+SCAN_TODAY = ("Bitte den QR-Code auf dem Streifen noch am selben Tag scannen – nicht übernommene Aufgaben "
+              "werden am nächsten Tag wieder ausgehängt.")
+
+
 def kita_summary(kita, year=None):
     """Stand der Kita für Aushang und Info-Dashboard: nur in diesem Kita-Jahr geleistete Stunden;
     Plan und Jahresziel sind je Familie um den Übertrag aus dem Vorjahr gekürzt."""
@@ -41,6 +45,7 @@ def kita_summary(kita, year=None):
     soll = round(sum(s.net_yearly_target for s in statuses), 2)
     n = len(statuses)
     diff = round(total - soll_bisher, 2)
+    exact_diff = round(total - sum(s.net_target_to_date for s in statuses), 2)
     counts = {k: 0 for k in STATUS}
     for s in statuses:
         counts[s.status] += 1
@@ -48,8 +53,8 @@ def kita_summary(kita, year=None):
         "statuses": statuses, "n": n, "total": total, "soll_bisher": soll_bisher, "soll": soll, "diff": diff,
         "carry": sum(s.carry_in for s in statuses), "done": sum(s.done for s in statuses),
         "remaining": max(0.0, soll - total), "counts": counts,
-        # Ampel der ganzen Kita: durchschnittlicher Rückstand pro Familie
-        "status": status_for(-diff / n) if n else "green",
+        # Ampel der ganzen Kita: durchschnittlicher Rückstand pro Familie – genau gerechnet wie die Familien-Ampel
+        "status": status_for(-exact_diff / n) if n else "green",
         "period": statuses[0].period if statuses else None,
         "series": monthly_series(statuses, net=True),
         "free": free_summary(kita.id, published_only=True),
@@ -223,11 +228,14 @@ def _page(c, kita, d, note, contact):
 
     # ---- Verlauf
     _text(c, M, y, "Verlauf im Kita-Jahr", 11, "Helvetica-Bold")
-    # Diagramm verkleinern, wenn unten "Noch frei" und ein Hinweistext Platz brauchen
-    extra = (8 * mm if d["free"]["count"] else 0)
+    # Diagrammhöhe aus dem Platz, den der Rest der Seite braucht (Familien, Tätigkeiten-Hinweis, Kita-Hinweis, Fuß)
+    below = 27 * mm  # "So stehen die Familien": Überschrift, Balken, Legende
+    if d.get("with_tasks", True):
+        below += (5 * mm + len(simpleSplit(SCAN_TODAY, "Helvetica-Bold", 9.5, bw)) * 9.5 * 1.35 + 4 * mm
+                  if d["free"]["count"] else 8 * mm)
     if note:
-        extra += len(simpleSplit(note, "Helvetica-Bold", 11, bw - 10 * mm)[:5]) * 5.2 * mm + 9 * mm
-    ch = max(38 * mm, 62 * mm - max(0, extra - 26 * mm))
+        below += len(simpleSplit(note, "Helvetica-Bold", 11, bw - 10 * mm)[:5]) * 5.2 * mm + 9 * mm
+    ch = min(62 * mm, max(30 * mm, y - 12 * mm - below - (M + 16 * mm)))
     renderPDF.draw(_chart(d, W - 2 * M, ch), c, M, y - ch - 2 * mm)
     y -= ch + 10 * mm
 
@@ -260,7 +268,9 @@ def _page(c, kita, d, note, contact):
         txt = (f"Noch frei: {fr['count']} Tätigkeit{'en' if fr['count'] != 1 else ''}"
                + (f" mit ca. {fmt_h(fr['hours'])} Stunden" if fr["hours"] else "") + " – Übersicht auf der nächsten Seite.")
         _text(c, M, y, txt, 10.5, "Helvetica-Bold", primary)
-        y -= 8 * mm
+        y -= 5 * mm
+        y = _wrap(c, M, y, SCAN_TODAY, bw, 9.5, font="Helvetica-Bold", color=text)
+        y -= 4 * mm
     elif d.get("with_tasks", True):
         _text(c, M, y, "Derzeit sind keine offenen Tätigkeiten ausgeschrieben.", 10.5, "Helvetica-Bold", HexColor("#555555"))
         y -= 8 * mm

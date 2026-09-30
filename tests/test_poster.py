@@ -135,3 +135,5 @@ def test_poster_tasks_as_tear_off_strips(app, admin):
         assert "[4 3] 0 d" in content and "[1 2.5] 0 d" in content          # gestrichelte / gepunktete Linien
     text = "\n".join(p.extract_text() for p in reader.pages)
     assert all(f"Aufgabe {i + 1}" in text for i in range(8))
+    first = " ".join(reader.pages[0].extract_text().split())
+    assert "noch am selben Tag scannen" in first                              # auch auf der Übersichtsseite
