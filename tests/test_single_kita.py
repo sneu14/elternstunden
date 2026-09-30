@@ -51,3 +51,13 @@ def test_hint_when_existing_install_has_several_kitas(app, admin):
 def test_entry_form_without_kita_name(app, admin):
     h = admin.get("/admin/eintraege/neu").data.decode()
     assert ">Müller</option>" in h and "– Sonnenschein" not in h
+
+
+def test_family_list_hides_kita_column(app, admin):
+    h = admin.get("/admin/familien").data.decode()
+    assert '<th class="hide-sm">Kita</th>' not in h and "Müller" in h
+    with app.app_context():
+        from app.models import Kita, db
+        db.session.add(Kita(name="Regenbogen"))   # Altbestand mit mehreren Kitas: Spalte bleibt sichtbar
+        db.session.commit()
+    assert '<th class="hide-sm">Kita</th>' in admin.get("/admin/familien").data.decode()
