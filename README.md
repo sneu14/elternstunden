@@ -243,7 +243,7 @@ Alle Limits sind in `.env` anpassbar (siehe `.env.example`). Nutzen viele Famili
 * Tabellen werden beim Start angelegt (`db.create_all()`). Für spätere Änderungen am Schema empfiehlt sich Alembic/Flask-Migrate.
 * Chart.js wird beim Image-Build heruntergeladen und lokal ausgeliefert, damit kein externes CDN nötig ist (Datenschutz).
 * Der QR-Token ist ein Zugangsschlüssel. Geht ein Code verloren, wird er im Admin unter „QR-Code neu setzen“ ersetzt.
-* Die Stunden aus Vorjahren sind in der Familienansicht über die Jahresauswahl einsehbar. Ein Übertrag ins neue Kita-Jahr findet nicht statt.
+* Die Stunden aus Vorjahren sind in der Familienansicht über die Jahresauswahl einsehbar (ab dem ersten Kita-Jahr der Anwendung). Mehrstunden gehen erst mit dem **Jahresabschluss** als Übertrag ins neue Kita-Jahr über (siehe „Übertrag von Mehrstunden und Jahresabschluss“); Rückstände werden nicht übertragen, sondern über den Betrag abgerechnet.
 
 ## Lizenz
 
