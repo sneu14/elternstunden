@@ -105,7 +105,7 @@
     Diese Anzeige enthält keine Angaben zu einzelnen Familien.</footer>
 </div>
 
-<script type="application/json" id="board-data">{{ {"series": d.series if d.n else None, "families": d.n > 0}|tojson }}</script>
+<script type="application/json" id="board-data">{{ {"series": d.series if d.n else None, "families": d.n > 0, "v": version}|tojson }}</script>
 {% if d.n %}<script src="{{ url_for('static', filename='chart.umd.min.js') }}"></script>{% endif %}
 <script>
 (function () {
@@ -186,7 +186,8 @@
   // Übrige Bereiche austauschen (nur wenn sich etwas geändert hat)
   function apply(doc) {
     const nd = JSON.parse(doc.getElementById('board-data').textContent);
-    if (nd.families !== DATA.families) { location.reload(); return; }   // Aufbau hat sich grundlegend geändert
+    // Aufbau hat sich grundlegend geändert oder neue Programmversion (z.B. neue Diagrammlinien): komplett neu laden
+    if (nd.families !== DATA.families || nd.v !== DATA.v) { location.reload(); return; }
     document.querySelectorAll('[data-region]').forEach(el => {
       const nu = doc.querySelector(`[data-region="${el.dataset.region}"]`);
       if (nu && nu.outerHTML !== el.outerHTML) el.replaceWith(document.importNode(nu, true));

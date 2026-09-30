@@ -183,3 +183,21 @@ def test_board_and_poster_without_carry(app, admin):
     pdf = admin.get("/admin/aushang.pdf").data
     text = " ".join(" ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(pdf)).pages).split())
     assert "Übertrag aus dem Vorjahr" in text and "Jahresziel (abzgl. Übertrag)" in text and "inkl. Übertrag" not in text
+
+
+def test_board_reloads_after_update(app, admin):
+    """Die Seite trägt eine Versionskennung; das Skript lädt neu, wenn sie sich ändert."""
+    import json
+
+    import app.board as board_mod
+    url = activate(admin)
+    h = anon(app).get(url).data.decode()
+    data = json.loads(re.search(r'id="board-data">(.*?)</script>', h).group(1))
+    assert data["v"] == board_mod.page_version() and len(data["v"]) == 12
+    assert "nd.v !== DATA.v" in h
+    board_mod._VERSION = "neue-version"
+    try:
+        h2 = anon(app, "10.9.0.2").get(url).data.decode()
+        assert json.loads(re.search(r'id="board-data">(.*?)</script>', h2).group(1))["v"] == "neue-version"
+    finally:
+        board_mod._VERSION = None

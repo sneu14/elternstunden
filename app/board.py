@@ -14,6 +14,25 @@ from .settings import dashboard_config
 
 bp = Blueprint("board", __name__)
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{20,64}$")
+_VERSION = None
+
+
+def page_version():
+    """Kennung der ausgelieferten Dashboard-Seite (Template, Styles, Berechnung). Ändert sie sich nach einem
+    Update, lädt eine offene Anzeige sich einmal komplett neu – sonst liefe sie mit dem alten Skript weiter."""
+    global _VERSION
+    if _VERSION is None:
+        import hashlib
+        from pathlib import Path
+        root = Path(__file__).parent
+        h = hashlib.sha1()
+        for rel in ("templates/board.html", "static/style.css", "board.py", "poster.py", "calc.py"):
+            try:
+                h.update((root / rel).read_bytes())
+            except OSError:
+                pass
+        _VERSION = h.hexdigest()[:12]
+    return _VERSION
 
 
 def _check(token):
@@ -68,6 +87,6 @@ def show(token):
             svg = qr_svg(f"{base}/app/taetigkeiten/{t.id}")
             tasks.append((t, Markup(svg.split("?>", 1)[1] if svg.startswith("<?xml") else svg)))
     return render_template("board.html", kita=kita, d=d, headline=_headline(d), subline=summary_subline(d),
-                           ahead=ahead_text(d["ahead"]),
+                           ahead=ahead_text(d["ahead"]), version=page_version(),
                            fmt_h=fmt_h, tasks=tasks, note=cfg["note"], show_tasks=cfg["tasks"],
                            refresh=max(30, current_app.config["BOARD_REFRESH_SECONDS"]))
