@@ -31,6 +31,13 @@ def fmt_h(v):
     return s[:-2] if s.endswith(",0") else s
 
 
+def fmt_whole(v):
+    """Ganze Stunden, kaufmännisch gerundet (Info-Dashboard: Kennzahlen ohne Nachkommastellen)."""
+    from decimal import ROUND_HALF_UP, Decimal
+    n = int(Decimal(str(float(v or 0))).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    return f"{n:,}".replace(",", ".")
+
+
 SCAN_TODAY = ("Bitte den QR-Code auf dem Streifen noch am selben Tag scannen – nicht übernommene Aufgaben "
               "werden am nächsten Tag wieder ausgehängt.")
 
@@ -67,30 +74,34 @@ def free_text(count):
     return "Es ist noch 1 Tätigkeit frei" if count == 1 else f"Es sind noch {count} Tätigkeiten frei"
 
 
-def ahead_text(a):
+def ahead_text(a, fmt=fmt_h):
     """Satz für Eltern (Aushang, Info-Dashboard); leer, solange noch keine Familie über dem Soll liegt."""
     if not a["count"]:
         return ""
     fam = "1 Familie hat" if a["count"] == 1 else f"{a['count']} Familien haben"
-    return f"{fam} schon zusammen {fmt_h(a['hours'])} Stunden mehr geleistet als geplant – vielen Dank!"
+    h = fmt(a["hours"])
+    return f"{fam} schon zusammen {h} {'Stunde' if h == '1' else 'Stunden'} mehr geleistet als geplant – vielen Dank!"
 
 
-def _headline(d):
+def _headline(d, fmt=fmt_h):
     if not d["soll_bisher"]:
-        return f"Toller Start: schon {fmt_h(d['total'])} Stunden!" if d["total"] else "Das Kita-Jahr hat begonnen!"
-    h = fmt_h(abs(d["diff"]))
+        if not d["total"]:
+            return "Das Kita-Jahr hat begonnen!"
+        t = fmt(d["total"])
+        return f"Toller Start: schon {t} {'Stunde' if t == '1' else 'Stunden'}!"
+    h = fmt(abs(d["diff"]))
     std = "Stunde" if h == "1" else "Stunden"
-    if d["diff"] >= 0.05:
-        return f"Wir sind {h} {std} vor unserem Soll!"
-    if d["diff"] > -0.05:
+    if h == "0":  # nach der Rundung kein Unterschied
         return "Wir sind genau im Soll!"
+    if d["diff"] > 0:
+        return f"Wir sind {h} {std} vor unserem Soll!"
     return f"Wir sind {h} {std} hinter unserem Soll."
 
 
-def summary_subline(d):
+def summary_subline(d, fmt=fmt_h):
     if d["soll_bisher"]:
         pct = round(100 * d["total"] / d["soll_bisher"])
-        return f"{fmt_h(d['total'])} von {fmt_h(d['soll_bisher'])} geplanten Stunden bis heute geleistet ({pct} %)"
+        return f"{fmt(d['total'])} von {fmt(d['soll_bisher'])} geplanten Stunden bis heute geleistet ({pct} %)"
     return "Der Plan wächst ab morgen jeden Tag ein Stück – jede Stunde bringt Vorsprung."
 
 

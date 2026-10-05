@@ -201,3 +201,26 @@ def test_board_reloads_after_update(app, admin):
         assert json.loads(re.search(r'id="board-data">(.*?)</script>', h2).group(1))["v"] == "neue-version"
     finally:
         board_mod._VERSION = None
+
+
+def test_board_numbers_without_decimals(app, admin):
+    from app.calc import compute_status
+    from app.models import Family
+    with app.app_context():
+        soll = compute_status(db.session.get(Family, 1)).target_to_date
+        db.session.add(WorkEntry(family_id=1, work_date=date.today(), hours=round(soll + 2.4, 2),
+                                 description="x", status="approved"))
+        db.session.commit()
+    url = activate(admin)
+    h = anon(app, "10.9.0.7").get(url).data.decode()
+    status = h[h.index('data-region="status"'):h.index('data-region="progress"')]
+    texts = re.sub(r"<[^>]+>", " ", status) + " " + re.search(r'class="board-ahead"[^>]*>([^<]*)<', h).group(1)
+    assert not re.search(r"\d,\d", texts), texts               # keine Nachkommastellen
+    assert "1 Familie hat schon zusammen 2 Stunden mehr geleistet" in h
+
+
+def test_whole_number_format():
+    from app.poster import _headline, fmt_whole
+    assert [fmt_whole(v) for v in (0.4, 0.5, 1.49, 2.5, 1234.6)] == ["0", "1", "1", "3", "1.235"]
+    assert _headline({"soll_bisher": 10, "total": 10.4, "diff": 0.4}, fmt_whole) == "Wir sind genau im Soll!"
+    assert _headline({"soll_bisher": 10, "total": 8.4, "diff": -1.6}, fmt_whole) == "Wir sind 2 Stunden hinter unserem Soll."

@@ -149,7 +149,7 @@
                 plugins: {legend: {labels: {boxWidth: 18, filter: (item, data) => item.text && !data.datasets[item.datasetIndex].hidden}},
                           tooltip: {enabled: false}},
                 scales: {x: {ticks: {autoSkip: false, maxRotation: 0, callback: (v, i) => tickAt[i] ?? null}},
-                         y: {beginAtZero: true, title: {display: true, text: 'Stunden'}}}}
+                         y: {beginAtZero: true, ticks: {precision: 0}, title: {display: true, text: 'Stunden'}}}}
     });
     setSeries(S);
   }
