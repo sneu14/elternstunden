@@ -94,6 +94,16 @@ def create_app(config=Config):
     csrf.init_app(app)
 
     app.jinja_env.filters["hours"] = fmt_hours
+    from .utils import de_key
+
+    def sort_de(seq, attribute):
+        """Wie |sort(attribute=…), aber in deutscher Ordnung (Umlaute nicht hinter Z)."""
+        def get(x):
+            for part in attribute.split("."):
+                x = getattr(x, part, None)
+            return de_key(x if isinstance(x, str) else str(x or ""))
+        return sorted(seq, key=get)
+    app.jinja_env.filters["sort_de"] = sort_de
     app.jinja_env.filters["d"] = fmt_date
     app.jinja_env.filters["euro"] = fmt_euro
     import json as _json

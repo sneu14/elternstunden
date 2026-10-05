@@ -153,3 +153,36 @@ def test_status_mail_hours_one_decimal(app, admin):
         import re
         hours = re.findall(r"(\d+,\d+) ?h\b", body)
         assert hours and all(len(h.split(",")[1]) == 1 for h in hours), hours
+
+
+def test_german_sort_order(app, admin):
+    from app.models import Kita
+    from app.utils import de_key
+    names = ["Zander", "Özdemir", "Ahrens", "Übel", "Ärmel", "Müller", "Mueller", "Schulz", "Strauß", "Straub", "äbi"]
+    assert sorted(names, key=de_key) == ["äbi", "Ahrens", "Ärmel", "Mueller", "Müller", "Özdemir", "Schulz",
+                                         "Straub", "Strauß", "Übel", "Zander"]
+    with app.app_context():
+        k = db.session.get(Kita, 1)
+        for n in ("Zander", "Özdemir", "Übel", "Ahrens"):
+            db.session.add(Family(name=n, kita=k))
+        db.session.commit()
+    h = admin.get("/admin/familien").data.decode()
+    order = [n for n in ("Ahrens", "Müller", "Özdemir", "Schmidt", "Übel", "Zander") if n in h]
+    assert sorted(order, key=h.index) == ["Ahrens", "Müller", "Özdemir", "Schmidt", "Übel", "Zander"]
+    sel = admin.get("/admin/eintraege/neu").data.decode()
+    assert sel.index(">Özdemir") < sel.index(">Schmidt") < sel.index(">Übel") < sel.index(">Zander")
+
+
+def test_family_print_matches_status_mail(app, admin):
+    from conftest import FakeSMTP
+    h = admin.get("/admin/familien/1").data.decode()
+    assert "/admin/familien/1/stand-drucken" in h and "Stand drucken" in h
+    r = admin.get("/admin/familien/1/stand-drucken")
+    assert r.status_code == 200 and r.mimetype == "text/html"
+    page = r.data.decode()
+    assert 'class="print-bar"' in page and "window.print()" in page and "@media print{.print-bar{display:none" in page
+    admin.post("/admin/familien/1/mail")
+    mail = FakeSMTP.sent[-1].get_body(("html",)).get_content()
+    import re
+    strip = lambda s: re.sub(r"<style>.*?</style>|<div class=\"print-bar\".*?</div>", "", s, flags=re.S).strip()  # noqa: E731
+    assert strip(page) == mail.strip()                                  # gleicher Inhalt wie die Mail

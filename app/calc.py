@@ -28,6 +28,7 @@ from sqlalchemy.orm import selectinload
 
 from .models import Family, FamilyYear, Kita, KitaClosing, KitaYear, Setting, Tag, WorkEntry, db, utcnow
 from .settings import colors, thresholds
+from .utils import family_key
 
 MONTH_NAMES = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
 
@@ -335,7 +336,7 @@ def compute_statuses(families, ref=None, start_year=None):
                 rate=rate,
                 monthly=monthly,
             ))
-    result.sort(key=lambda s: (s.family.kita.name, s.family.name.lower()))
+    result.sort(key=lambda s: family_key(s.family))
     return result
 
 
@@ -544,7 +545,7 @@ def families_for_year(kita_id=None, start_year=None, include_inactive=False, tag
         q = q.filter(Family.kita_id == kita_id)
     if tag_id:
         q = q.filter(Family.tags.any(Tag.id == tag_id))
-    fams = q.order_by(Kita.name, Family.name).all()
+    fams = sorted(q.all(), key=family_key)
     current = start_year is None or start_year in {period_for(k).year for k in {f.kita for f in fams}}
     if current and not include_inactive:
         fams = [f for f in fams if f.active]
@@ -610,7 +611,7 @@ def active_families(kita_id=None):
     q = Family.query.join(Kita).filter(Family.active.is_(True))
     if kita_id:
         q = q.filter(Family.kita_id == kita_id)
-    return q.order_by(Kita.name, Family.name).all()
+    return sorted(q.all(), key=family_key)
 
 
 # ---------------------------------------------------------------- Jahresabschluss / Jahre bereinigen

@@ -24,7 +24,7 @@ from .security import (RateLimited, check_and_record, clear, client_ip, dummy_pa
 from .settings import (dashboard_config, save_dashboard_options, set_dashboard_token,
                        COLORS, HEX, LOGO_MAX_BYTES, PRIVACY_FIELDS, PRIVACY_MAX, privacy, save_privacy, LOGO_TYPES, colors, delete_logo, detect_image_type,
                        logo_info, logo_url, mail_app_link, mail_log_limit, reset_colors, save_mail_app_link, save_mail_log_limit, save_colors, save_logo, save_thresholds, thresholds, next_runs, schedule_config)
-from .utils import FormError, check_work_date, parse_date, parse_decimal, parse_hours
+from .utils import FormError, check_work_date, family_key, parse_date, parse_decimal, parse_hours
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -529,11 +529,33 @@ def qr_print():
     kita_id, _ = _kita_filter()
     tag_id, _tag, _tags = _tag_filter()
     if ids:
-        fams = Family.query.filter(Family.id.in_(ids)).order_by(Family.name).all()
+        fams = sorted(Family.query.filter(Family.id.in_(ids)).all(), key=family_key)
     else:
         fams = [f for f in active_families(kita_id) if not tag_id or any(t.id == tag_id for t in f.tags)]
     cards = [(f, qr_inline(f), login_url(f)) for f in fams]
     return render_template("admin/qr_print.html", cards=cards)
+
+
+@bp.get("/familien/<int:fid>/stand-drucken")
+@login_required
+def family_print(fid):
+    """Aktuellen Stand drucken – Inhalt identisch mit der Status-Mail (gleiche Vorlage), dazu eine
+    Druckleiste, die im Ausdruck nicht erscheint."""
+    import re as _re
+
+    from markupsafe import escape
+    f = db.get_or_404(Family, fid)
+    from .mailer import mail_logo
+    _subject, _text, html = render_status_mail(compute_status(f), logo_src=logo_url() if mail_logo() else None)
+    back = url_for("admin.family", fid=f.id)
+    bar = ('<style>@media print{.print-bar{display:none!important}} '
+           '*{-webkit-print-color-adjust:exact;print-color-adjust:exact} @page{size:A4;margin:12mm}</style>'
+           '<div class="print-bar" style="font-family:Arial,sans-serif;text-align:center;padding:12px;'
+           'background:#fff;border-bottom:1px solid #ddd">'
+           '<button onclick="window.print()" style="font-size:15px;padding:8px 18px;cursor:pointer">Drucken</button> '
+           f'<a href="{escape(back)}" style="margin-left:12px">Zurück zu Familie {escape(f.name)}</a></div>')
+    html = _re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + bar, html, count=1)
+    return Response(html, mimetype="text/html")
 
 
 @bp.get("/familien/<int:fid>/mail-vorschau")

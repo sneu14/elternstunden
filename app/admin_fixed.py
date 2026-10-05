@@ -9,7 +9,7 @@ from . import fmt_hours
 from .admin import bp, login_required
 from .fixed import book_fixed, first_of_month, month_label
 from .models import Family, FixedAssignment, FixedBooking, FixedTask, db
-from .utils import FormError, parse_hours
+from .utils import FormError, family_key, parse_hours
 
 
 def _from_form(t, form):
@@ -72,7 +72,7 @@ def fixed_task(fid):
             db.session.rollback()
             flash(str(ex), "error")
     assigned = {a.family_id for a in t.assignments}
-    families = [f for f in Family.query.filter_by(active=True).order_by(Family.name).all() if f.id not in assigned]
+    families = sorted((f for f in Family.query.filter_by(active=True).all() if f.id not in assigned), key=family_key)
     bookings = (FixedBooking.query.filter_by(fixed_task_id=t.id)
                 .order_by(FixedBooking.month.desc(), FixedBooking.id.desc()).limit(50).all())
     return render_template("admin/fixed_task.html", t=t, families=families, bookings=bookings,

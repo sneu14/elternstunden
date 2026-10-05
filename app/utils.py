@@ -9,6 +9,23 @@ class FormError(ValueError):
     pass
 
 
+_DE_FOLD = str.maketrans({"ä": "a", "ö": "o", "ü": "u", "ß": "ss"})
+
+
+def de_key(text):
+    """Sortierschlüssel nach deutscher Lexikon-Ordnung (DIN 5007-1): Umlaute wie ihr Grundbuchstabe,
+    ß wie ss, Groß-/Kleinschreibung und Akzente egal – statt Zeichencode-Ordnung (Ä, Ö, Ü hinter Z)."""
+    import unicodedata
+    s = (text or "").casefold().translate(_DE_FOLD)
+    base = "".join(ch for ch in unicodedata.normalize("NFKD", s) if not unicodedata.combining(ch))
+    return (base, (text or "").casefold())
+
+
+def family_key(f):
+    """Familien sortieren: Kita, dann Name (deutsche Ordnung)."""
+    return (de_key(f.kita.name if f.kita else ""), de_key(f.name))
+
+
 def parse_hours(value, required=True, max_value=24):
     value = (value or "").strip().replace(",", ".")
     if not value:

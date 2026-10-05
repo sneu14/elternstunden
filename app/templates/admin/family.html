@@ -9,6 +9,8 @@
   <span class="spacer"></span>
   <a class="btn" href="{{ url_for('admin.entry_new', family=f.id, back=request.path) }}">+ Stunden</a>
   <a class="btn sec" href="{{ url_for('admin.family_edit', fid=f.id) }}">Bearbeiten</a>
+  <a class="btn sec" href="{{ url_for('admin.family_print', fid=f.id) }}" target="_blank"
+     title="Aktuellen Stand drucken – gleicher Inhalt wie die Status-Mail">Stand drucken</a>
   <a class="btn sec" href="{{ url_for('admin.family_datasheet', fid=f.id) }}" target="_blank"
      title="Alle gespeicherten Daten der Familie als PDF (z.B. für eine Auskunft nach Art. 15 DSGVO)">Daten als PDF</a>
 </div>

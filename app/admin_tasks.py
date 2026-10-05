@@ -7,7 +7,7 @@ from . import fmt_hours
 from .admin import bp, login_required, safe_admin_path, staff_required
 from .models import Family, Kita, Tag, Task, db
 from .tasks import assign, complete_by_admin, free_summary, release
-from .utils import FormError, parse_date, parse_hours
+from .utils import FormError, family_key, parse_date, parse_hours
 
 
 def _task_from_form(t, form):
@@ -109,7 +109,7 @@ def task_new():
 
 def _form_ctx():
     return {"kitas": Kita.query.order_by(Kita.name).all(), "all_tags": Tag.query.order_by(Tag.name).all(),
-            "families": Family.query.filter_by(active=True).join(Kita).order_by(Kita.name, Family.name).all()}
+            "families": sorted(Family.query.filter_by(active=True).join(Kita).all(), key=family_key)}
 
 
 @bp.route("/taetigkeiten/<int:tid>/bearbeiten", methods=["GET", "POST"])

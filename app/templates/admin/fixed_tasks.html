@@ -24,7 +24,7 @@
     <td><a href="{{ url_for('admin.fixed_task', fid=t.id) }}"><b>{{ t.title }}</b></a>
       {% if t.description %}<div class="small muted">{{ t.description }}</div>{% endif %}</td>
     <td class="num">{{ t.hours_per_month|hours }}</td>
-    <td><div class="name-list">{% for a in t.assignments|sort(attribute='family.name') %}<span class="name-tags"><a href="{{ url_for('admin.family', fid=a.family.id) }}">{{ a.family.name }}</a>{{ m.tags(a.family) }}</span>{% else %}<span class="muted">–</span>{% endfor %}</div></td>
+    <td><div class="name-list">{% for a in t.assignments|sort_de('family.name') %}<span class="name-tags"><a href="{{ url_for('admin.family', fid=a.family.id) }}">{{ a.family.name }}</a>{{ m.tags(a.family) }}</span>{% else %}<span class="muted">–</span>{% endfor %}</div></td>
     <td>{% if t.active %}<span class="pill green">aktiv</span>{% else %}<span class="pill">pausiert</span>{% endif %}</td>
   </tr>
   {% endfor %}

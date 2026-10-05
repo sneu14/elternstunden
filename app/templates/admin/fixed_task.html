@@ -31,7 +31,7 @@
   {% if t.assignments %}
   <div class="table-wrap"><table>
     <tr><th>Familie</th><th>ab</th><th></th></tr>
-    {% for a in t.assignments|sort(attribute='family.name') %}
+    {% for a in t.assignments|sort_de('family.name') %}
     <tr>
       <td><span class="name-tags"><a href="{{ url_for('admin.family', fid=a.family.id) }}">{{ a.family.name }}</a>{{ m.tags(a.family) }}
         {% if not a.family.active %}<span class="pill">inaktiv</span>{% endif %}</span></td>
