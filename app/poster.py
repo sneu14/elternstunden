@@ -80,7 +80,7 @@ def ahead_text(a, fmt=fmt_h):
         return ""
     fam = "1 Familie hat" if a["count"] == 1 else f"{a['count']} Familien haben"
     h = fmt(a["hours"])
-    return f"{fam} schon zusammen {h} {'Stunde' if h == '1' else 'Stunden'} mehr geleistet als geplant – vielen Dank!"
+    return f"{fam} schon zusammen {h} h mehr geleistet als geplant – vielen Dank!"
 
 
 def _headline(d, fmt=fmt_h):
@@ -121,7 +121,7 @@ def _draw_headline(c, x_center, y, text, size, color):
 def summary_subline(d, fmt=fmt_h):
     if d["soll_bisher"]:
         pct = round(100 * d["total"] / d["soll_bisher"])
-        return f"{fmt(d['total'])} von {fmt(d['soll_bisher'])} geplanten Stunden bis heute geleistet ({pct} %)"
+        return f"{fmt(d['total'])} von {fmt(d['soll_bisher'])} geplanten h bis heute geleistet ({pct} %)"
     return "Der Plan wächst ab morgen jeden Tag ein Stück – jede Stunde bringt Vorsprung."
 
 
@@ -437,7 +437,7 @@ def _task_pages(c, kita, tasks, base_url):
         title = "Offene Tätigkeiten" + (f" ({pno}/{len(pages)})" if len(pages) > 1 else "")
         _text(c, m, y - 8 * mm, title, 22, "Helvetica-Bold", primary)
         _text(c, m, y - 14 * mm, f"{kita.name} · Stand {date.today().strftime('%d.%m.%Y')} · {fr['count']} frei"
-              + (f", zusammen ca. {fmt_h(fr['hours'])} Stunden" if fr["hours"] else ""), 10, color=grey)
+              + (f", zusammen ca. {fmt_h(fr['hours'])} h" if fr["hours"] else ""), 10, color=grey)
         bw = PW - 2 * m
         ty = _wrap(c, m, y - 20 * mm, "Streifen abreißen, QR-Code mit dem Handy scannen, Tätigkeit in der Elternstunden-App "
                    "übernehmen und nach Erledigung dort die Stunden eintragen. Wer zuerst übernimmt, bekommt die Aufgabe. "
@@ -482,7 +482,7 @@ def _task_pages(c, kita, tasks, base_url):
                 yy -= 5 * mm
             yy -= 1.5 * mm
             if t.estimated_hours:
-                _text(c, tx, yy - 3.5 * mm, f"ca. {fmt_h(t.estimated_hours)} Stunden", 9, "Helvetica-Bold", primary)
+                _text(c, tx, yy - 3.5 * mm, f"ca. {fmt_h(t.estimated_hours)} h", 9, "Helvetica-Bold", primary)
                 yy -= 4.5 * mm
             if t.due_date:
                 _text(c, tx, yy - 3.5 * mm, f"bis {t.due_date.strftime('%d.%m.%Y')}", 9, "Helvetica-Bold", primary)

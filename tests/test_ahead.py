@@ -29,8 +29,8 @@ def test_ahead_summary_counts_only_families_above_soll(app):
         from app.calc import families_for_year
         a = ahead_summary(families_for_year(1))
         assert a == {"count": 2, "hours": 4.5}
-        assert ahead_text(a) == "2 Familien haben schon zusammen 4,5 Stunden mehr geleistet als geplant – vielen Dank!"
-        assert ahead_text({"count": 1, "hours": 2}).startswith("1 Familie hat schon zusammen 2 Stunden")
+        assert ahead_text(a) == "2 Familien haben schon zusammen 4,5 h mehr geleistet als geplant – vielen Dank!"
+        assert ahead_text({"count": 1, "hours": 2}).startswith("1 Familie hat schon zusammen 2 h")
         assert ahead_text({"count": 0, "hours": 0}) == ""
 
 
@@ -43,12 +43,12 @@ def test_ahead_shown_in_overview_board_and_poster(app, admin):
     kpis = h[h.index('<div class="kpis">'):h.index('<div class="grid grid-2">')]
     assert re.search(r">1</div>\s*<div class=\"l\">Familien über dem Soll, zusammen 2 h", kpis)
     text = " ".join(" ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(admin.get("/admin/aushang.pdf").data)).pages).split())
-    assert "1 Familie hat schon zusammen 2 Stunden mehr geleistet als geplant" in text
+    assert "1 Familie hat schon zusammen 2 h mehr geleistet als geplant" in text
     admin.post("/admin/einstellungen", data={"action": "board_new"})
     link = re.search(r'href="(/anzeige/[A-Za-z0-9_-]+)"', admin.get("/admin/einstellungen").data.decode()).group(1)
     c = app.test_client()
     c.environ_base["HTTP_X_FORWARDED_FOR"] = "10.9.0.5"
-    assert "1 Familie hat schon zusammen 2 Stunden mehr geleistet" in c.get(link).data.decode()
+    assert "1 Familie hat schon zusammen 2 h mehr geleistet" in c.get(link).data.decode()
 
 
 def test_no_ahead_line_for_parents_when_nobody_ahead(app, admin):

@@ -34,7 +34,7 @@ def test_poster_pdf(app, admin):
     text = _pdf_text(r.data)
     assert "Sonnenschein" in text and f"Kita-Jahr {y}/{(y + 1) % 100:02d}" in text
     assert "Wir sind 12 h hinter unserem Soll." in text      # 36 von 48 Stunden
-    assert "36 von 48 geplanten Stunden" in text and "75 %" in text
+    assert "36 von 48 geplanten h" in text and "75 %" in text
     assert "Gartenaktion am Samstag" in text
     assert "keine Angaben zu einzelnen Familien" in text
     # Datenschutz: keine Familiennamen auf dem Aushang

@@ -216,7 +216,7 @@ def test_board_numbers_without_decimals(app, admin):
     status = h[h.index('data-region="status"'):h.index('data-region="progress"')]
     texts = re.sub(r"<[^>]+>", " ", status) + " " + re.search(r'class="board-ahead"[^>]*>([^<]*)<', h).group(1)
     assert not re.search(r"\d,\d", texts), texts               # keine Nachkommastellen
-    assert "1 Familie hat schon zusammen 2 Stunden mehr geleistet" in h
+    assert "1 Familie hat schon zusammen 2 h mehr geleistet" in h
 
 
 def test_whole_number_format():
