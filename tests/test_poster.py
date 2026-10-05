@@ -33,7 +33,7 @@ def test_poster_pdf(app, admin):
     assert "inline" in r.headers["Content-Disposition"]
     text = _pdf_text(r.data)
     assert "Sonnenschein" in text and f"Kita-Jahr {y}/{(y + 1) % 100:02d}" in text
-    assert "Wir sind 12 Stunden hinter unserem Soll." in text      # 36 von 48 Stunden
+    assert "Wir sind 12 h hinter unserem Soll." in text      # 36 von 48 Stunden
     assert "36 von 48 geplanten Stunden" in text and "75 %" in text
     assert "Gartenaktion am Samstag" in text
     assert "keine Angaben zu einzelnen Familien" in text
@@ -48,7 +48,7 @@ def test_poster_ahead_of_plan(app, admin):
             db.session.add(WorkEntry(family_id=fid, work_date=date(y, 10, 5), hours=30, description="x", status="approved"))
         db.session.commit()
     text = _pdf_text(admin.get(f"/admin/aushang.pdf?jahr={y}").data)
-    assert "Wir sind 12 Stunden vor unserem Soll!" in text
+    assert "Wir sind 12 h vor unserem Soll!" in text
 
 
 def test_poster_one_page_per_kita(app, admin):
@@ -87,7 +87,7 @@ def test_poster_at_start_of_year():
     # erster Tag des Kita-Jahres: noch kein Soll -> kein "x von 0 geplanten Stunden"
     from app.poster import _headline, summary_subline
     d = {"soll_bisher": 0, "total": 3, "diff": 3}
-    assert _headline(d) == "Toller Start: schon 3 Stunden!" and "von 0 geplanten" not in summary_subline(d)
+    assert _headline(d) == "Toller Start: schon 3 h!" and "von 0 geplanten" not in summary_subline(d)
 
 
 def test_poster_tasks_independent_of_families_and_explicit_when_none(app, admin):
@@ -141,17 +141,17 @@ def test_poster_tasks_as_tear_off_strips(app, admin):
 
 def test_headline_wording():
     from app.poster import _headline
-    assert _headline({"soll_bisher": 10, "total": 8, "diff": -2}) == "Wir sind 2 Stunden hinter unserem Soll."
-    assert _headline({"soll_bisher": 10, "total": 11, "diff": 1}) == "Wir sind 1 Stunde vor unserem Soll!"
+    assert _headline({"soll_bisher": 10, "total": 8, "diff": -2}) == "Wir sind 2 h hinter unserem Soll."
+    assert _headline({"soll_bisher": 10, "total": 11, "diff": 1}) == "Wir sind 1 h vor unserem Soll!"
     assert _headline({"soll_bisher": 10, "total": 10, "diff": 0}) == "Wir sind genau im Soll!"
-    assert _headline({"soll_bisher": 10, "total": 7.5, "diff": -2.5}) == "Wir sind 2,5 Stunden hinter unserem Soll."
+    assert _headline({"soll_bisher": 10, "total": 7.5, "diff": -2.5}) == "Wir sind 2,5 h hinter unserem Soll."
 
 
 def test_headline_only_number_bold(app, admin):
     from app.poster import headline_parts
-    assert headline_parts("Wir sind 59 Stunden hinter unserem Soll.") == ("Wir sind ", "59", " Stunden hinter unserem Soll.")
-    assert headline_parts("Wir sind 2,5 Stunden vor unserem Soll!") == ("Wir sind ", "2,5", " Stunden vor unserem Soll!")
-    assert headline_parts("Wir sind 1.234 Stunden vor unserem Soll!")[1] == "1.234"
+    assert headline_parts("Wir sind 59 h hinter unserem Soll.") == ("Wir sind ", "59", " h hinter unserem Soll.")
+    assert headline_parts("Wir sind 2,5 h vor unserem Soll!") == ("Wir sind ", "2,5", " h vor unserem Soll!")
+    assert headline_parts("Wir sind 1.234 h vor unserem Soll!")[1] == "1.234"
     assert headline_parts("Wir sind genau im Soll!") == ("Wir sind genau im Soll!", "", "")
     # Info-Dashboard: nur die Zahl in <b>
     import re
@@ -160,7 +160,7 @@ def test_headline_only_number_bold(app, admin):
     c = app.test_client()
     c.environ_base["HTTP_X_FORWARDED_FOR"] = "10.9.0.8"
     head = re.search(r'<div class="board-headline">(.*?)</div>', c.get(link).data.decode()).group(1)
-    assert re.fullmatch(r"Wir sind <b>\d+</b> Stunden? (vor|hinter) unserem Soll[.!]|Wir sind genau im Soll!|[^<]*", head), head
+    assert re.fullmatch(r"Wir sind <b>\d+</b> h (vor|hinter) unserem Soll[.!]|Wir sind genau im Soll!|[^<]*", head), head
     # PDF: Überschrift weiterhin als zusammenhängender Text lesbar
     text = " ".join(_pdf_text(admin.get("/admin/aushang.pdf").data).split())
-    assert re.search(r"Wir sind (\d+(,\d)? Stunden? (vor|hinter) unserem Soll|genau im Soll)|Toller Start|Das Kita-Jahr", text)
+    assert re.search(r"Wir sind (\d+(,\d)? h (vor|hinter) unserem Soll|genau im Soll)|Toller Start|Das Kita-Jahr", text)

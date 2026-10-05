@@ -223,4 +223,4 @@ def test_whole_number_format():
     from app.poster import _headline, fmt_whole
     assert [fmt_whole(v) for v in (0.4, 0.5, 1.49, 2.5, 1234.6)] == ["0", "1", "1", "3", "1.235"]
     assert _headline({"soll_bisher": 10, "total": 10.4, "diff": 0.4}, fmt_whole) == "Wir sind genau im Soll!"
-    assert _headline({"soll_bisher": 10, "total": 8.4, "diff": -1.6}, fmt_whole) == "Wir sind 2 Stunden hinter unserem Soll."
+    assert _headline({"soll_bisher": 10, "total": 8.4, "diff": -1.6}, fmt_whole) == "Wir sind 2 h hinter unserem Soll."

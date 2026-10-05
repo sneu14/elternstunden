@@ -87,15 +87,13 @@ def _headline(d, fmt=fmt_h):
     if not d["soll_bisher"]:
         if not d["total"]:
             return "Das Kita-Jahr hat begonnen!"
-        t = fmt(d["total"])
-        return f"Toller Start: schon {t} {'Stunde' if t == '1' else 'Stunden'}!"
+        return f"Toller Start: schon {fmt(d['total'])} h!"
     h = fmt(abs(d["diff"]))
-    std = "Stunde" if h == "1" else "Stunden"
     if h == "0":  # nach der Rundung kein Unterschied
         return "Wir sind genau im Soll!"
     if d["diff"] > 0:
-        return f"Wir sind {h} {std} vor unserem Soll!"
-    return f"Wir sind {h} {std} hinter unserem Soll."
+        return f"Wir sind {h} h vor unserem Soll!"
+    return f"Wir sind {h} h hinter unserem Soll."
 
 
 def headline_parts(text):
