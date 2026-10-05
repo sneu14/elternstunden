@@ -48,6 +48,7 @@ class Config:
     SQLALCHEMY_DATABASE_URI = _database_url()
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
     MAX_CONTENT_LENGTH = 2 * 1024 * 1024  # Uploads (Logo) max. 2 MB
+    BACKUP_MAX_BYTES = 50 * 1024 * 1024   # Datensicherung (JSON) einspielen: max. 50 MB
 
     # Öffentliche Basis-URL (für QR-Codes und Links in E-Mails) – normalerweise aus DOMAIN abgeleitet
     PUBLIC_BASE_URL = _public_base_url()

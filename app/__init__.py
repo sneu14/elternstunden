@@ -91,6 +91,15 @@ def create_app(config=Config):
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     db.init_app(app)
+
+    @app.before_request
+    def _backup_upload_limit():
+        # Datensicherung einspielen: größere Dateien als das allgemeine Upload-Limit erlauben. Muss vor dem
+        # CSRF-Schutz laufen, der das Formular schon vor der Route einliest – daher vor csrf.init_app registriert.
+        from flask import request as _rq
+        if _rq.path == "/admin/sicherung/import":
+            _rq.max_content_length = app.config["BACKUP_MAX_BYTES"]
+
     csrf.init_app(app)
 
     app.jinja_env.filters["hours"] = fmt_hours
@@ -123,6 +132,7 @@ def create_app(config=Config):
     from .admin import bp as admin_bp
     from . import admin_tasks  # noqa: F401 – registriert die Tätigkeiten-Routen am Admin-Blueprint
     from . import admin_fixed  # noqa: F401 – feste Tätigkeiten
+    from . import admin_backup  # noqa: F401 – Datensicherung (JSON)
     from .family import bp as family_bp
     app.register_blueprint(admin_bp)
     app.register_blueprint(family_bp)

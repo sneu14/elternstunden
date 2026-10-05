@@ -45,6 +45,15 @@ Dauerhafte Aufgaben mit **festem Stundensatz pro Monat** (z. B. Hausmeisterdiens
 * **Änderungen** (Stunden, Zuordnung entfernen, Tätigkeit löschen) wirken nur auf künftige Monate; gebuchte Einträge bleiben erhalten und lassen sich bei der Familie bearbeiten oder löschen. Ein gelöschter Monat wird nicht erneut gebucht.
 * Familienansicht, Eltern-App und Datenblatt zeigen die zugeordneten festen Tätigkeiten.
 
+### Datensicherung (JSON)
+
+Unter **Einstellungen → Datensicherung** lassen sich **alle Daten** als JSON-Datei herunterladen und wieder einspielen: Familien (inkl. QR-Zugängen), Einträge, Überträge und Jahresabschlüsse, Tätigkeiten, feste Tätigkeiten, Gruppen, Kita-Jahre, Einstellungen, Logo, Mail-Protokoll und Benutzer (mit Passwort-Hashes). Nicht gesichert werden nur kurzlebige Daten (Rate-Limit-Zähler, unfertige CSV-Importe).
+
+* **Einspielen ersetzt den gesamten Datenbestand** – nach Eingabe von „WIEDERHERSTELLEN“. Es läuft in einer Transaktion: Schlägt etwas fehl (ungültige Datei, falsches Format, fehlerhafter Wert), bleibt alles unverändert. Danach gelten die Benutzer und Passwörter aus der Sicherung.
+* Export und Import lesen den Aufbau aus dem Datenmodell; Sicherungen älterer Programmversionen lassen sich einspielen (fehlende Spalten erhalten ihren Standardwert), Sicherungen neuerer Versionen werden abgelehnt.
+* Die Datei enthält personenbezogene Daten und Passwort-Hashes – sicher aufbewahren. Größe bis 50 MB (`BACKUP_MAX_BYTES`).
+* Für eine vollständige Sicherung des Servers (inkl. Geheimnissen) bleibt zusätzlich `docker compose exec db pg_dump …` sinnvoll.
+
 ### PDF-Ausgaben
 
 * **Aushang für alle Eltern** (Übersicht → „PDF-Aushang“): eine A4-Seite mit dem Stand der ganzen Kita – vor oder hinter dem Plan, Kennzahlen, Fortschritt zum Jahresziel, Verlauf und eine anonyme Verteilung der Familien nach Ampel. Optional mit eigenem Hinweistext (z. B. nächste Aktion) und – standardmäßig – mit den offenen Tätigkeiten als **Abreißzettel** im Querformat (sechs pro Seite): jede Tätigkeit ist ein senkrecht nach unten hängender Streifen mit QR-Code; an den gestrichelten Linien von unten (mit Schere) bis zur gepunkteten Linie einschneiden, dann kann man sich die Tätigkeit abreißen und mitnehmen. Die Kopfleiste mit der Anleitung bleibt am Aushang. Jeder Streifen trägt den Hinweis, den QR-Code noch am selben Tag zu scannen – nicht übernommene Aufgaben werden am nächsten Tag wieder ausgehängt. Der Aushang enthält **keine Angaben zu einzelnen Familien**.

@@ -96,6 +96,26 @@
     <p style="margin-bottom:0"><button name="action" value="schedule">Speichern</button></p>
   </form>
 
+  <div class="card" id="sicherung">
+    <h2>Datensicherung</h2>
+    <p class="small muted">Alle Daten als JSON-Datei: Familien, Einträge, Überträge, Tätigkeiten, feste Tätigkeiten, Gruppen,
+      Einstellungen, Logo, Mail-Protokoll und Benutzer. Die QR-Zugänge der Familien bleiben beim Wiederherstellen gültig.</p>
+    <p class="small" style="color:var(--red)">Die Datei enthält personenbezogene Daten und die Passwort-Hashes der Benutzer –
+      bitte sicher aufbewahren und nicht weitergeben.</p>
+    <p><a class="btn sec" href="{{ url_for('admin.backup_export') }}">Sicherung herunterladen</a></p>
+    <form method="post" action="{{ url_for('admin.backup_import') }}" enctype="multipart/form-data"
+          onsubmit="return confirm('Alle vorhandenen Daten werden durch die Sicherung ersetzt. Fortfahren?')">
+      {{ m.csrf() }}
+      <label for="backup-file">Sicherung einspielen (ersetzt <b>alle</b> vorhandenen Daten)</label>
+      <input id="backup-file" type="file" name="file" accept=".json,application/json" required>
+      <label for="backup-confirm">Zur Bestätigung <b>WIEDERHERSTELLEN</b> eintippen</label>
+      <input id="backup-confirm" type="text" name="confirm" autocomplete="off" required pattern="WIEDERHERSTELLEN">
+      <p class="small muted">Das Einspielen läuft in einem Schritt: Schlägt etwas fehl, bleibt alles unverändert.
+        Danach gelten die Benutzer und Passwörter aus der Sicherung.</p>
+      <p style="margin-bottom:0"><button class="danger">Sicherung einspielen</button></p>
+    </form>
+  </div>
+
   <div class="card" id="logo">
     <h2>Logo</h2>
     <p class="small muted">Wird im Admin, in der Eltern-App, auf den QR-Karten, auf der Anmeldeseite und in der Monats-Mail angezeigt.
