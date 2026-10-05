@@ -79,18 +79,19 @@ def test_series_split_hours_of_families_above_soll(app, admin):
     assert json.loads(re.search(r"const S = (\{.*?\});", h).group(1))["ahead_total"] == s["ahead_total"]
 
 
-def test_surplus_goes_to_latest_months():
+def test_surplus_goes_to_latest_months(app):
     """Überschuss wird den zuletzt geleisteten Stunden zugerechnet."""
     from types import SimpleNamespace
 
     from app.calc import FamilyStatus, Period, monthly_series
     p = Period(2026, date(2026, 8, 1), date(2027, 8, 1))
-    fam = SimpleNamespace(yearly_hours=24, entry_date=None, exit_date=None)
+    fam = SimpleNamespace(id=999, yearly_hours=24, entry_date=None, exit_date=None)
     s = FamilyStatus(family=fam, period=p, yearly_target=24, target_to_date=0, done=0, pending=0,
                      monthly={"2026-08": 5.0, "2026-09": 3.0})
     s.target_to_date = 4.0             # Soll bis heute 4 h, geleistet 8 h -> 4 h darüber
     s.done = 8.0
-    out = monthly_series([s], ref=date(2026, 9, 30), net=True)
+    with app.app_context():
+        out = monthly_series([s], ref=date(2026, 9, 30), net=True)
     assert out["ist_ahead"][:2] == [1.0, 3.0]          # September ganz, August 1 h
     assert out["ahead_total"] == 4.0
 
@@ -108,15 +109,16 @@ def test_poster_draws_green_band_over_several_months(app, admin):
     assert "davon über dem Soll" in text
 
 
-def test_forecast_for_hours_without_surplus():
+def test_forecast_for_hours_without_surplus(app):
     from types import SimpleNamespace
 
     from app.calc import FamilyStatus, Period, monthly_series
     p = Period(2026, date(2026, 8, 1), date(2027, 8, 1))
-    fam = SimpleNamespace(yearly_hours=24, entry_date=None, exit_date=None)
+    fam = SimpleNamespace(id=999, yearly_hours=24, entry_date=None, exit_date=None)
     s = FamilyStatus(family=fam, period=p, yearly_target=24, target_to_date=4.0, done=8.0, pending=0,
                      monthly={"2026-08": 5.0, "2026-09": 3.0})
-    out = monthly_series([s], ref=date(2026, 9, 30), net=True)
+    with app.app_context():
+        out = monthly_series([s], ref=date(2026, 9, 30), net=True)
     i = out["current"]
     assert out["proj_base"][i] == out["ist_base_cum"][i] == 4.0              # startet an der Untergrenze
     assert out["proj_base"][-1] == round(4.0 / 61 * 365, 2)                 # gleiches Tempo bis Jahresende

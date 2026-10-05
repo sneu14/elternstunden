@@ -169,27 +169,36 @@ Chart.defaults.plugins.legend.labels.boxWidth = 12;
 const fmt = v => (v ?? 0).toLocaleString('de-DE', {maximumFractionDigits: 2});
 const tip = {callbacks: {label: c => `${c.dataset.label}: ${fmt(c.parsed.y ?? c.parsed)} h`}};
 
-new Chart(document.getElementById('cum'), {
-  type: 'line',
-  data: {labels: S.labels, datasets: [
-    {label: 'Soll (kumuliert)', data: S.soll_cum, borderColor: SOLL, borderDash: [6, 4], pointRadius: 0, tension: 0},
-    {label: 'Ist (kumuliert)', data: S.ist_cum,
-     borderColor: COL.primary, backgroundColor: COL.primary + '1f', fill: true, tension: .2},
-    // grünes Band oben: von "geleistet ohne Stunden über dem Soll" (unsichtbare Hilfslinie) bis zur Ist-Linie
-    ...(S.ahead_total ? [{label: 'davon Stunden über dem Soll', data: S.ist_cum, ahead: true, borderWidth: 0, pointRadius: 0,
-                          backgroundColor: COL.green + '66', fill: '+1', tension: .2},
-                         {label: '', data: S.ist_base_cum, borderWidth: 0, pointRadius: 0, fill: false, tension: .2}] : []),
-    ...(S.forecast !== null ? [{label: 'Hochrechnung', data: S.proj, borderColor: COL.primary, borderDash: [3, 3],
-                                pointRadius: 0, borderWidth: 2, tension: 0}] : []),
-    ...(S.forecast !== null && S.ahead_total ? [{label: 'Hochrechnung ohne Stunden über dem Soll', data: S.proj_base,
-                                borderColor: COL.primary + '80', borderDash: [3, 3], pointRadius: 0, borderWidth: 2, tension: 0}] : [])
-  ]},
-  options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
-            plugins: {legend: {labels: {filter: item => item.text}},   // Hilfslinie ohne Legende
-                      tooltip: {filter: c => c.dataset.label, callbacks: {label: c => `${c.dataset.label}: ${
-                        fmt(c.dataset.ahead ? S.ist_ahead_cum[c.dataIndex] : c.parsed.y)} h`}}},
-            scales: {y: {beginAtZero: true, title: {display: true, text: 'Stunden'}}}}
-});
+// Kumulierter Verlauf mit Tageswerten; die x-Achse ist nur an den Monatsanfängen beschriftet
+const D = S.daily;
+if (D) {
+  const tickAt = Object.fromEntries(D.ticks);
+  const today = i => i === D.today ? 4 : 0;   // Punkt nur beim heutigen Stand
+  new Chart(document.getElementById('cum'), {
+    type: 'line',
+    data: {labels: D.labels, datasets: [
+      {label: 'Soll (kumuliert)', data: D.soll, borderColor: SOLL, borderDash: [6, 4], pointRadius: 0, borderWidth: 2},
+      {label: 'Ist (kumuliert)', data: D.ist, borderColor: COL.primary, backgroundColor: COL.primary + '1f', fill: true,
+       pointRadius: c => today(c.dataIndex), borderWidth: 2.5},
+      // grünes Band oben: von "geleistet ohne Stunden über dem Soll" (unsichtbare Hilfslinie) bis zur Ist-Linie
+      ...(S.ahead_total ? [{label: 'davon Stunden über dem Soll', data: D.ist, ahead: true, borderWidth: 0, pointRadius: 0,
+                            backgroundColor: COL.green + '66', fill: '+1'},
+                           {label: '', data: D.base, borderWidth: 0, pointRadius: 0, fill: false}] : []),
+      ...(S.forecast !== null ? [{label: 'Hochrechnung', data: D.proj, spanGaps: true, borderColor: COL.primary,
+                                  borderDash: [3, 3], pointRadius: 0, borderWidth: 2}] : []),
+      ...(S.forecast !== null && S.ahead_total ? [{label: 'Hochrechnung ohne Stunden über dem Soll', data: D.proj_base,
+                                  spanGaps: true, borderColor: COL.primary + '80', borderDash: [3, 3], pointRadius: 0, borderWidth: 2}] : [])
+    ]},
+    options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
+              plugins: {legend: {labels: {filter: item => item.text}},   // Hilfslinie ohne Legende
+                        tooltip: {filter: c => c.dataset.label && c.parsed.y !== null && !c.dataset.spanGaps,
+                                  callbacks: {label: c => `${c.dataset.label}: ${fmt(c.dataset.ahead
+                                    ? D.ist[c.dataIndex] - D.base[c.dataIndex] : c.parsed.y)} h`}}},
+              scales: {x: {ticks: {autoSkip: false,
+                             callback: (v, i) => tickAt[i] ?? null}},   // null: weder Beschriftung noch Gitterlinie
+                       y: {beginAtZero: true, title: {display: true, text: 'Stunden'}}}}
+  });
+}
 new Chart(document.getElementById('monthly'), {
   type: 'bar',
   data: {labels: S.labels, datasets: [

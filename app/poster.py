@@ -120,19 +120,20 @@ def _chart(d, width, height):
     dr = Drawing(width, height)
     lp = LinePlot()
     lp.x, lp.y, lp.width, lp.height = 34, 34, width - 44, height - 60
-    soll = [(i, v) for i, v in enumerate(s["soll_cum"])]
-    ist = [(i, v) for i, v in enumerate(s["ist_cum"]) if v is not None]
-    proj = [(i, v) for i, v in enumerate(s["proj"]) if v is not None]
+    # Tageswerte (x = Tag im Kita-Jahr), Achse nur an den Monatsanfängen beschriftet
+    dd = s["daily"]
+    pts = lambda key: [(i, v) for i, v in enumerate(dd[key]) if v is not None]  # noqa: E731
+    soll, ist, proj = pts("soll"), pts("ist"), pts("proj")
     # grünes Band über dem blauen Bereich: Fläche unter "geleistet" grün, darüber (in Zeichenreihenfolge)
     # die Fläche unter "geleistet ohne Stunden über dem Soll" hellblau – sichtbar bleibt oben ein grünes Band
-    base = [(i, v) for i, v in enumerate(s["ist_base_cum"]) if v is not None] if s.get("ahead_total") else []
+    base = pts("base") if s.get("ahead_total") else []
     # ReportLab schließt Füllflächen am rechten Achsenende – daher reine Flächen-Reihen (ohne Linie), die am
-    # letzten Monat senkrecht auf die Achse fallen
+    # heutigen Tag senkrecht auf die Achse fallen
     fills = [ist + [(ist[-1][0], 0)], base + [(base[-1][0], 0)]] if base and len(ist) > 1 else []
-    # Reihenfolge: Plan, Flächen grün/hellblau (optional), geleistet, Hochrechnung (optional)
-    proj_base = [(i, v) for i, v in enumerate(s.get("proj_base") or []) if v is not None] if base else []
+    proj_base = pts("proj_base") if base else []
+    # Reihenfolge: Plan, Flächen grün/hellblau (optional), geleistet, Hochrechnungen (optional), Punkt "heute"
     lp.data = ([soll] + fills + [ist or [(0, 0)]] + ([proj] if len(proj) > 1 else [])
-               + ([proj_base] if len(proj) > 1 and len(proj_base) > 1 else []))
+               + ([proj_base] if len(proj) > 1 and len(proj_base) > 1 else []) + ([ist[-1:]] if ist else []))
     i_ist = 1 + len(fills)
     i_proj = i_ist + 1
     lp.lines[0].strokeColor = HexColor("#8a96a3")
@@ -140,11 +141,15 @@ def _chart(d, width, height):
     lp.lines[0].strokeWidth = 1.5
     lp.lines[i_ist].strokeColor = HexColor(col["primary"])
     lp.lines[i_ist].strokeWidth = 3
-    lp.lines[i_ist].symbol = makeMarker("FilledCircle", size=4, fillColor=HexColor(col["primary"]),
-                                        strokeColor=HexColor(col["primary"]))  # sichtbar auch bei nur einem Monat
-    lp.xValueAxis.valueMin, lp.xValueAxis.valueMax = 0, max(len(s["labels"]) - 1, 1)
-    lp.xValueAxis.valueSteps = list(range(len(s["labels"])))
-    lp.xValueAxis.labelTextFormat = lambda v: s["labels"][int(v)] if 0 <= int(v) < len(s["labels"]) else ""
+    if ist:  # Punkt beim heutigen Stand (sichtbar auch, solange es nur einen Tag gibt)
+        i_dot = len(lp.data) - 1
+        lp.lines[i_dot].strokeColor = None
+        lp.lines[i_dot].symbol = makeMarker("FilledCircle", size=4, fillColor=HexColor(col["primary"]),
+                                            strokeColor=HexColor(col["primary"]))
+    ticks = dict(dd["ticks"])
+    lp.xValueAxis.valueMin, lp.xValueAxis.valueMax = 0, len(dd["soll"]) - 1
+    lp.xValueAxis.valueSteps = sorted(ticks)
+    lp.xValueAxis.labelTextFormat = lambda v: ticks.get(int(round(v)), "")
     lp.xValueAxis.labels.fontSize = 7
     lp.xValueAxis.labels.fontName = "Helvetica"
     lp.yValueAxis.labels.fontName = "Helvetica"
@@ -160,7 +165,7 @@ def _chart(d, width, height):
         lp.lines[i_proj].strokeColor = HexColor(col["primary"])
         lp.lines[i_proj].strokeDashArray = [2, 2]
         lp.lines[i_proj].strokeWidth = 1.5
-    has_proj_base = len(lp.data) > i_proj + 1
+    has_proj_base = len(proj) > 1 and len(proj_base) > 1
     if has_proj_base:  # Hochrechnung der Stunden ohne Überschuss (Untergrenze des grünen Bandes)
         lp.lines[i_proj + 1].strokeColor = _tint(col["primary"], 0.45)
         lp.lines[i_proj + 1].strokeDashArray = [2, 2]

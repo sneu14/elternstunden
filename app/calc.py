@@ -426,6 +426,8 @@ def monthly_series(statuses, ref=None, net=False):
            "ahead_share": round(100 * ca / (ci - carry_total)) if ci - carry_total > 0 else 0}
     if net and statuses and current is not None:
         _forecast(out, statuses[0].period, ref, cs)
+    if net and statuses:
+        _daily(out, statuses, ref, net)
     return out
 
 
@@ -454,6 +456,83 @@ def _forecast(out, period, ref, soll_total):
     total_days = (period.end - period.start).days
     out["forecast"] = round(rate * total_days, 2)
     out["forecast_pct"] = round(100 * out["forecast"] / soll_total) if soll_total else None
+
+
+def _hours_by_family_day(family_ids, start, end):
+    """Freigegebene Stunden je Familie und Tag: {family_id: {Tag-Index ab start: Stunden}}."""
+    if not family_ids:
+        return {}
+    rows = (db.session.query(WorkEntry.family_id, WorkEntry.work_date, func.sum(WorkEntry.hours))
+            .filter(WorkEntry.family_id.in_(family_ids), WorkEntry.status == WorkEntry.APPROVED,
+                    WorkEntry.work_date >= start, WorkEntry.work_date < end)
+            .group_by(WorkEntry.family_id, WorkEntry.work_date).all())
+    out = {}
+    for fid, d, h in rows:
+        out.setdefault(fid, {})[(d - start).days] = float(h or 0)
+    return out
+
+
+def _daily(out, statuses, ref, net):
+    """Tageswerte für den kumulierten Verlauf (Achse trotzdem nur mit Monaten beschriftet): Index i = Tag
+    start+i. Soll = Soll der Tage davor (bei heute also genau "Soll bis heute"), Ist = Einträge bis
+    einschließlich Tag i. Grünes Band, Untergrenze und Hochrechnungen wie in der Monatsreihe."""
+    p = statuses[0].period
+    start, n = p.start, (p.end - p.start).days
+    soll_inc = [0.0] * n
+    for s in statuses:
+        per_day = s.family.yearly_hours / (n or 365) * (s.net_factor if net else 1)
+        span = member_span(s.family, s.period)
+        if span:
+            for d in range(max(0, (span[0] - start).days), min(n, (span[1] - start).days)):
+                soll_inc[d] += per_day
+    soll_d, acc = [0.0], 0.0
+    for v in soll_inc:
+        acc += v
+        soll_d.append(round(acc, 2))
+
+    t = min((ref - start).days, n - 1)  # letzter Tag mit Ist-Werten (heute bzw. letzter Tag des Jahres)
+    days = _hours_by_family_day([s.family.id for s in statuses], start, p.end)
+    hours_day, ahead_day = [0.0] * n, [0.0] * n
+    ahead0 = 0.0
+    for s in statuses:
+        fam_days = days.get(s.family.id, {})
+        for d, h in fam_days.items():
+            hours_day[d] += h
+        # Überschuss den zuletzt geleisteten Stunden zurechnen (wie in der Monatsreihe)
+        surplus = max(0.0, round(s.done - s.net_target_to_date, 2) if net else s.diff)
+        for d in sorted(fam_days, reverse=True):
+            if surplus <= 0:
+                break
+            part = min(surplus, fam_days[d])
+            ahead_day[d] += part
+            surplus -= part
+        ahead0 += min(surplus, s.archived)
+    base0 = sum(s.archived for s in statuses) + (0 if net else sum(s.carry_in for s in statuses))
+    ist_d, base_d = [None] * (n + 1), [None] * (n + 1)
+    ci, ca = base0, ahead0
+    for i in range(0, t + 1):
+        ci += hours_day[i]
+        ca += ahead_day[i]
+        ist_d[i] = round(ci, 2)
+        base_d[i] = round(ci - ca, 2)
+
+    proj_d, proj_base_d = [None] * (n + 1), [None] * (n + 1)
+    if out.get("forecast") is not None and t >= 0:
+        proj_d[t], proj_d[n] = ist_d[t], out["proj"][-1]
+        if out.get("ahead_total"):
+            proj_base_d[t], proj_base_d[n] = base_d[t], out["proj_base"][-1]
+
+    ticks, m = [], date(start.year, start.month, 1)
+    while m < p.end:
+        if m >= start or not ticks:
+            ticks.append([max(0, (m - start).days), f"{MONTH_NAMES[m.month - 1]} {m.strftime('%y')}"])
+        m = add_months(m, 1)
+    out["daily"] = {
+        "labels": [(start + timedelta(days=i)).strftime("%d.%m.%y") for i in range(n + 1)],
+        "ticks": ticks, "today": t if t >= 0 else None,
+        "soll": soll_d, "ist": ist_d, "base": base_d if out.get("ahead_total") else [None] * (n + 1),
+        "proj": proj_d, "proj_base": proj_base_d,
+    }
 
 
 def families_for_year(kita_id=None, start_year=None, include_inactive=False, tag_id=None):

@@ -123,32 +123,52 @@
   setInterval(() => { clock.textContent = hhmm(new Date()); }, 10000);
 
   // ---- Diagramm
-  let chart = null;
+  let chart = null, tickAt = {}, todayIdx = null;
   const COL = {{ col|tojson }};
   if (DATA.families && window.Chart) {
     const S = DATA.series;
     Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
     Chart.defaults.font.size = tv ? Math.round(window.innerHeight / 75) : 12;
+    // Verlauf mit Tageswerten; x-Achse nur an den Monatsanfängen beschriftet
     chart = new Chart(document.getElementById('cum'), {
       type: 'line',
-      data: {labels: S.labels, datasets: [
-        {label: 'Plan (kumuliert)', data: S.soll_cum, borderColor: COL.text + '80', borderDash: [8, 5], pointRadius: 0, borderWidth: 2},
-        {label: 'geleistet (kumuliert)', data: S.ist_cum, borderColor: COL.primary, backgroundColor: COL.primary + '1f',
-         fill: true, tension: .2, pointRadius: 4, borderWidth: 4},
-        {label: 'Hochrechnung', data: S.proj, borderColor: COL.primary, borderDash: [4, 4], pointRadius: 0, borderWidth: 2.5,
-         hidden: S.forecast === null},
+      data: {labels: [], datasets: [
+        {label: 'Plan (kumuliert)', borderColor: COL.text + '80', borderDash: [8, 5], pointRadius: 0, borderWidth: 2},
+        {label: 'geleistet (kumuliert)', borderColor: COL.primary, backgroundColor: COL.primary + '1f', fill: true,
+         pointRadius: c => c.dataIndex === todayIdx ? 6 : 0, borderWidth: 4},
+        {label: 'Hochrechnung', spanGaps: true, borderColor: COL.primary, borderDash: [4, 4], pointRadius: 0, borderWidth: 2.5},
         // grünes Band oben: von "geleistet ohne Stunden über dem Soll" (Hilfslinie) bis zur geleistet-Linie
-        {label: 'davon über dem Soll', data: S.ist_cum, backgroundColor: COL.green + '66', fill: '+1', tension: .2,
-         pointRadius: 0, borderWidth: 0, hidden: !S.ahead_total},
-        {label: '', data: S.ist_base_cum, fill: false, tension: .2, pointRadius: 0, borderWidth: 0, hidden: !S.ahead_total},
-        {label: 'Hochrechnung ohne Stunden über dem Soll', data: S.proj_base, borderColor: COL.primary + '80', borderDash: [4, 4],
-         pointRadius: 0, borderWidth: 2.5, hidden: S.forecast === null || !S.ahead_total}
+        {label: 'davon über dem Soll', backgroundColor: COL.green + '66', fill: '+1', pointRadius: 0, borderWidth: 0},
+        {label: '', fill: false, pointRadius: 0, borderWidth: 0},
+        {label: 'Hochrechnung ohne Stunden über dem Soll', spanGaps: true, borderColor: COL.primary + '80', borderDash: [4, 4],
+         pointRadius: 0, borderWidth: 2.5}
       ]},
       options: {maintainAspectRatio: false, animation: false,
                 // ausgeblendete Reihen (keine Hochrechnung / niemand über dem Soll) und die Hilfslinie nicht in der Legende
-                plugins: {legend: {labels: {boxWidth: 18, filter: (item, data) => item.text && !data.datasets[item.datasetIndex].hidden}}},
-                scales: {y: {beginAtZero: true, title: {display: true, text: 'Stunden'}}}}
+                plugins: {legend: {labels: {boxWidth: 18, filter: (item, data) => item.text && !data.datasets[item.datasetIndex].hidden}},
+                          tooltip: {enabled: false}},
+                scales: {x: {ticks: {autoSkip: false, maxRotation: 0, callback: (v, i) => tickAt[i] ?? null}},
+                         y: {beginAtZero: true, title: {display: true, text: 'Stunden'}}}}
     });
+    setSeries(S);
+  }
+
+  // Daten in das Verlaufsdiagramm übernehmen (beim Start und bei jeder Aktualisierung)
+  function setSeries(S) {
+    const D = S.daily, ds = chart.data.datasets;
+    tickAt = Object.fromEntries(D.ticks);
+    todayIdx = D.today;
+    chart.data.labels = D.labels;
+    ds[0].data = D.soll;
+    ds[1].data = D.ist;
+    ds[2].data = D.proj;
+    ds[2].hidden = S.forecast === null;
+    ds[3].data = D.ist;
+    ds[4].data = D.base;
+    ds[3].hidden = ds[4].hidden = !S.ahead_total;
+    ds[5].data = D.proj_base;
+    ds[5].hidden = S.forecast === null || !S.ahead_total;
+    chart.update('none');
   }
 
   // ---- Tätigkeiten: seitenweise anzeigen (Bildschirm), am Handy scrollen
@@ -193,17 +213,7 @@
       if (nu && nu.outerHTML !== el.outerHTML) el.replaceWith(document.importNode(nu, true));
     });
     if (chart && nd.series) {
-      chart.data.labels = nd.series.labels;
-      chart.data.datasets[0].data = nd.series.soll_cum;
-      chart.data.datasets[1].data = nd.series.ist_cum;
-      chart.data.datasets[2].data = nd.series.proj;
-      chart.data.datasets[2].hidden = nd.series.forecast === null;
-      chart.data.datasets[3].data = nd.series.ist_cum;
-      chart.data.datasets[4].data = nd.series.ist_base_cum;
-      chart.data.datasets[3].hidden = chart.data.datasets[4].hidden = !nd.series.ahead_total;
-      chart.data.datasets[5].data = nd.series.proj_base;
-      chart.data.datasets[5].hidden = nd.series.forecast === null || !nd.series.ahead_total;
-      chart.update('none');
+      setSeries(nd.series);
     }
     mergeTasks(doc);
   }

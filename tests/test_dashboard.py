@@ -170,3 +170,26 @@ def test_forecast_extrapolates_to_year_end(app, admin):
     series = json.loads(re.search(r"const S = (\{.*?\});", h).group(1))
     if series["forecast_pct"] is not None:
         assert f'{series["forecast_pct"]} %</div>' in h and "des Jahressolls bis Jahresende erreichbar" in h
+
+
+def test_daily_cumulative_curve_without_kink(app):
+    """Verlauf mit Tageswerten: Soll steigt gleichmäßig (kein Knick im laufenden Monat), Stand heute passt zu
+    den Kennzahlen, die Achse wird nur an Monatsanfängen beschriftet."""
+    from app.calc import families_for_year, monthly_series, period_for
+    with app.app_context():
+        k = db.session.get(Kita, 1)
+        p = period_for(k)
+        db.session.add(WorkEntry(family_id=1, work_date=date.today(), hours=3, description="x", status="approved"))
+        db.session.commit()
+        statuses = families_for_year(1)
+        d = monthly_series(statuses, net=True)["daily"]
+    n = (p.end - p.start).days
+    assert len(d["soll"]) == len(d["labels"]) == n + 1 and d["soll"][0] == 0
+    steps = {round(b - a, 2) for a, b in zip(d["soll"], d["soll"][1:])}
+    assert max(steps) - min(steps) <= 0.011                       # gleichmäßige Tagesschritte (nur Rundung)
+    t = d["today"]
+    assert t == (date.today() - p.start).days
+    assert abs(d["soll"][t] - sum(s.net_target_to_date for s in statuses)) < 0.05   # = Soll bis heute
+    assert d["ist"][t] == sum(s.done for s in statuses) and d["ist"][t + 1:] == [None] * (n - t)
+    assert d["ticks"][0] == [0, d["ticks"][0][1]] and all(
+        date.fromordinal(p.start.toordinal() + i).day == 1 for i, _ in d["ticks"][1:])
