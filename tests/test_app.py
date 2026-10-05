@@ -184,5 +184,10 @@ def test_family_print_matches_status_mail(app, admin):
     admin.post("/admin/familien/1/mail")
     mail = FakeSMTP.sent[-1].get_body(("html",)).get_content()
     import re
-    strip = lambda s: re.sub(r"<style>.*?</style>|<div class=\"print-bar\".*?</div>", "", s, flags=re.S).strip()  # noqa: E731
-    assert strip(page) == mail.strip()                                  # gleicher Inhalt wie die Mail
+    # auf Papier: QR-Code statt Link-Button, sonst gleicher Inhalt wie die Mail
+    assert '<span class="print-qr"' in page and "<svg" in page and "QR-Code mit der Handy-Kamera scannen" in page
+    assert "/app/login/" not in page and "Der QR-Code oben ist Ihr persönlicher Zugang" in page
+    assert "/app/login/" in mail and 'class="print-qr"' not in mail
+    noise = re.compile(r'<style>.*?</style>|<div class="print-bar".*?</div>|<p[^>]*>(?:(?!</p>).)*(?:print-qr|QR-Code mit der|Stunden eintragen)(?:(?!</p>).)*</p>|Der (?:QR-Code|Link) oben ist[^.]*[.]', re.S)
+    norm = lambda s: " ".join(noise.sub("", s).split())  # noqa: E731
+    assert norm(page) == norm(mail)                                      # übriger Inhalt identisch

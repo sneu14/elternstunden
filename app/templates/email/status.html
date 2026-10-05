@@ -59,7 +59,10 @@
     </table>
     {% endif %}
 
-    {% if app_url %}
+    {% if app_url and print_qr %}{# Ausdruck ("Stand drucken"): QR-Code statt Link #}
+    <p style="margin:20px 0 4px" align="center"><span class="print-qr" style="display:inline-block;width:150px;height:150px">{{ print_qr }}</span></p>
+    <p style="margin:0 0 8px;font-size:13px" align="center">QR-Code mit der Handy-Kamera scannen:<br><b>Stunden eintragen &amp; Stand ansehen</b></p>
+    {% elif app_url %}
     <p style="margin:24px 0 8px" align="center">
       <a href="{{ app_url }}" style="display:inline-block;background:{{ c.primary }};color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold">Stunden eintragen &amp; Stand ansehen</a>
     </p>
@@ -68,7 +71,7 @@
   </td></tr>
   <tr><td style="padding:12px 22px;background:#f7f9fb;font-size:11px;color:#6b7785">
     Diese Nachricht wurde automatisch erstellt.{% if f.kita.contact_email %} Fragen bitte an <a href="mailto:{{ f.kita.contact_email }}">{{ f.kita.contact_email }}</a>.{% endif %}
-    {% if app_url %}Der Link oben ist Ihr persönlicher Zugang – bitte nicht weiterleiten.{% endif %}
+    {% if app_url %}{{ 'Der QR-Code oben ist Ihr persönlicher Zugang – bitte nicht weitergeben.' if print_qr else 'Der Link oben ist Ihr persönlicher Zugang – bitte nicht weiterleiten.' }}{% endif %}
     <a href="{{ privacy_url }}" style="color:#6b7785">Datenschutzhinweise</a>
   </td></tr>
 </table>

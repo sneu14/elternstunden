@@ -82,7 +82,8 @@ def mail_logo():
     return asset if asset and asset.mimetype in MAIL_LOGO_TYPES else None
 
 
-def render_status_mail(status, ref=None, logo_src=None):
+def render_status_mail(status, ref=None, logo_src=None, print_qr=None):
+    """Betreff, Text- und HTML-Version der Status-Mail. print_qr: QR-Code (SVG) für den Ausdruck statt Link."""
     ref = ref or date.today()
     f = status.family
     entries = (WorkEntry.query
@@ -96,6 +97,7 @@ def render_status_mail(status, ref=None, logo_src=None):
         # ohne App-Link: Mail nur zur Information (Einstellung auf der E-Mail-Seite)
         app_url=f"{current_app.config['PUBLIC_BASE_URL']}/app/login/{f.token}" if mail_app_link() else None,
         privacy_url=f"{current_app.config['PUBLIC_BASE_URL']}/datenschutz",
+        print_qr=print_qr,
     )
     subject = f"Elternstunden {f.kita.name}: Ihr Stand zum {ref.strftime('%d.%m.%Y')}"
     return subject, render_template("email/status.txt", **ctx), render_template("email/status.html", **ctx)

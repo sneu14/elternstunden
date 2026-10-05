@@ -539,17 +539,19 @@ def qr_print():
 @bp.get("/familien/<int:fid>/stand-drucken")
 @login_required
 def family_print(fid):
-    """Aktuellen Stand drucken – Inhalt identisch mit der Status-Mail (gleiche Vorlage), dazu eine
-    Druckleiste, die im Ausdruck nicht erscheint."""
+    """Aktuellen Stand drucken – Inhalt wie die Status-Mail (gleiche Vorlage), statt des Links der persönliche
+    QR-Code; dazu eine Druckleiste, die im Ausdruck nicht erscheint."""
     import re as _re
 
     from markupsafe import escape
     f = db.get_or_404(Family, fid)
     from .mailer import mail_logo
-    _subject, _text, html = render_status_mail(compute_status(f), logo_src=logo_url() if mail_logo() else None)
+    _subject, _text, html = render_status_mail(compute_status(f), logo_src=logo_url() if mail_logo() else None,
+                                               print_qr=qr_inline(f))  # auf Papier: QR-Code statt Link
     back = url_for("admin.family", fid=f.id)
     bar = ('<style>@media print{.print-bar{display:none!important}} '
-           '*{-webkit-print-color-adjust:exact;print-color-adjust:exact} @page{size:A4;margin:12mm}</style>'
+           '*{-webkit-print-color-adjust:exact;print-color-adjust:exact} @page{size:A4;margin:12mm} '
+           '.print-qr svg{width:100%;height:100%;display:block}</style>'
            '<div class="print-bar" style="font-family:Arial,sans-serif;text-align:center;padding:12px;'
            'background:#fff;border-bottom:1px solid #ddd">'
            '<button onclick="window.print()" style="font-size:15px;padding:8px 18px;cursor:pointer">Drucken</button> '
