@@ -10,7 +10,7 @@ from flask import Blueprint, current_app, jsonify, render_template
 from .models import the_kita
 from .qr import qr_svg
 from .security import client_ip, is_limited, minutes, record
-from .settings import dashboard_config
+from .settings import dashboard_config, runtime
 
 bp = Blueprint("board", __name__)
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{20,64}$")
@@ -38,7 +38,7 @@ def page_version():
 def _check(token):
     """Prüft den Link-Code. Rückgabe: (Konfiguration, None) oder (None, Fehlerantwort)."""
     key = f"board-ip:{client_ip()}"
-    wait = is_limited(key, current_app.config["TOKEN_FAILS_PER_IP"], 3600)
+    wait = is_limited(key, runtime("TOKEN_FAILS_PER_IP"), 3600)
     if wait:
         return None, (render_template("error.html", code=429, title="Zu viele Versuche",
                                       text=f"Bitte in {minutes(wait)} erneut versuchen.", back="/"), 429)
@@ -88,4 +88,4 @@ def show(token):
     return render_template("board.html", kita=kita, d=d, headline=headline_parts(_headline(d, fmt_whole)),
                            subline=summary_subline(d, fmt_whole), ahead=ahead_text(d["ahead"], fmt_whole), version=page_version(), free_text=free_text,
                            fmt_h=fmt_h, tasks=tasks, note=cfg["note"], show_tasks=cfg["tasks"],
-                           refresh=max(30, current_app.config["BOARD_REFRESH_SECONDS"]))
+                           refresh=max(30, runtime("BOARD_REFRESH_SECONDS")))

@@ -23,7 +23,7 @@ from .security import (RateLimited, check_and_record, clear, client_ip, dummy_pa
                        password_fingerprint, record, safe_admin_path)
 from .settings import (dashboard_config, save_dashboard_options, set_dashboard_token,
                        COLORS, HEX, LOGO_MAX_BYTES, PRIVACY_FIELDS, PRIVACY_MAX, privacy, save_privacy, LOGO_TYPES, colors, delete_logo, detect_image_type,
-                       logo_info, logo_url, mail_app_link, mail_log_limit, reset_colors, save_mail_app_link, save_mail_log_limit, save_colors, save_logo, save_thresholds, thresholds, next_runs, schedule_config)
+                       logo_info, logo_url, mail_app_link, mail_log_limit, reset_colors, save_mail_app_link, save_mail_log_limit, save_colors, save_logo, save_thresholds, thresholds, next_runs, schedule_config, runtime, runtime_config, runtime_source, RUNTIME_FIELDS, save_runtime)
 from .utils import FormError, check_work_date, family_key, parse_date, parse_decimal, parse_hours
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -86,6 +86,7 @@ def inject():
         ctx["open_tasks_count"] = Task.query.filter(Task.status != Task.DONE).count()
     if getattr(g, "admin", None) and g.admin.is_full_admin:
         ctx["has_tags"] = db.session.query(Tag.id).first() is not None
+        ctx["runtime_form"] = _runtime_form
         ctx["pending_count"] = WorkEntry.query.filter_by(status=WorkEntry.PENDING).count()
     return ctx
 
@@ -93,7 +94,7 @@ def inject():
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        cfg = current_app.config
+        cfg = runtime_config()
         username = (request.form.get("username") or "").strip()[:80]
         password = (request.form.get("password") or "")[:1024]
         ip_key, user_key = f"login-ip:{client_ip()}", f"login-user:{username.lower()}"
@@ -134,7 +135,7 @@ def logout():
 def _mail_allowed():
     """Begrenzt manuelle Mail-Aktionen pro Admin (Schutz vor versehentlichem Massenversand/Spam)."""
     try:
-        check_and_record(f"mail-admin:{g.admin.id}", current_app.config["MAIL_ACTIONS_PER_10MIN"], 600)
+        check_and_record(f"mail-admin:{g.admin.id}", runtime("MAIL_ACTIONS_PER_10MIN"), 600)
         return True
     except RateLimited as e:
         flash(f"Zu viele Mail-Aktionen in kurzer Zeit. Bitte in {minutes(e.retry_after)} erneut versuchen.", "error")
@@ -185,6 +186,17 @@ def _entry_from_form(entry, form):
 def _back(default):
     ref = safe_admin_path(request.form.get("back") or request.args.get("back"))
     return redirect(ref or default)
+
+
+def _runtime_form(group):
+    """Felder einer Gruppe von Betriebseinstellungen für das Formular: (Schlüssel, Feld, Wert, Herkunft).
+    Passwörter werden nie ausgegeben – nur ob eines gespeichert ist."""
+    out = []
+    for key, f in RUNTIME_FIELDS.items():
+        if f["group"] == group:
+            value = runtime(key)
+            out.append((key, f, bool(value) if f["kind"] == "password" else value, runtime_source(key)))
+    return out
 
 
 # ---------------------------------------------------------------- Dashboard
@@ -989,6 +1001,12 @@ def settings():
             elif action == "board_save":
                 save_dashboard_options(request.form.get("board_note"), "1" in request.form.getlist("board_tasks"))
                 flash("Einstellungen für das Info-Dashboard gespeichert.", "ok")
+            elif action in ("runtime_limits", "runtime_board"):
+                try:
+                    save_runtime(action.split("_", 1)[1], request.form)
+                except ValueError as e:
+                    raise FormError(str(e)) from None
+                flash("Einstellungen gespeichert.", "ok")
             elif action == "logo_delete":
                 delete_logo()
                 flash("Logo entfernt.", "ok")
@@ -996,6 +1014,7 @@ def settings():
                 from .settings import save_schedule
                 try:
                     save_schedule(request.form.get("mail_cron"), request.form.get("fixed_cron"))
+                    save_runtime("schedule", request.form)
                 except ValueError as e:
                     raise FormError(str(e)) from None
                 flash("Zeitplan gespeichert. Der Scheduler übernimmt ihn innerhalb einer Minute.", "ok")
@@ -1004,7 +1023,8 @@ def settings():
         except FormError as e:
             db.session.rollback()
             flash(str(e), "error")
-        anchor = {"tag": "gruppen", "board": "dashboard"}.get(action.split("_")[0], action.split("_")[0])
+        anchor = {"tag": "gruppen", "board": "dashboard", "runtime": "limits" if action == "runtime_limits" else "dashboard"
+                  }.get(action.split("_")[0], action.split("_")[0])
         return redirect(url_for("admin.settings") + "#" + anchor)
     defaults = {"green": current_app.config["THRESHOLD_GREEN"], "yellow": current_app.config["THRESHOLD_YELLOW"],
                 "red": current_app.config["THRESHOLD_RED"]}
@@ -1042,6 +1062,13 @@ def mail():
                 save_mail_log_limit(n)
                 flash(f"Protokoll zeigt jetzt {'alle' if n == 0 else f'die letzten {n}'} Einträge.", "ok")
             return redirect(url_for("admin.mail") + "#protokoll")
+        elif action == "smtp":
+            try:
+                save_runtime("mail", request.form)
+                flash("E-Mail-Einstellungen gespeichert.", "ok")
+            except ValueError as e:
+                flash(str(e), "error")
+            return redirect(url_for("admin.mail") + "#smtp")
         elif action == "test":
             to = (request.form.get("to") or "").strip()
             try:
@@ -1054,9 +1081,8 @@ def mail():
     q = MailLog.query.order_by(MailLog.sent_at.desc())
     logs = (q.limit(limit) if limit else q).all()
     total = MailLog.query.count()
-    cfg = current_app.config
-    return render_template("admin/mail.html", logs=logs, limit=limit, total=total, cron=schedule_config()["mail"], smtp=cfg["SMTP_HOST"],
-                           mail_from=cfg["MAIL_FROM"], app_link=mail_app_link())
+    return render_template("admin/mail.html", logs=logs, limit=limit, total=total, cron=schedule_config()["mail"],
+                           smtp=runtime("SMTP_HOST"), mail_from=runtime("MAIL_FROM"), app_link=mail_app_link())
 
 
 # ---------------------------------------------------------------- Admins

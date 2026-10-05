@@ -83,3 +83,22 @@
     {% if g.admin and g.admin.is_full_admin %}<a class="small" href="{{ url_for('admin.settings') }}">ändern</a>{% endif %}
   </div>
 {%- endmacro %}
+
+{# Betriebseinstellungen einer Gruppe (früher .env) – Werte aus runtime_form(group) #}
+{% macro runtime_fields(group) -%}
+  {% for key, f, value, source in runtime_form(group) %}
+  <label for="rt-{{ key }}">{{ f.label }}{% if source == 'env' %} <span class="pill neutral" title="Wert kommt noch aus der .env – nach dem Speichern wird er hier verwaltet und kann dort entfallen">aus .env</span>{% endif %}</label>
+  {% if f.kind == 'choice' %}
+  <select id="rt-{{ key }}" name="{{ key }}">{% for v, l in f.choices.items() %}<option value="{{ v }}" {{ 'selected' if value == v }}>{{ l }}</option>{% endfor %}</select>
+  {% elif f.kind == 'password' %}
+  <input id="rt-{{ key }}" type="password" name="{{ key }}" autocomplete="new-password"
+         placeholder="{{ 'gespeichert – leer lassen zum Beibehalten' if value else 'nicht gesetzt' }}">
+  {% if value %}<label class="check"><input type="checkbox" name="{{ key }}_clear" value="1"> Passwort entfernen</label>{% endif %}
+  {% elif f.kind == 'int' %}
+  <input id="rt-{{ key }}" type="number" name="{{ key }}" value="{{ value }}" min="{{ f.min }}" max="{{ f.max }}" step="1" required>
+  {% else %}
+  <input id="rt-{{ key }}" type="text" name="{{ key }}" value="{{ value or '' }}" maxlength="{{ f.max }}" {{ 'required' if f.required }}>
+  {% endif %}
+  {% if f.help %}<div class="small muted">{{ f.help }}</div>{% endif %}
+  {% endfor %}
+{%- endmacro %}

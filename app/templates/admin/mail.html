@@ -10,7 +10,7 @@
     <p class="small">Automatisch nach Zeitplan <code>{{ cron }}</code> (Cron-Syntax; Standard: am 1. des Monats um 07:00;
       änderbar unter <a href="{{ url_for('admin.settings') }}#schedule">Einstellungen → Zeitplan</a>). Vorher werden die fälligen festen Tätigkeiten gebucht.
       Pro Monat wird jede Familie höchstens einmal angeschrieben.</p>
-    <p class="small muted">SMTP: {{ smtp or 'nicht konfiguriert' }} · Absender: {{ mail_from }}</p>
+    <p class="small muted">SMTP: {% if smtp %}{{ smtp }}{% else %}<a href="#smtp">nicht konfiguriert</a>{% endif %} · Absender: {{ mail_from }}</p>
     <form method="post" onsubmit="return confirm('Status-Mails jetzt an alle aktiven Familien senden?')">
       {{ m.csrf() }}
       <label class="check"><input type="checkbox" name="force" value="1"> auch an Familien, die diesen Monat schon eine Mail bekommen haben</label>
@@ -29,6 +29,13 @@
         {% if not app_link %}<span class="pill neutral">aktuell ohne App-Link</span>{% endif %}</p>
     </form>
   </div>
+  <form method="post" class="card" id="smtp">{{ m.csrf() }}
+    <h2>Versand (SMTP)</h2>
+    <p class="small muted">Zugangsdaten des Postfachs, über das die Status-Mails verschickt werden. Nach dem Speichern mit
+      einer Testmail prüfen.</p>
+    {{ m.runtime_fields('mail') }}
+    <p style="margin-bottom:0"><button name="action" value="smtp">Speichern</button></p>
+  </form>
   <div class="card">
     <h2>Testmail</h2>
     <form method="post">{{ m.csrf() }}

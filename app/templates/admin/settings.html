@@ -93,6 +93,7 @@
     {% endfor %}
     <p class="small muted">Feste Tätigkeiten werden pro Monat nur einmal gebucht; ein täglicher Lauf (Standard <code>5 0 * * *</code>)
       holt Buchungen auch nach, wenn der Server zum Monatswechsel aus war.</p>
+    {{ m.runtime_fields('schedule') }}
     <p style="margin-bottom:0"><button name="action" value="schedule">Speichern</button></p>
   </form>
 
@@ -173,7 +174,20 @@
       <label class="check"><input type="checkbox" name="board_tasks" value="1" {{ 'checked' if board.tasks }}> offene Tätigkeiten mit QR-Code anzeigen</label>
       <p style="margin-bottom:0"><button class="sec" name="action" value="board_save">Speichern</button></p>
     </form>
+    <form method="post" style="margin-top:1rem">{{ m.csrf() }}
+      {{ m.runtime_fields('board') }}
+      <p style="margin-bottom:0"><button class="sec" name="action" value="runtime_board">Speichern</button></p>
+    </form>
   </div>
+
+  <form method="post" class="card" id="limits">
+    {{ m.csrf() }}
+    <h2>Sicherheit &amp; Limits</h2>
+    <p class="small muted">Schutz vor Missbrauch und Überlastung. Die Vorgaben passen für die meisten Kitas; nutzen viele
+      Familien dasselbe Netz (z.B. das WLAN der Kita), teilen sie sich eine IP-Adresse – dann ggf. die Werte pro IP erhöhen.</p>
+    {{ m.runtime_fields('limits') }}
+    <p style="margin-bottom:0"><button name="action" value="runtime_limits">Speichern</button></p>
+  </form>
 
   <form method="post" class="card" id="thresholds">
     {{ m.csrf() }}

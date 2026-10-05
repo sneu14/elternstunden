@@ -297,3 +297,136 @@ def next_runs(expr, n=3):
         out.append(nxt)
         prev = nxt
     return out
+
+
+# ---- Betriebseinstellungen, die früher nur in der .env standen (jetzt in der Oberfläche) ----
+# In der .env bleiben nur URL (DOMAIN), Geheimnisse und Werte, die vor dem Start feststehen müssen
+# (Datenbank, Zeitzone, Worker). Ist ein Wert hier noch nicht gespeichert, gilt weiter .env bzw. Standard.
+RUNTIME_PREFIX = "CFG_"
+RUNTIME_FIELDS = {
+    # E-Mail-Versand
+    "SMTP_HOST": {"group": "mail", "label": "SMTP-Server", "kind": "str", "max": 255,
+                  "help": "z.B. smtp.example.org – leer = kein Mailversand"},
+    "SMTP_PORT": {"group": "mail", "label": "Port", "kind": "int", "min": 1, "max": 65535},
+    "SMTP_SECURITY": {"group": "mail", "label": "Verschlüsselung", "kind": "choice",
+                      "choices": {"starttls": "STARTTLS (meist Port 587)", "ssl": "SSL/TLS (meist Port 465)",
+                                  "none": "keine (nur im internen Netz)"}},
+    "SMTP_USER": {"group": "mail", "label": "Benutzername", "kind": "str", "max": 255},
+    "SMTP_PASSWORD": {"group": "mail", "label": "Passwort", "kind": "password", "max": 255},
+    "MAIL_FROM": {"group": "mail", "label": "Absender", "kind": "str", "max": 255, "required": True,
+                  "help": "z.B. Kita Sonnenschein <kita@example.org>"},
+    "MAIL_REPLY_TO": {"group": "mail", "label": "Antwortadresse (optional)", "kind": "str", "max": 255},
+    # Sicherheit & Limits
+    "RATE_LIMIT_PER_MINUTE": {"group": "limits", "label": "Anfragen pro Minute und IP-Adresse", "kind": "int",
+                              "min": 30, "max": 100000},
+    "LOGIN_FAILS_PER_IP": {"group": "limits", "label": "Fehlgeschlagene Admin-Anmeldungen pro IP (15 Min.)",
+                           "kind": "int", "min": 1, "max": 1000},
+    "LOGIN_FAILS_PER_USER": {"group": "limits", "label": "Fehlgeschlagene Anmeldungen pro Benutzer (1 Std.)",
+                             "kind": "int", "min": 1, "max": 1000},
+    "TOKEN_FAILS_PER_IP": {"group": "limits", "label": "Ungültige QR-Codes/Links pro IP (1 Std.)", "kind": "int",
+                           "min": 1, "max": 1000},
+    "FAMILY_SUBMITS_PER_HOUR": {"group": "limits", "label": "Einträge einer Familie pro Stunde", "kind": "int",
+                                "min": 1, "max": 1000},
+    "FAMILY_MAX_PENDING": {"group": "limits", "label": "Offene (ungeprüfte) Einträge pro Familie", "kind": "int",
+                           "min": 1, "max": 10000},
+    "TASK_MAX_BOOKED": {"group": "limits", "label": "Gleichzeitig übernommene Tätigkeiten pro Familie", "kind": "int",
+                        "min": 1, "max": 100},
+    "TASK_ACTIONS_PER_HOUR": {"group": "limits", "label": "Tätigkeiten übernehmen/zurückgeben pro Familie (1 Std.)",
+                              "kind": "int", "min": 1, "max": 1000},
+    "MAIL_ACTIONS_PER_10MIN": {"group": "limits", "label": "Manuelle Mails pro Admin (10 Min.)", "kind": "int",
+                               "min": 1, "max": 1000},
+    "FAMILY_COOKIE_DAYS": {"group": "limits", "label": "Anmeldung der Eltern gültig (Tage)", "kind": "int",
+                           "min": 1, "max": 800, "help": "So lange bleibt ein Handy nach dem Scannen angemeldet."},
+    # Info-Dashboard / Zeitplan
+    "BOARD_REFRESH_SECONDS": {"group": "board", "label": "Aktualisierung des Info-Dashboards (Sekunden)",
+                              "kind": "int", "min": 30, "max": 3600},
+    "MAIL_CATCHUP_DAYS": {"group": "schedule", "label": "Monatsversand nachholen bis (Tage nach dem Termin)",
+                          "kind": "int", "min": 0, "max": 28,
+                          "help": "Lief der Server zum Versandtermin nicht, wird beim Start bis zu so vielen Tagen "
+                                  "danach nachgeholt."},
+}
+
+
+def _runtime_stored():
+    cache = getattr(g, "_runtime_cfg", None) if g else None
+    if cache is None:
+        rows = Setting.query.filter(Setting.key.like(RUNTIME_PREFIX + "%")).all()
+        cache = {r.key[len(RUNTIME_PREFIX):]: r.value for r in rows if r.value is not None}
+        try:
+            g._runtime_cfg = cache
+        except RuntimeError:  # außerhalb eines App-Kontexts nicht zwischenspeichern
+            pass
+    return cache
+
+
+def runtime(key):
+    """Wert einer Betriebseinstellung: in der Oberfläche gespeichert, sonst .env bzw. Standard."""
+    field = RUNTIME_FIELDS[key]
+    stored = _runtime_stored().get(key)
+    if stored is None:
+        return current_app.config[key]
+    return int(stored) if field["kind"] == "int" else stored
+
+
+def runtime_source(key):
+    """Woher der aktuelle Wert stammt: "admin" (Oberfläche), "env" (.env) oder "default"."""
+    import os
+    if key in _runtime_stored():
+        return "admin"
+    return "env" if os.environ.get(key) else "default"
+
+
+class RuntimeConfig:
+    """Wie app.config lesbar; Betriebseinstellungen kommen aus der Oberfläche, alles andere aus app.config."""
+
+    def __getitem__(self, key):
+        return runtime(key) if key in RUNTIME_FIELDS else current_app.config[key]
+
+    def get(self, key, default=None):
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+
+def runtime_config():
+    return RuntimeConfig()
+
+
+def save_runtime(group, form):
+    """Felder einer Gruppe prüfen und speichern. ValueError mit verständlicher Meldung bei Fehlern."""
+    values = {}
+    for key, f in RUNTIME_FIELDS.items():
+        if f["group"] != group or (key not in form and key + "_clear" not in form):
+            continue  # nicht im Formular: unverändert lassen
+        raw = (form.get(key) or "").strip()
+        if f["kind"] == "password":
+            if form.get(key + "_clear") == "1":
+                values[key] = ""
+            elif raw:
+                values[key] = raw[:f.get("max", 255)]
+            continue  # leer = bisheriges Passwort behalten
+        if f["kind"] == "int":
+            try:
+                n = int(raw)
+            except ValueError:
+                raise ValueError(f"{f['label']}: bitte eine ganze Zahl angeben.") from None
+            if not f["min"] <= n <= f["max"]:
+                raise ValueError(f"{f['label']}: erlaubt sind {f['min']} bis {f['max']}.")
+            values[key] = str(n)
+        elif f["kind"] == "choice":
+            if raw not in f["choices"]:
+                raise ValueError(f"{f['label']}: ungültige Auswahl.")
+            values[key] = raw
+        else:
+            if len(raw) > f.get("max", 255):
+                raise ValueError(f"{f['label']}: höchstens {f['max']} Zeichen.")
+            if f.get("required") and not raw:
+                raise ValueError(f"{f['label']}: bitte angeben.")
+            values[key] = raw
+    for key, v in values.items():
+        db.session.merge(Setting(key=RUNTIME_PREFIX + key, value=v))
+    db.session.commit()
+    if g:
+        g.pop("_runtime_cfg", None)
+    return values

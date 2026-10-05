@@ -11,7 +11,7 @@ from flask import current_app, render_template
 
 from .calc import MONTH_NAMES, active_families, compute_statuses
 from .models import MailLog, WorkEntry, db
-from .settings import colors, get_logo, mail_app_link
+from .settings import colors, get_logo, mail_app_link, runtime_config
 
 
 def error_text(e):
@@ -41,9 +41,9 @@ def error_text(e):
 
 def smtp_send(recipients, subject, text_body, html_body=None, inline_images=None):
     """inline_images: [(cid, bytes, mimetype)] – werden als eingebettete Bilder an den HTML-Teil gehängt."""
-    cfg = current_app.config
+    cfg = runtime_config()  # SMTP-Einstellungen aus der Oberfläche (sonst .env)
     if not cfg["SMTP_HOST"]:
-        raise RuntimeError("SMTP_HOST ist nicht konfiguriert")
+        raise RuntimeError("Kein SMTP-Server eingetragen (Admin → E-Mail)")
     msg = EmailMessage()
     msg["From"] = cfg["MAIL_FROM"]
     msg["To"] = ", ".join(recipients)

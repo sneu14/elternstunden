@@ -27,7 +27,7 @@ Die Kita kann anfallende Arbeiten als **Tätigkeiten** anbieten (Admin → **Tä
 
 * **Anlegen / bearbeiten / löschen:** durch Admins oder durch eigene Benutzer mit der Rolle **„nur Tätigkeiten verwalten“** (Admin → Benutzer). Admins können dort auch das **Passwort anderer Benutzer neu setzen** („Passwort…“); der Benutzer wird dabei auf allen Geräten abgemeldet. Diese Benutzer sehen ausschließlich die Tätigkeiten und ihr eigenes Konto – keine Familien, Stunden oder Einstellungen.
 * **Sichtbarkeit:** Eine Tätigkeit kann optional einer oder mehreren Gruppen zugeordnet werden. Familien sehen nur Tätigkeiten ohne Gruppe sowie die ihrer eigenen Gruppen. Mit **„Sichtbar ab“** erscheint eine Tätigkeit erst ab diesem Tag in der Eltern-App, auf dem Aushang und im Info-Dashboard; in der Verwaltung ist sie vorher schon mit dem Datum gekennzeichnet und kann direkt einer Familie zugeordnet werden.
-* **Übernehmen:** In der Eltern-App (Reiter „Tätigkeiten“) übernimmt eine Familie eine Tätigkeit. Sie ist ab dann für alle anderen Familien unsichtbar; auch bei gleichzeitigen Klicks bekommt sie nur eine Familie. Eine Familie kann höchstens 5 Tätigkeiten gleichzeitig übernehmen (`TASK_MAX_BOOKED`) und sie wieder zurückgeben. Die Verwaltung sieht, welche Familie übernommen hat, und kann die Buchung aufheben.
+* **Übernehmen:** In der Eltern-App (Reiter „Tätigkeiten“) übernimmt eine Familie eine Tätigkeit. Sie ist ab dann für alle anderen Familien unsichtbar; auch bei gleichzeitigen Klicks bekommt sie nur eine Familie. Eine Familie kann höchstens 5 Tätigkeiten gleichzeitig übernehmen (änderbar unter **Einstellungen → Sicherheit & Limits**) und sie wieder zurückgeben. Die Verwaltung sieht, welche Familie übernommen hat, und kann die Buchung aufheben.
 * **Erledigen:** Nach Erledigung trägt die Familie Datum und Stunden ein. Daraus entsteht ein normaler Stundeneintrag, der unter **Freigaben** geprüft wird. Die Tätigkeit ist dann erledigt und für die Tätigkeiten-Verwaltung ausgeblendet; Admins finden sie unter „Erledigte anzeigen“.
 * **Direkt zuordnen:** Beim Anlegen oder Bearbeiten kann die Tätigkeit optional gleich einer Familie zugeordnet werden. Sie gilt dann als übernommen, die Familie findet sie in der App unter „Von Ihnen übernommen“.
 * **Noch frei:** Übersicht und Tätigkeiten-Seite zeigen, wie viele Tätigkeiten mit zusammen wie vielen (geschätzten) Stunden noch zu vergeben sind – passend zum Gruppenfilter.
@@ -57,7 +57,7 @@ Unter **Einstellungen → Datensicherung** lassen sich **alle Daten** als JSON-D
 ### PDF-Ausgaben
 
 * **Aushang für alle Eltern** (Übersicht → „PDF-Aushang“): eine A4-Seite mit dem Stand der ganzen Kita – vor oder hinter dem Plan, Kennzahlen, Fortschritt zum Jahresziel, Verlauf und eine anonyme Verteilung der Familien nach Ampel. Optional mit eigenem Hinweistext (z. B. nächste Aktion) und – standardmäßig – mit den offenen Tätigkeiten als **Abreißzettel** im Querformat (sechs pro Seite): jede Tätigkeit ist ein senkrecht nach unten hängender Streifen mit QR-Code; an den gestrichelten Linien von unten (mit Schere) bis zur gepunkteten Linie einschneiden, dann kann man sich die Tätigkeit abreißen und mitnehmen. Die Kopfleiste mit der Anleitung bleibt am Aushang. Jeder Streifen trägt den Hinweis, den QR-Code noch am selben Tag zu scannen – nicht übernommene Aufgaben werden am nächsten Tag wieder ausgehängt. Der Aushang enthält **keine Angaben zu einzelnen Familien**.
-* **Info-Dashboard** (Einstellungen → „Info-Dashboard“): dieselben Inhalte wie der Aushang als Webseite, optimiert für einen Bildschirm mit **1920×1080** (alles ohne Scrollen, offene Tätigkeiten blättern automatisch weiter; am Handy normale Seite). Bei jedem Weiterblättern prüft das Dashboard, welche Tätigkeiten noch offen sind: inzwischen übernommene verschwinden sofort, neue erscheinen. Die Inhalte werden **zyklisch aktualisiert, ohne die Seite neu zu laden** (Standard alle 60 Sekunden, `BOARD_REFRESH_SECONDS`): Kennzahlen, Diagramm und Tätigkeiten werden im laufenden Betrieb ausgetauscht, das Weiterblättern läuft ungestört weiter. Bei Verbindungsproblemen erscheint ein Hinweis mit dem Zeitpunkt des angezeigten Stands, neue Verbindungsversuche folgen nach 5, 10 und dann alle 15 Sekunden. Zugang ohne Anmeldung über einen **geheimen Link** `/anzeige/<code>`, der jederzeit **neu gesetzt** (alter Link sofort ungültig) oder deaktiviert werden kann. Keine Angaben zu einzelnen Familien.
+* **Info-Dashboard** (Einstellungen → „Info-Dashboard“): dieselben Inhalte wie der Aushang als Webseite, optimiert für einen Bildschirm mit **1920×1080** (alles ohne Scrollen, offene Tätigkeiten blättern automatisch weiter; am Handy normale Seite). Bei jedem Weiterblättern prüft das Dashboard, welche Tätigkeiten noch offen sind: inzwischen übernommene verschwinden sofort, neue erscheinen. Die Inhalte werden **zyklisch aktualisiert, ohne die Seite neu zu laden** (Standard alle 60 Sekunden, (Einstellungen → Info-Dashboard): Kennzahlen, Diagramm und Tätigkeiten werden im laufenden Betrieb ausgetauscht, das Weiterblättern läuft ungestört weiter. Bei Verbindungsproblemen erscheint ein Hinweis mit dem Zeitpunkt des angezeigten Stands, neue Verbindungsversuche folgen nach 5, 10 und dann alle 15 Sekunden. Zugang ohne Anmeldung über einen **geheimen Link** `/anzeige/<code>`, der jederzeit **neu gesetzt** (alter Link sofort ungültig) oder deaktiviert werden kann. Keine Angaben zu einzelnen Familien.
 * **Datenauskunft einer Familie** (Familienansicht → „Daten als PDF“): alle zu der Familie gespeicherten Daten – Stammdaten, Gruppen, interne Notiz, Einstellungen, Stand je Kita-Jahr mit Überträgen und Beträgen, sämtliche Stundeneinträge mit Prüfvermerken und das Versandprotokoll. Geeignet für eine Auskunft nach Art. 15 DSGVO. Der persönliche Zugangscode wird aus Sicherheitsgründen nicht abgedruckt; das Erstellen wird protokolliert.
 
 ### Übertrag von Mehrstunden und Jahresabschluss
@@ -108,20 +108,20 @@ Unter **Admin → Einstellungen**:
 * Sind noch eingereichte Stunden offen, wird zusätzlich der Betrag nach deren Freigabe angezeigt.
 
 ### Ampel (Rückstand = Soll bis heute − Ist)
-Die Grenzen werden im Admin unter **Einstellungen** festgelegt. Die Werte in `.env` gelten nur, solange dort nichts gespeichert wurde.
+Die Grenzen werden im Admin unter **Einstellungen** festgelegt.
 
-| Farbe | Bedingung (Standard) | Variable |
-|---|---|---|
-| grün | Rückstand ≤ 2 h (auch alle, die vor dem Soll liegen) | `THRESHOLD_GREEN` |
-| grau | über 2 h bis 5 h | – |
-| gelb | > 5 h | `THRESHOLD_YELLOW` |
-| rot | > 7,5 h | `THRESHOLD_RED` |
+| Farbe | Bedingung (Standard) |
+|---|---|
+| grün | Rückstand ≤ 2 h (auch alle, die vor dem Soll liegen) |
+| grau | über 2 h bis 5 h |
+| gelb | > 5 h |
+| rot | > 7,5 h |
 
 Der Bereich zwischen der Grenze für grün und der für gelb wird als eigene Stufe „grau / leicht im Rückstand“ angezeigt. Wer das nicht möchte, setzt beide Grenzen auf denselben Wert.
 
 ## Eine Kita pro Installation
 
-Jede Installation verwaltet **genau eine Kita**. Sie wird beim ersten Start automatisch angelegt (Name aus `KITA_NAME`, später unter **Admin → Kita** änderbar). Für mehrere Kitas wird jeweils eine eigene Installation aufgesetzt – mit eigener Domain, eigener Datenbank und eigenen Zugängen. Die Daten der Kitas sind damit vollständig getrennt.
+Jede Installation verwaltet **genau eine Kita**. Sie wird beim ersten Start automatisch angelegt (Name später unter **Admin → Kita** änderbar). Für mehrere Kitas wird jeweils eine eigene Installation aufgesetzt – mit eigener Domain, eigener Datenbank und eigenen Zugängen. Die Daten der Kitas sind damit vollständig getrennt.
 
 Mehrere Installationen auf **einem** Server: jede in einem eigenen Verzeichnis (der Verzeichnisname trennt die Docker-Volumes). Da nur ein Programm die Ports 80/443 belegen kann, läuft dann ein gemeinsamer Caddy, und jede Installation nutzt die Vorlage `docker-compose.override.yml.example` („Bereits vorhandener Reverse-Proxy“) mit einem eigenen Alias:
 
@@ -138,7 +138,6 @@ Mehrere Installationen auf **einem** Server: jede in einem eigenen Verzeichnis (
 git clone https://codeberg.org/sneu/elternstunden.git
 cd elternstunden
 echo "DOMAIN=stunden.meine-kita.de" > .env
-echo "KITA_NAME=Kita Sonnenschein" >> .env      # optional
 docker compose up -d --build
 docker compose logs init          # zeigt Benutzername und Passwort des ersten Admins
 ```
@@ -148,7 +147,7 @@ Danach ist die App unter `https://stunden.meine-kita.de/admin` erreichbar. Mehr 
 * **Caddy** holt und erneuert das HTTPS-Zertifikat automatisch (Konfiguration in `Caddyfile`).
 * **Geheimnisse** (`SECRET_KEY`, Datenbank-Passwort, erstes Admin-Passwort) erzeugt der Container `init` beim ersten Start und legt sie im Volume `secrets` ab. Sie bleiben bei Updates erhalten.
 * Die Links in QR-Codes und Mails werden aus `DOMAIN` gebildet.
-* Für die monatlichen **Status-Mails** in `.env` noch die `SMTP_*`-Werte eintragen (siehe `.env.example`) und `docker compose up -d` ausführen.
+* Für die monatlichen **Status-Mails** im Admin unter **E-Mail → Versand (SMTP)** die Zugangsdaten des Postfachs eintragen und mit einer Testmail prüfen.
 
 Admin-Passwort später erneut anzeigen (solange es nicht geändert wurde):
 
@@ -231,6 +230,18 @@ Passend dazu:
 * Die Container-Logs sind auf 3 × 10 MB begrenzt und werden fortlaufend überschrieben.
 * Es werden keine externen Dienste eingebunden (kein CDN, keine externen Schriften, kein Tracking).
 
+## Konfiguration: .env und Adminoberfläche
+
+In der `.env` stehen nur noch Dinge, die vor dem Start feststehen müssen:
+
+| Eintrag | Zweck |
+|---|---|
+| `DOMAIN` | Hostname der App (Pflicht) |
+| `SECRET_KEY`, `POSTGRES_PASSWORD`, `ADMIN_PASSWORD`, `ADMIN_USERNAME` | Geheimnisse bzw. erstes Admin-Konto – werden sonst automatisch erzeugt |
+| `TZ`, `WEB_WORKERS`, `WEB_THREADS`, `CADDY_NETWORK` | Zeitzone des Containers, Prozesse, Docker-Netz eines vorhandenen Reverse-Proxys |
+
+Alles andere wird im Admin eingestellt: **E-Mail → Versand (SMTP)**, **Einstellungen → Sicherheit & Limits**, **Zeitplan**, **Info-Dashboard**, **Ampel**, **Kita**. Ältere Installationen: Stehen solche Werte noch in der `.env`, gelten sie weiter, bis sie in der Oberfläche gespeichert werden (das Feld ist dort mit „aus .env“ markiert); danach können sie aus der `.env` entfernt werden.
+
 ## Sicherheit
 
 | Bereich | Schutz |
@@ -244,7 +255,7 @@ Passend dazu:
 | Start | Geheimnisse werden automatisch zufällig erzeugt. Der Start wird verweigert, wenn ein eigener `SECRET_KEY` kürzer als 32 Zeichen ist, die öffentliche URL nicht HTTPS verwendet oder ein eigenes Admin-Passwort unsicher ist |
 | Container | schreibgeschütztes Dateisystem, `no-new-privileges`, keine Capabilities, Speicher- und Prozesslimits, Datenbank nur intern erreichbar |
 
-Alle Limits sind in `.env` anpassbar (siehe `.env.example`). Nutzen viele Familien dasselbe Netz, etwa das WLAN der Kita, teilen sie sich eine IP. Dann bei Bedarf `TOKEN_FAILS_PER_IP` bzw. `RATE_LIMIT_PER_MINUTE` erhöhen.
+Alle Limits sind im Admin unter **Einstellungen → Sicherheit & Limits** anpassbar. Nutzen viele Familien dasselbe Netz, etwa das WLAN der Kita, teilen sie sich eine IP. Dann bei Bedarf die Werte pro IP-Adresse erhöhen.
 
 **Wichtig:** Der Web-Container darf nur über Caddy erreichbar sein (Standard: keine Port-Freigabe, nur das interne Docker-Netz), da die App der Client-IP aus `X-Forwarded-For` vertraut.
 

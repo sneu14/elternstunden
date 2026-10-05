@@ -72,6 +72,12 @@ def apply_schedule(sched, current):
     return wanted
 
 
+def _catchup_days():
+    from .settings import runtime
+    with app.app_context():
+        return int(runtime("MAIL_CATCHUP_DAYS"))
+
+
 def mail_due_since(expr, days, now=None):
     """True, wenn nach dem Zeitplan in den letzten `days` Tagen ein Versandtermin lag."""
     trig = _trigger(expr)
@@ -93,7 +99,7 @@ def main():
     sched.add_job(cleanup_job, "interval", hours=6, id="rate-cleanup")
     fixed_job()  # nachholen, falls der Container zum Monatswechsel nicht lief
     # Nachholen, falls der Container zum letzten Versandtermin nicht lief (Versand ist pro Monat idempotent)
-    if mail_due_since(state["schedule"]["mail"], int(app.config.get("MAIL_CATCHUP_DAYS", 3))):
+    if mail_due_since(state["schedule"]["mail"], _catchup_days()):
         job()
     logging.info("Scheduler gestartet")
     sched.start()

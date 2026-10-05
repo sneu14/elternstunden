@@ -10,7 +10,7 @@ from flask import (Blueprint, current_app, flash, g, jsonify, make_response, red
 from sqlalchemy import func
 
 from .calc import compute_status
-from .settings import colors, logo_url
+from .settings import colors, logo_url, runtime, runtime_config
 from .models import Family, WorkEntry, db
 from .security import RateLimited, check_and_record, client_ip, is_limited, minutes, record
 from .utils import FormError, check_work_date, parse_date, parse_hours
@@ -28,7 +28,7 @@ def _cookie_name():
 
 def _token_blocked():
     """Sekunden bis zur Freigabe, wenn diese IP zu viele ungültige Tokens probiert hat."""
-    return is_limited(f"token-ip:{client_ip()}", current_app.config["TOKEN_FAILS_PER_IP"], TOKEN_WINDOW)
+    return is_limited(f"token-ip:{client_ip()}", runtime("TOKEN_FAILS_PER_IP"), TOKEN_WINDOW)
 
 
 def _token_failed(token):
@@ -99,7 +99,7 @@ def login(token):
     target = request.cookies.get("after_login", "")
     resp = redirect(target if re.fullmatch(r"/app/taetigkeiten/\d+", target) else url_for("family.home"))
     resp.delete_cookie("after_login", path="/app/")
-    resp.set_cookie(_cookie_name(), f.token, max_age=current_app.config["FAMILY_COOKIE_DAYS"] * 86400,
+    resp.set_cookie(_cookie_name(), f.token, max_age=runtime("FAMILY_COOKIE_DAYS") * 86400,
                     path="/", httponly=True, secure=current_app.config["SESSION_COOKIE_SECURE"], samesite="Lax")
     return resp
 
@@ -121,7 +121,7 @@ def new_family_entry(f, work_date, hours, description, person=None):
     e.person = (person or "").strip()[:120] or None
     if not e.description:
         raise FormError("Bitte kurz beschreiben, was gemacht wurde.")
-    cfg = current_app.config
+    cfg = runtime_config()
     pending = WorkEntry.query.filter_by(family_id=f.id, status=WorkEntry.PENDING).count()
     if pending >= cfg["FAMILY_MAX_PENDING"]:
         raise FormError(f"Es sind bereits {pending} Einträge offen. Bitte warten Sie, bis diese geprüft wurden.")
@@ -191,13 +191,13 @@ def tasks():
     from .tasks import booked_tasks_of, done_tasks_of, open_tasks_for
     f = g.family
     return render_template("family/tasks.html", f=f, open_tasks=open_tasks_for(f), booked=booked_tasks_of(f),
-                           done=done_tasks_of(f), today=date.today(), max_booked=current_app.config["TASK_MAX_BOOKED"],
+                           done=done_tasks_of(f), today=date.today(), max_booked=runtime("TASK_MAX_BOOKED"),
                            min_date=date.today() - timedelta(days=f.kita.days_back))
 
 
 def _task_action_allowed(f):
     try:
-        check_and_record(f"task-family:{f.id}", current_app.config["TASK_ACTIONS_PER_HOUR"], 3600)
+        check_and_record(f"task-family:{f.id}", runtime("TASK_ACTIONS_PER_HOUR"), 3600)
         return True
     except RateLimited as rl:
         flash(f"Zu viele Aktionen in kurzer Zeit. Bitte in {minutes(rl.retry_after)} erneut versuchen.", "error")
@@ -226,7 +226,7 @@ def task_book(tid):
     from .tasks import book
     if _task_action_allowed(g.family):
         try:
-            t = book(tid, g.family, current_app.config["TASK_MAX_BOOKED"])
+            t = book(tid, g.family, runtime("TASK_MAX_BOOKED"))
             flash(f"Sie haben „{t.title}“ übernommen. Vielen Dank! Nach Erledigung tragen Sie hier die Stunden ein.", "ok")
         except FormError as e:
             db.session.rollback()

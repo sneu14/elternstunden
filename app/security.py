@@ -108,8 +108,8 @@ memory_limiter = MemoryLimiter()
 def global_rate_limit():
     if request.endpoint in ("static", "healthz") or request.path == "/logo":
         return
-    cfg = current_app.config
-    wait = memory_limiter.hit(client_ip(), cfg["RATE_LIMIT_PER_MINUTE"], 60)
+    from .settings import runtime
+    wait = memory_limiter.hit(client_ip(), runtime("RATE_LIMIT_PER_MINUTE"), 60)
     if wait:
         raise RateLimited(wait)
 
