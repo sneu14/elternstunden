@@ -62,6 +62,11 @@ def kita_summary(kita, year=None):
     }
 
 
+def free_text(count):
+    """Satz für Eltern (Aushang, Info-Dashboard): wie viele Tätigkeiten noch frei sind."""
+    return "Es ist noch 1 Tätigkeit frei" if count == 1 else f"Es sind noch {count} Tätigkeiten frei"
+
+
 def ahead_text(a):
     """Satz für Eltern (Aushang, Info-Dashboard); leer, solange noch keine Familie über dem Soll liegt."""
     if not a["count"]:
@@ -278,7 +283,7 @@ def _page(c, kita, d, note, contact):
     # ---- Verlauf
     _text(c, M, y, "Verlauf im Kita-Jahr", 11, "Helvetica-Bold")
     # Diagrammhöhe aus dem Platz, den der Rest der Seite braucht (Familien, Tätigkeiten-Hinweis, Kita-Hinweis, Fuß)
-    below = 27 * mm  # "So stehen die Familien": Überschrift, Balken, Legende
+    below = 27 * mm  # "Stand der Familien": Überschrift, Balken, Legende
     if ahead_text(d["ahead"]):
         below += 6 * mm
     if d.get("with_tasks", True):
@@ -291,7 +296,7 @@ def _page(c, kita, d, note, contact):
     y -= ch + 10 * mm
 
     # ---- Familien nach Ampel (anonym)
-    _text(c, M, y, "So stehen die Familien (ohne Namen)", 11, "Helvetica-Bold")
+    _text(c, M, y, "Stand der Familien", 11, "Helvetica-Bold")
     y -= 6 * mm
     n = d["n"] or 1
     x = M
@@ -320,8 +325,7 @@ def _page(c, kita, d, note, contact):
         y -= 6 * mm
     fr = d["free"]
     if fr["count"] and d.get("with_tasks", True):
-        txt = (f"Noch frei: {fr['count']} Tätigkeit{'en' if fr['count'] != 1 else ''}"
-               + (f" mit ca. {fmt_h(fr['hours'])} Stunden" if fr["hours"] else "") + " – Übersicht auf der nächsten Seite.")
+        txt = free_text(fr["count"]) + " – Übersicht auf der nächsten Seite."
         _text(c, M, y, txt, 10.5, "Helvetica-Bold", primary)
         y -= 5 * mm
         y = _wrap(c, M, y, SCAN_TODAY, bw, 9.5, font="Helvetica-Bold", color=text)

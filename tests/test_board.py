@@ -39,7 +39,7 @@ def test_link_shows_same_content_as_poster(app, admin):
     assert r.status_code == 200 and r.headers["Cache-Control"] == "no-store"
     assert 'data-region="kpis"' not in h  # keine Kennzahl-Kacheln im Info-Dashboard
     for s in ["Elternstunden · Sonnenschein", "Fortschritt zum Jahresziel",
-              "So stehen die Familien", "Noch frei: 1 Tätigkeit mit ca. 2 Stunden", "Sandkasten auffüllen", ">Garten</span>",
+              "Stand der Familien", "Es ist noch 1 Tätigkeit frei", "Sandkasten auffüllen", ">Garten</span>",
               "<svg", "keine Angaben zu einzelnen Familien", 'id="cum"']:
         assert s in h, s
     assert "Müller" not in h and "Schmidt" not in h and "m@x.de" not in h
@@ -105,7 +105,7 @@ def test_open_tasks_endpoint(app, admin):
     url = activate(admin)
     r = anon(app).get(url + "/offen")
     assert r.status_code == 200 and r.headers["Cache-Control"] == "no-store"
-    assert sorted(r.json["open"]) == ids and r.json["free_text"] == "Noch frei: 2 Tätigkeiten mit ca. 2 Stunden"
+    assert sorted(r.json["open"]) == ids and r.json["free_text"] == "Es sind noch 2 Tätigkeiten frei"
     assert "Müller" not in r.data.decode()
     assert 'data-id="' in anon(app).get(url).data.decode()
     # ungültiger Link -> 404 (Dashboard lädt dann neu und zeigt "Link ungültig")

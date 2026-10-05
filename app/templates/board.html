@@ -53,7 +53,7 @@
 
     <div class="board-right">
       <section class="card board-card" data-region="families">
-        <h2>So stehen die Familien <span class="small muted">(ohne Namen)</span></h2>
+        <h2>Stand der Familien</h2>
         <div class="board-dist">
           {% for key in ['green', 'neutral', 'yellow', 'red'] if d.counts[key] %}
           <div style="flex:{{ d.counts[key] }};background:{{ col[key] }}">{{ d.counts[key] }}</div>
@@ -63,7 +63,7 @@
           {% for key in ['green', 'neutral', 'yellow', 'red'] %}<span class="pill {{ key }}">{{ STATUS[key][0] }}: {{ d.counts[key] }}</span>{% endfor %}
         </div>
         {% if ahead %}<div class="board-ahead" style="color:{{ col.green }};font-weight:700;margin-top:.6rem">{{ ahead }}</div>{% endif %}
-        <div class="board-free" id="free">{% if d.free.count %}Noch frei: {{ d.free.count }} Tätigkeit{{ 'en' if d.free.count != 1 }}{% if d.free.hours %} mit ca. {{ fmt_h(d.free.hours) }} Stunden{% endif %}{% endif %}</div>
+        <div class="board-free" id="free">{% if d.free.count %}{{ free_text(d.free.count) }}{% endif %}</div>
         {% if note %}<div class="board-note pre">{{ note }}</div>{% endif %}
       </section>
 

@@ -57,14 +57,13 @@ def open_tasks(token):
     cfg, err = _check(token)
     if err:
         return jsonify({"error": "invalid"}), err[1]
-    from .poster import fmt_h
+    from .poster import free_text
     from .tasks import free_summary, open_tasks_for_poster
     kita = the_kita()
     free = free_summary(kita.id, published_only=True)
     text = ""
     if free["count"]:
-        text = f"Noch frei: {free['count']} Tätigkeit{'en' if free['count'] != 1 else ''}" + \
-               (f" mit ca. {fmt_h(free['hours'])} Stunden" if free["hours"] else "")
+        text = free_text(free["count"])
     ids = [t.id for t in open_tasks_for_poster(kita.id)] if cfg["tasks"] else []
     return jsonify({"open": ids, "free_text": text})
 
@@ -76,7 +75,7 @@ def show(token):
         return err
     from markupsafe import Markup
 
-    from .poster import _headline, ahead_text, fmt_h, kita_summary, summary_subline
+    from .poster import _headline, ahead_text, fmt_h, free_text, kita_summary, summary_subline
     from .tasks import open_tasks_for_poster
     kita = the_kita()
     d = kita_summary(kita)
@@ -87,6 +86,6 @@ def show(token):
             svg = qr_svg(f"{base}/app/taetigkeiten/{t.id}")
             tasks.append((t, Markup(svg.split("?>", 1)[1] if svg.startswith("<?xml") else svg)))
     return render_template("board.html", kita=kita, d=d, headline=_headline(d), subline=summary_subline(d),
-                           ahead=ahead_text(d["ahead"]), version=page_version(),
+                           ahead=ahead_text(d["ahead"]), version=page_version(), free_text=free_text,
                            fmt_h=fmt_h, tasks=tasks, note=cfg["note"], show_tasks=cfg["tasks"],
                            refresh=max(30, current_app.config["BOARD_REFRESH_SECONDS"]))
