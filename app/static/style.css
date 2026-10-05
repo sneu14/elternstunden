@@ -154,6 +154,7 @@ body.app input, body.app select, body.app textarea { font-size: 16px; } /* verhi
 
 /* ---------- Druck (QR-Karten) ---------- */
 .qr-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10mm; }
+.qr-page + .qr-page { margin-top: 10mm; }
 .qr-card { border: 1px dashed #999; border-radius: 6px; padding: 8mm; text-align: center; page-break-inside: avoid; break-inside: avoid; background: #fff; }
 .qr-card svg { width: 55mm; height: 55mm; }
 .qr-card h2 { margin: 0 0 2mm; }
@@ -163,6 +164,19 @@ body.app input, body.app select, body.app textarea { font-size: 16px; } /* verhi
   body { background: #fff; }
   main { padding: 0; max-width: none; }
   @page { size: A4; margin: 12mm; }
+  /* QR-Karten: genau 4 pro A4-Seite (2 × 2) – Karten fester Größe, Umbruch nach jeder Gruppe */
+  .qr-page { display: flex !important; flex-wrap: wrap; align-content: flex-start; gap: 5mm;
+             break-after: page; page-break-after: always; margin: 0 !important; }
+  .qr-page:last-of-type { break-after: auto; page-break-after: auto; }
+  .qr-page .qr-card { width: calc(50% - 2.5mm); height: 128mm; box-sizing: border-box; padding: 5mm; overflow: hidden;
+                      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+                      break-inside: avoid; page-break-inside: avoid; }
+  .qr-page .qr-card h2 { font-size: 13pt; line-height: 1.25; }
+  .qr-page .qr-card .muted { font-size: 9pt; }
+  .qr-page .qr-card .qr-code { margin: 2.5mm 0 !important; }
+  .qr-page .qr-card svg { width: 46mm; height: 46mm; }
+  .qr-page .qr-card .hint { font-size: 8pt; line-height: 1.35; }
+  .qr-page .qr-card .logo-print { max-height: 14mm; margin-bottom: 2mm; }
 }
 @media (max-width: 600px) {
   .qr-cards { grid-template-columns: 1fr; }

@@ -6,13 +6,15 @@
   <h1 style="margin:0">QR-Codes ({{ cards|length }})</h1><span class="spacer"></span>
   <button onclick="window.print()">Drucken</button>
 </div>
-<div class="qr-cards">
-  {% for f, qr, url in cards %}
+{# immer 4 Karten (2 × 2) pro A4-Seite: jede Gruppe ist eine Druckseite #}
+{% for page in cards|batch(4) %}
+<div class="qr-cards qr-page">
+  {% for f, qr, url in page %}
   <div class="qr-card">
     {% if logo_url() %}<img class="logo-print" src="{{ logo_url() }}" alt="">{% endif %}
     <h2>Familie {{ f.name }}</h2>
     <div class="muted">{{ f.kita.name }}{% if f.children %} · {{ f.children }}{% endif %}</div>
-    <div style="margin:4mm 0">{{ qr }}</div>
+    <div class="qr-code" style="margin:4mm 0">{{ qr }}</div>
     <div><b>Elternstunden-App</b></div>
     <div class="hint">QR-Code mit der Handy-Kamera scannen, Seite öffnen und am besten „Zum Home-Bildschirm hinzufügen“.
       Dort sehen Sie Ihren Stundenstand und können geleistete Stunden eintragen.<br>
@@ -20,8 +22,9 @@
       Datenschutzhinweise: {{ config.PUBLIC_BASE_URL }}/datenschutz</div>
     <div class="hint" style="margin-top:2mm">Stand: {{ today().strftime('%d.%m.%Y') }}</div>
   </div>
-  {% else %}
-  <p class="muted">Keine Familien ausgewählt.</p>
   {% endfor %}
 </div>
+{% else %}
+<p class="muted">Keine Familien ausgewählt.</p>
+{% endfor %}
 {% endblock %}
