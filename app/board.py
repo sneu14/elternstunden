@@ -26,7 +26,7 @@ def page_version():
         from pathlib import Path
         root = Path(__file__).parent
         h = hashlib.sha1()
-        for rel in ("templates/board.html", "static/style.css", "board.py", "poster.py", "calc.py"):
+        for rel in ("templates/board.html", "static/style.css", "static/chart-zoom.js", "board.py", "poster.py", "calc.py"):
             try:
                 h.update((root / rel).read_bytes())
             except OSError:

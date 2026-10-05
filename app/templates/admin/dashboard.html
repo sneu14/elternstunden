@@ -159,6 +159,7 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='chart-zoom.js') }}" defer></script>
 <script>
 const S = {{ series|tojson }};
 const C = {{ counts|tojson }};

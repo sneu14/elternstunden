@@ -112,6 +112,18 @@ form.inline { display: inline; }
 .qr svg { width: 100%; height: auto; max-width: 260px; display: block; }
 .chart-box { position: relative; height: 320px; }
 .chart-box.sm { height: 240px; }
+/* Grafik vergrößern (chart-zoom.js) */
+.zoomable { position: relative; }
+.zoomable > h2 { padding-right: 2.6rem; }
+.zoom-btn { position: absolute; top: .7rem; right: .7rem; min-width: 2rem; padding: .15rem .45rem; line-height: 1.2;
+            font-size: 1rem; z-index: 2; }
+.zoom-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 999; }
+.zoom-backdrop[hidden] { display: none; }
+.card.zoomed { position: fixed !important; inset: 3vh 3vw; z-index: 1000; margin: 0; display: flex; flex-direction: column;
+               overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+.card.zoomed .chart-box, .card.zoomed .board-chart-box { flex: 1; height: auto !important; min-height: 300px; }
+body.zoom-open { overflow: hidden; }
+@media print { .zoom-btn { display: none; } }
 
 /* ---------- Familien-App (Mobile first) ---------- */
 body.app main { max-width: 560px; }
