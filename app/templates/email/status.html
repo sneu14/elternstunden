@@ -72,7 +72,7 @@
   <tr><td style="padding:12px 22px;background:#f7f9fb;font-size:11px;color:#6b7785">
     Diese Nachricht wurde automatisch erstellt.{% if f.kita.contact_email %} Fragen bitte an <a href="mailto:{{ f.kita.contact_email }}">{{ f.kita.contact_email }}</a>.{% endif %}
     {% if app_url %}{{ 'Der QR-Code oben ist Ihr persönlicher Zugang – bitte nicht weitergeben.' if print_qr else 'Der Link oben ist Ihr persönlicher Zugang – bitte nicht weiterleiten.' }}{% endif %}
-    <a href="{{ privacy_url }}" style="color:#6b7785">Datenschutzhinweise</a>
+    Datenschutzhinweise: <a href="{{ privacy_url }}" style="color:#6b7785">{{ privacy_url }}</a>
   </td></tr>
 </table>
 </td></tr></table>

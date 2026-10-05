@@ -191,3 +191,13 @@ def test_family_print_matches_status_mail(app, admin):
     noise = re.compile(r'<style>.*?</style>|<div class="print-bar".*?</div>|<p[^>]*>(?:(?!</p>).)*(?:print-qr|QR-Code mit der|Stunden eintragen)(?:(?!</p>).)*</p>|Der (?:QR-Code|Link) oben ist[^.]*[.]', re.S)
     norm = lambda s: " ".join(noise.sub("", s).split())  # noqa: E731
     assert norm(page) == norm(mail)                                      # übriger Inhalt identisch
+
+
+def test_privacy_url_written_out_in_mail_and_print(app, admin):
+    from conftest import FakeSMTP
+    admin.post("/admin/familien/1/mail")
+    html = FakeSMTP.sent[-1].get_body(("html",)).get_content()
+    page = admin.get("/admin/familien/1/stand-drucken").data.decode()
+    for doc in (html, page):
+        assert 'Datenschutzhinweise: <a href="https://stunden.test/datenschutz"' in doc
+        assert ">https://stunden.test/datenschutz</a>" in doc
