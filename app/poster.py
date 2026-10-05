@@ -73,11 +73,13 @@ def ahead_text(a):
 def _headline(d):
     if not d["soll_bisher"]:
         return f"Toller Start: schon {fmt_h(d['total'])} Stunden!" if d["total"] else "Das Kita-Jahr hat begonnen!"
+    h = fmt_h(abs(d["diff"]))
+    std = "Stunde" if h == "1" else "Stunden"
     if d["diff"] >= 0.05:
-        return f"Wir liegen {fmt_h(d['diff'])} Stunden vor dem Plan!"
+        return f"Wir sind {h} {std} vor unserem Soll!"
     if d["diff"] > -0.05:
-        return "Wir liegen genau im Plan!"
-    return f"Uns fehlen noch {fmt_h(-d['diff'])} Stunden zum Plan."
+        return "Wir sind genau im Soll!"
+    return f"Wir sind {h} {std} hinter unserem Soll."
 
 
 def summary_subline(d):

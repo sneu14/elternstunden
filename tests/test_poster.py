@@ -33,7 +33,7 @@ def test_poster_pdf(app, admin):
     assert "inline" in r.headers["Content-Disposition"]
     text = _pdf_text(r.data)
     assert "Sonnenschein" in text and f"Kita-Jahr {y}/{(y + 1) % 100:02d}" in text
-    assert "Uns fehlen noch 12 Stunden zum Plan" in text      # 36 von 48 Stunden
+    assert "Wir sind 12 Stunden hinter unserem Soll." in text      # 36 von 48 Stunden
     assert "36 von 48 geplanten Stunden" in text and "75 %" in text
     assert "Gartenaktion am Samstag" in text
     assert "keine Angaben zu einzelnen Familien" in text
@@ -48,7 +48,7 @@ def test_poster_ahead_of_plan(app, admin):
             db.session.add(WorkEntry(family_id=fid, work_date=date(y, 10, 5), hours=30, description="x", status="approved"))
         db.session.commit()
     text = _pdf_text(admin.get(f"/admin/aushang.pdf?jahr={y}").data)
-    assert "Wir liegen 12 Stunden vor dem Plan!" in text
+    assert "Wir sind 12 Stunden vor unserem Soll!" in text
 
 
 def test_poster_one_page_per_kita(app, admin):
@@ -137,3 +137,11 @@ def test_poster_tasks_as_tear_off_strips(app, admin):
     assert all(f"Aufgabe {i + 1}" in text for i in range(8))
     first = " ".join(reader.pages[0].extract_text().split())
     assert "noch am selben Tag scannen" in first                              # auch auf der Übersichtsseite
+
+
+def test_headline_wording():
+    from app.poster import _headline
+    assert _headline({"soll_bisher": 10, "total": 8, "diff": -2}) == "Wir sind 2 Stunden hinter unserem Soll."
+    assert _headline({"soll_bisher": 10, "total": 11, "diff": 1}) == "Wir sind 1 Stunde vor unserem Soll!"
+    assert _headline({"soll_bisher": 10, "total": 10, "diff": 0}) == "Wir sind genau im Soll!"
+    assert _headline({"soll_bisher": 10, "total": 7.5, "diff": -2.5}) == "Wir sind 2,5 Stunden hinter unserem Soll."
