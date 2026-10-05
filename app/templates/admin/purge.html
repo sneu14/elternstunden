@@ -3,7 +3,7 @@
 {% import "admin/_macros.html" as m with context %}
 {% block title %}Kita-Jahr bereinigen{% endblock %}
 {% block content %}
-<p><a href="{{ url_for('admin.kitas') }}#kita-{{ k.id }}">← Kitas</a></p>
+<p><a href="{{ url_for('admin.kitas') }}#kita-{{ k.id }}">← Kita</a></p>
 <h1>Kita-Jahr {{ label }} bereinigen – {{ k.name }}</h1>
 <div class="card" style="max-width:720px">
   <p>Zeitraum {{ p.start|d }} – {{ p.last_day|d }}. Folgende Einzel-Einträge werden <b>endgültig gelöscht</b>:</p>

@@ -103,17 +103,14 @@ def _split_fields(fields, delimiter):
     return [f.strip() for f in fields]
 
 
-def _family_index(kita_id):
-    q = Family.query
-    if kita_id:
-        q = q.filter(Family.kita_id == kita_id)
+def _family_index():
     index = {}
-    for f in q.all():
+    for f in Family.query.all():
         index.setdefault(f.name.strip().lower(), []).append(f)
     return index
 
 
-def parse_csv(data, kita_id=None):
+def parse_csv(data):
     res = ImportResult()
     if len(data) > MAX_BYTES:
         res.fatal = "Die Datei ist zu groß (max. 1 MB)."
@@ -124,7 +121,7 @@ def parse_csv(data, kita_id=None):
         return res
     res.delimiter = sniff_delimiter(text)
     reader = csv.reader(io.StringIO(text), delimiter=res.delimiter)
-    families = _family_index(kita_id)
+    families = _family_index()
 
     for line, fields in enumerate(reader, start=1):
         if not any(f.strip() for f in fields):

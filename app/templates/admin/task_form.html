@@ -25,11 +25,6 @@
     <div><label for="vis">Sichtbar ab</label>
       <input id="vis" type="date" name="visible_from" value="{{ request.form.visible_from or t.visible_from or '' }}">
       <div class="small muted">leer = sofort; vorher sehen Familien, Aushang und Info-Dashboard sie nicht</div></div>
-    {% if kitas|length > 1 %}
-    <div><label for="kita">Kita</label>
-      <select id="kita" name="kita_id"><option value="">alle Kitas</option>
-        {% for k in kitas %}<option value="{{ k.id }}" {{ 'selected' if t.kita_id == k.id }}>{{ k.name }}</option>{% endfor %}</select></div>
-    {% elif kitas %}<input type="hidden" name="kita_id" value="">{% endif %}
   </div>
   {% if t.status != 'done' %}
   <label for="fam">Direkt einer Familie zuordnen (optional)</label>
@@ -37,7 +32,7 @@
     <option value="">– keine, Familien können sie in der App übernehmen –</option>
     {% for fa in families %}<option value="{{ fa.id }}" {{ 'selected' if t.family_id == fa.id }}
       data-name="{{ fa.name }}" data-sub="{{ fa.children if fa.children and g.admin.is_full_admin else '' }}" data-tags="{{ fa|tags_json }}"
-      >{{ fa.name }}{% if fa.children and g.admin.is_full_admin %} ({{ fa.children }}){% endif %}{% if kitas|length > 1 %} – {{ fa.kita.name }}{% endif %}</option>{% endfor %}
+      >{{ fa.name }}{% if fa.children and g.admin.is_full_admin %} ({{ fa.children }}){% endif %}</option>{% endfor %}
     {% if t.family and not t.family.active %}<option value="{{ t.family.id }}" selected>{{ t.family.name }} (inaktiv)</option>{% endif %}
   </select>
   <p class="small muted" style="margin:.2rem 0 0">Mit Zuordnung gilt die Tätigkeit als übernommen: andere Familien sehen sie nicht,

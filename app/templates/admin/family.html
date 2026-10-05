@@ -42,7 +42,6 @@
       Betrag: {{ s.missing_to_date|hours }} fehlende h (gegenüber Soll bis heute) × {{ s.rate|euro }}{% if s.pending and s.amount_after_pending != s.amount_to_date %}
       (nach Freigabe der offenen Stunden: {{ s.amount_after_pending|euro }}){% endif %}.</p>
     <table class="small">
-      {% if multiple_kitas %}<tr><th>Kita</th><td>{{ f.kita.name }}</td></tr>{% endif %}
       <tr><th>Kontingent</th><td>{{ f.yearly_hours|hours }} h/Jahr {% if f.hours_override is not none %}(individuell){% else %}(Kita-Standard){% endif %}</td></tr>
       {% if f.parents %}<tr><th>Eltern</th><td>{{ f.parents }}</td></tr>{% endif %}
       {% if f.children %}<tr><th>Kinder</th><td>{{ f.children }}</td></tr>{% endif %}

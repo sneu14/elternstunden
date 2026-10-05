@@ -41,8 +41,6 @@
 </div></header>
 {% endif %}
 <main>
-  {% if multiple_kitas %}<div class="flash error">Diese Installation enthält mehrere Kitas. Vorgesehen ist <b>eine Kita pro Installation</b> –
-    weitere Kitas bitte als eigene Instanz betreiben. Die vorhandenen Daten bleiben nutzbar.</div>{% endif %}
   {% with msgs = get_flashed_messages(with_categories=true) %}
     {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
   {% endwith %}

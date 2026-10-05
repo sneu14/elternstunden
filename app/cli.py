@@ -32,6 +32,11 @@ def init_db(app, retries=30, check_config=True):
             print(f"Kita '{app.config['KITA_NAME']}' angelegt.")
         from .calc import ensure_first_year
         ensure_first_year()  # frühere Kita-Jahre (vor dem Start der Anwendung) werden nicht angezeigt
+        # eine Kita pro Instanz: Tätigkeiten "für alle Kitas" (kita_id leer, Altbestand) der Kita zuordnen
+        from .models import Task, the_kita
+        k = the_kita()
+        if k and Task.query.filter(Task.kita_id.is_(None)).update({"kita_id": k.id}, synchronize_session=False):
+            db.session.commit()
         if not AdminUser.query.first():
             pw = app.config["ADMIN_PASSWORD"]
             if len(pw) < 10 or pw in ("bitte-aendern", "admin", "password"):

@@ -27,7 +27,7 @@ def test_ahead_summary_counts_only_families_above_soll(app):
         # Familie 3 ohne Stunden: unter dem Soll
         db.session.commit()
         from app.calc import families_for_year
-        a = ahead_summary(families_for_year(1))
+        a = ahead_summary(families_for_year())
         assert a == {"count": 2, "hours": 4.5}
         assert ahead_text(a) == "2 Familien haben schon zusammen 4,5 h mehr geleistet als geplant – vielen Dank!"
         assert ahead_text({"count": 1, "hours": 2}).startswith("1 Familie hat schon zusammen 2 h")
@@ -66,12 +66,12 @@ def test_series_split_hours_of_families_above_soll(app, admin):
         _add(1, soll + 2)                     # Familie 1 über dem Soll
         _add(2, 0.5)                          # Familie 2 darunter
         db.session.commit()
-        s = monthly_series(families_for_year(1), net=True)
+        s = monthly_series(families_for_year(), net=True)
         i = s["current"]
         # grün nur der Überschuss (2 h), der Rest blau
         assert s["ist_ahead"][i] == 2 and s["ist"][i] == round(soll + 2.5, 2)
         assert s["ist_ahead_cum"][i] == s["ahead_total"] == 2
-        assert s["ahead_total"] == ahead_summary(families_for_year(1))["hours"]   # = Kennzahl
+        assert s["ahead_total"] == ahead_summary(families_for_year())["hours"]   # = Kennzahl
         assert all(v is None for v in s["ist_ahead_cum"][i + 1:])
         assert s["ahead_share"] == round(100 * 2 / (soll + 2.5))
     h = admin.get("/admin/").data.decode()

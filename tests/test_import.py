@@ -21,9 +21,8 @@ def upload(admin, content, encoding="utf-8", **form):
 
 def confirm(admin, preview_html, **form):
     digest = re.search(r'name="digest" value="([0-9a-f]+)"', preview_html).group(1)
-    kita = re.search(r'name="kita_id" value="([^"]*)"', preview_html).group(1)
     approve = re.search(r'name="approve" value="([01])"', preview_html).group(1)
-    return admin.post("/admin/import", data={"action": "import", "digest": digest, "kita_id": kita,
+    return admin.post("/admin/import", data={"action": "import", "digest": digest,
                                              "approve": approve, **form}, follow_redirects=True)
 
 
@@ -99,19 +98,13 @@ def test_import_as_pending(app, admin):
         assert WorkEntry.query.one().status == "pending"
 
 
-def test_ambiguous_family_needs_kita(app, admin):
+def test_ambiguous_family_name(app, admin):
+    """Zwei aktive Familien gleichen Namens: Zeile wird als mehrdeutig gemeldet statt geraten."""
     with app.app_context():
-        k2 = Kita(name="Regenbogen")
-        db.session.add_all([k2, Family(name="Müller", kita=k2)])
+        db.session.add(Family(name="Müller", kita=db.session.get(Kita, 1)))
         db.session.commit()
-        k2_id = k2.id
     h = upload(admin, f"Müller;{D1};2;Garten\n").data.decode()
     assert "mehrdeutig" in h
-    h = upload(admin, f"Müller;{D1};2;Garten\n", kita_id=str(k2_id)).data.decode()
-    assert "1 Einträge importieren" in h
-    confirm(admin, h)
-    with app.app_context():
-        assert WorkEntry.query.one().family.kita_id == k2_id
 
 
 def test_inactive_family_is_ignored_if_active_exists(app, admin):

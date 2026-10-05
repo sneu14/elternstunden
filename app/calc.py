@@ -26,7 +26,7 @@ from datetime import date, timedelta
 from sqlalchemy import func
 from sqlalchemy.orm import selectinload
 
-from .models import Family, FamilyYear, Kita, KitaClosing, KitaYear, Setting, Tag, WorkEntry, db, utcnow
+from .models import Family, FamilyYear, Kita, KitaClosing, KitaYear, Setting, Tag, WorkEntry, db, the_kita, utcnow
 from .settings import colors, thresholds
 from .utils import family_key
 
@@ -536,13 +536,11 @@ def _daily(out, statuses, ref, net):
     }
 
 
-def families_for_year(kita_id=None, start_year=None, include_inactive=False, tag_id=None):
+def families_for_year(start_year=None, include_inactive=False, tag_id=None):
     """Familien für eine Kita-Jahres-Ansicht.
     Aktuelles Jahr: aktive Familien (optional auch inaktive). Frühere/künftige Jahre: alle Familien,
     die in dem Jahr Mitglied waren oder Stunden erfasst haben – auch wenn sie inzwischen inaktiv sind."""
     q = Family.query.join(Kita).options(selectinload(Family.tags))
-    if kita_id:
-        q = q.filter(Family.kita_id == kita_id)
     if tag_id:
         q = q.filter(Family.tags.any(Tag.id == tag_id))
     fams = sorted(q.all(), key=family_key)
@@ -561,7 +559,7 @@ FIRST_YEAR_KEY = "FIRST_KITA_YEAR"
 def _entry_year():
     """Kita-Jahr des frühesten Stundeneintrags (None ohne Einträge)."""
     first = db.session.query(func.min(WorkEntry.work_date)).scalar()
-    k = Kita.query.order_by(Kita.id).first()
+    k = the_kita()
     return period_for(k, first).year if first and k else None
 
 
@@ -577,7 +575,7 @@ def first_year():
     """Erstes Kita-Jahr der Anwendung: frühere Jahre werden nirgends angezeigt (keine Jahresauswahl, keine
     Zeilen, kein ausstehender Jahresabschluss). Festgehalten beim ersten Start (ensure_first_year); ältere
     Einträge (z.B. per CSV-Import) erweitern den Zeitraum automatisch."""
-    k = Kita.query.order_by(Kita.id).first()
+    k = the_kita()
     cur = period_for(k).year if k else date.today().year
     y = stored_first_year() or cur
     entry = _entry_year()
@@ -596,22 +594,18 @@ def set_first_year(year):
     db.session.commit()
 
 
-def available_years(kita_id=None):
+def available_years():
     """Auswählbare Kita-Jahre: vom ersten Kita-Jahr der Anwendung bis zum aktuellen Jahr (+ nächstes Jahr)."""
-    kitas = [db.session.get(Kita, kita_id)] if kita_id else Kita.query.all()
-    kitas = [k for k in kitas if k]
-    if not kitas:
+    k = the_kita()
+    if not k:
         return []
-    cur = max(period_for(k).year for k in kitas)
+    cur = period_for(k).year
     oldest = min(first_year(), cur)
     return list(range(cur + 1, max(oldest, cur - 15) - 1, -1))
 
 
-def active_families(kita_id=None):
-    q = Family.query.join(Kita).filter(Family.active.is_(True))
-    if kita_id:
-        q = q.filter(Family.kita_id == kita_id)
-    return sorted(q.all(), key=family_key)
+def active_families():
+    return sorted(Family.query.join(Kita).filter(Family.active.is_(True)).all(), key=family_key)
 
 
 # ---------------------------------------------------------------- Jahresabschluss / Jahre bereinigen
@@ -621,16 +615,16 @@ def closing_for(kita_id, year):
 
 
 def pending_closings(ref=None):
-    """Abgelaufene Kita-Jahre (Vorjahr), deren Jahresabschluss noch aussteht: [(kita, period)]."""
+    """Abgelaufenes Vorjahr, dessen Jahresabschluss noch aussteht: [(kita, period)] (leer oder ein Eintrag)."""
     ref = ref or date.today()
-    out = []
-    fy = first_year()
-    for k in Kita.query.order_by(Kita.name):
-        prev = period_for(k, ref, period_for(k, ref).year - 1)
-        if prev.year >= fy and prev.end <= ref and not closing_for(k.id, prev.year) \
-                and db.session.query(Family.id).filter_by(kita_id=k.id).first():
-            out.append((k, prev))
-    return out
+    k = the_kita()
+    if not k:
+        return []
+    prev = period_for(k, ref, period_for(k, ref).year - 1)
+    if prev.year >= first_year() and prev.end <= ref and not closing_for(k.id, prev.year) \
+            and db.session.query(Family.id).first():
+        return [(k, prev)]
+    return []
 
 
 def closing_preview(kita, year, ref=None):

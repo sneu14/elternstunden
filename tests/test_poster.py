@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Sebastian Neu
 """PDF-Aushang für die ganze Kita."""
 import io
-from datetime import date, timedelta
+from datetime import date
 
 import pypdf
 
@@ -51,17 +51,12 @@ def test_poster_ahead_of_plan(app, admin):
     assert "Wir sind 12 h vor unserem Soll!" in text
 
 
-def test_poster_one_page_per_kita(app, admin):
-    with app.app_context():
-        k2 = Kita(name="Regenbogen")
-        db.session.add_all([k2, Family(name="Dritte", kita=k2), Kita(name="Leer")])
-        db.session.commit()
-        k2_id = k2.id
-    r = admin.get("/admin/aushang.pdf")
+def test_poster_single_kita(app, admin):
+    """Eine Kita pro Instanz: der Aushang zeigt genau diese Kita auf einer Seite (ohne Tätigkeiten)."""
+    r = admin.get("/admin/aushang.pdf?taetigkeiten=0")
     reader = pypdf.PdfReader(io.BytesIO(r.data))
-    assert len(reader.pages) == 2  # Kita ohne Familien wird ausgelassen
-    text = _pdf_text(admin.get(f"/admin/aushang.pdf?kita={k2_id}").data)
-    assert "Regenbogen" in text and "Sonnenschein" not in text
+    assert len(reader.pages) == 1 and "Sonnenschein" in reader.pages[0].extract_text()
+    assert 'filename="elternstunden_aushang_Sonnenschein_' in r.headers["Content-Disposition"]
 
 
 def test_poster_with_logo_and_long_note(app, admin):

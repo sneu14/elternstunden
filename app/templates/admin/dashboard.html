@@ -4,18 +4,16 @@
 {% block title %}Übersicht{% endblock %}
 {% block content %}
 <div class="row" style="margin-bottom:.5rem">
-  <h1 style="margin:0">Übersicht{% if kita %} – {{ kita.name }}{% endif %}{% if tag %} {{ m.tag(tag) }}{% endif %}</h1>
+  <h1 style="margin:0">Übersicht{% if tag %} {{ m.tag(tag) }}{% endif %}</h1>
   <span class="spacer"></span>
   {{ m.year_filter(years, year, cur_year) }}
-  {{ m.kita_filter(kitas, kita, 'admin.dashboard') }}
   {{ m.tag_filter(tags, tag) }}
   <a class="btn sec" href="{{ url_for('admin.settings') }}#dashboard" title="Stand der Kita als Webseite (Link für Bildschirm/Eltern)">Info-Dashboard{{ ' ✓' if board_active }}</a>
   <details class="poster-menu">
     <summary class="btn sec">PDF-Aushang</summary>
     <form method="get" action="{{ url_for('admin.poster_pdf') }}" target="_blank" class="card poster-form" autocomplete="off">
-      {% if kita %}<input type="hidden" name="kita" value="{{ kita.id }}">{% endif %}
       {% if year %}<input type="hidden" name="jahr" value="{{ year }}">{% endif %}
-      <p class="small" style="margin-top:0">Aushang für alle Eltern mit dem Stand {{ 'der Kita ' ~ kita.name if kita else 'je Kita (eine Seite pro Kita)' }}.
+      <p class="small" style="margin-top:0">Aushang für alle Eltern mit dem Stand der Kita.
         Enthält <b>keine Angaben zu einzelnen Familien</b>{% if tag %}; der Gruppenfilter wird dafür nicht verwendet{% endif %}.</p>
       <label for="hinweis">Hinweis auf dem Aushang (optional)</label>
       <textarea id="hinweis" name="hinweis" maxlength="300" rows="3" placeholder="z.B. Nächste Gartenaktion am Samstag, 10. Oktober, 10 Uhr – helfende Hände willkommen!"></textarea>
@@ -51,7 +49,7 @@
   {% if totals.uebertrag %}<div class="kpi"><div class="v">{{ totals.uebertrag|hours }}</div><div class="l">Übertrag aus dem Vorjahr
     (Jahressoll ohne Abzug: {{ totals.soll|hours }} h)</div></div>{% endif %}
   <a class="kpi" href="{{ url_for('admin.families', sort='rueckstand') }}"><div class="v">{{ totals.betrag|euro }}</div><div class="l">Beträge nach bisherigem Stand</div></a>
-  <a class="kpi" href="{{ url_for('admin.tasks', status='open', kita=kita.id if kita else None, gruppe=tag.id if tag else None) }}">
+  <a class="kpi" href="{{ url_for('admin.tasks', status='open', gruppe=tag.id if tag else None) }}">
     <div class="v">{{ free.count }} · {{ free.hours|hours }} h</div><div class="l">Tätigkeiten / Stunden noch frei{% if free.unestimated %} ({{ free.unestimated }} ohne Schätzung){% endif %}{% if free.scheduled %}, davon {{ free.scheduled }} noch nicht sichtbar{% endif %}</div></a>
   <a class="kpi" href="{{ url_for('admin.approvals') }}"><div class="v">{{ totals.offen|hours }}</div><div class="l">h warten auf Freigabe</div></a>
 </div>
@@ -74,12 +72,11 @@
     <h2>Größter Rückstand</h2>
     {% if worst %}
     <div class="table-wrap"><table>
-      <tr><th>Familie</th>{{ m.tags_th() }}{% if per_kita|length > 1 %}<th>Kita</th>{% endif %}
+      <tr><th>Familie</th>{{ m.tags_th() }}
         <th class="num">Soll bisher</th><th class="num">Ist{{ ' inkl. Übertrag' if totals.uebertrag }}</th><th class="num">Diff.</th><th class="num">Betrag</th></tr>
       {% for s in worst %}
       <tr class="st-{{ s.status }}">
         <td><a href="{{ url_for('admin.family', fid=s.family.id, jahr=year) }}">{{ s.family.name }}</a></td>{{ m.tags_td(s.family) }}
-        {% if per_kita|length > 1 %}<td class="small">{{ s.family.kita.name }}</td>{% endif %}
         <td class="num">{{ s.target_to_date|hours }}</td><td class="num">{{ s.total|hours }}</td>
         <td class="num"><b>{{ s.diff|hours(sign=true) }}</b></td>
         <td class="num">{{ s.amount_to_date|euro if s.amount_to_date else '–' }}</td>
@@ -87,7 +84,7 @@
       {% endfor %}
     </table></div>
     <div style="margin-top:.6rem">{{ m.legend() }}</div>
-    <p class="small" style="margin-bottom:0"><a href="{{ url_for('admin.families', sort='rueckstand', jahr=year, kita=kita.id if kita else None, gruppe=tag.id if tag else None) }}">Alle Familien nach Rückstand →</a></p>
+    <p class="small" style="margin-bottom:0"><a href="{{ url_for('admin.families', sort='rueckstand', jahr=year, gruppe=tag.id if tag else None) }}">Alle Familien nach Rückstand →</a></p>
     {% else %}<p class="muted">Niemand im Rückstand. 🎉</p>{% endif %}
   </div>
   <div class="card">
@@ -107,37 +104,23 @@
       · {{ recent_sum.families }} Familie{{ 'n' if recent_sum.families != 1 }}</span>
   </div>
   <div class="table-wrap"><table>
-    <tr><th>Datum</th><th>Familie</th>{{ m.tags_th() }}{% if per_kita|length > 1 %}<th>Kita</th>{% endif %}
+    <tr><th>Datum</th><th>Familie</th>{{ m.tags_th() }}
       <th class="num">Std.</th><th>Tätigkeit</th><th>Freigabe</th></tr>
     {% for e in recent %}
     <tr>
       <td class="nowrap">{{ e.work_date|d }}</td>
       <td><a href="{{ url_for('admin.family', fid=e.family.id) }}">{{ e.family.name }}</a></td>{{ m.tags_td(e.family) }}
-      {% if per_kita|length > 1 %}<td class="small">{{ e.family.kita.name }}</td>{% endif %}
       <td class="num"><b>{{ e.hours|hours }}</b></td>
       <td>{{ e.description }}{% if e.person %} <span class="small muted">({{ e.person }})</span>{% endif %}</td>
       <td>{% if e.status == 'pending' %}<a href="{{ url_for('admin.approvals') }}">{{ m.entry_pill(e) }}</a>{% else %}{{ m.entry_pill(e) }}{% endif %}</td>
     </tr>
     {% else %}
-    <tr><td colspan="{{ 5 + (1 if has_tags else 0) + (1 if per_kita|length > 1 else 0) }}" class="muted">In den letzten 7 Tagen wurden keine Stunden eingetragen.</td></tr>
+    <tr><td colspan="{{ 5 + (1 if has_tags else 0) }}" class="muted">In den letzten 7 Tagen wurden keine Stunden eingetragen.</td></tr>
     {% endfor %}
   </table></div>
   {% if recent|length >= 200 %}<p class="small muted" style="padding:0 1rem">Es werden die neuesten 200 Einträge angezeigt.</p>{% endif %}
 </div>
 
-{% if per_kita|length > 1 %}
-<div class="card">
-  <h2>Nach Kita</h2>
-  <div class="table-wrap"><table>
-    <tr><th>Kita</th><th class="num">Familien</th><th class="num">Jahressoll</th><th class="num">Soll bisher</th><th class="num">Ist{{ ' inkl. Übertrag' if totals.uebertrag }}</th>
-      {% if totals.uebertrag %}<th class="num">davon Übertrag</th>{% endif %}<th class="num">Offen</th><th class="num">Diff.</th></tr>
-    {% for name, k in per_kita.items() %}
-    <tr><td>{{ name }}</td><td class="num">{{ k.n }}</td><td class="num">{{ k.soll|hours }}</td><td class="num">{{ k.soll_bisher|hours }}</td>
-      <td class="num">{{ k.ist|hours }}</td>{% if totals.uebertrag %}<td class="num">{{ k.uebertrag|hours }}</td>{% endif %}<td class="num">{{ k.offen|hours }}</td><td class="num"><b>{{ (k.ist - k.soll_bisher)|hours(sign=true) }}</b></td></tr>
-    {% endfor %}
-  </table></div>
-</div>
-{% endif %}
 {% if per_tag %}
 <div class="card">
   <h2>Nach Gruppe</h2>
@@ -147,7 +130,7 @@
       {% if totals.uebertrag %}<th class="num">davon Übertrag</th>{% endif %}<th class="num">Offen</th><th class="num">Diff.</th></tr>
     {% for d in per_tag %}
     <tr style="box-shadow: inset 5px 0 0 {{ d.tag.color }}">
-      <td><a href="{{ url_for('admin.dashboard', gruppe=d.tag.id, jahr=year, kita=kita.id if kita else None) }}">{{ m.tag(d.tag) }}</a></td>
+      <td><a href="{{ url_for('admin.dashboard', gruppe=d.tag.id, jahr=year) }}">{{ m.tag(d.tag) }}</a></td>
       <td class="num">{{ d.n }}</td><td class="num">{{ d.soll_bisher|hours }}</td><td class="num">{{ d.ist|hours }}</td>
       {% if totals.uebertrag %}<td class="num">{{ d.uebertrag|hours }}</td>{% endif %}<td class="num">{{ d.offen|hours }}</td><td class="num"><b>{{ (d.ist - d.soll_bisher)|hours(sign=true) }}</b></td>
     </tr>

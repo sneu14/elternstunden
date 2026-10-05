@@ -17,6 +17,7 @@ from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfgen import canvas
 
 from .calc import STATUS, ahead_summary, ceil_hours, families_for_year, monthly_series, status_for
+from .models import the_kita
 from .settings import colors, get_logo
 from .tasks import free_summary, open_tasks_for_poster
 
@@ -45,7 +46,7 @@ SCAN_TODAY = ("Bitte den QR-Code auf dem Streifen noch am selben Tag scannen –
 def kita_summary(kita, year=None):
     """Stand der Kita für Aushang und Info-Dashboard: nur in diesem Kita-Jahr geleistete Stunden;
     Plan und Jahresziel sind je Familie um den Übertrag aus dem Vorjahr gekürzt."""
-    statuses = families_for_year(kita.id, year)
+    statuses = families_for_year(year)
     total = round(sum(s.done for s in statuses), 2)
     # für Eltern: bisheriges Soll auf volle Stunden aufgerundet (Aushang, Info-Dashboard)
     soll_bisher = ceil_hours(sum(s.net_target_to_date for s in statuses))
@@ -64,7 +65,7 @@ def kita_summary(kita, year=None):
         "status": status_for(-exact_diff / n) if n else "green",
         "period": statuses[0].period if statuses else None,
         "series": monthly_series(statuses, net=True),
-        "free": free_summary(kita.id, published_only=True),
+        "free": free_summary(published_only=True),
         "ahead": ahead_summary(statuses),
     }
 
@@ -424,7 +425,7 @@ def _task_pages(c, kita, tasks, base_url):
     primary, text, grey = HexColor(col["primary"]), HexColor(col["text"]), HexColor("#555555")
     PW, PH = landscape(A4)
     per_page = 6
-    fr = free_summary(kita.id, published_only=True)
+    fr = free_summary(published_only=True)
     m = 12 * mm
     strip_w = (PW - 2 * m) / per_page
     qr = min(34 * mm, strip_w - 8 * mm)
@@ -539,32 +540,32 @@ def _task_pages(c, kita, tasks, base_url):
             c.showPage()
 
 
-def build_poster(kitas, year=None, note=None, with_tasks=True, base_url="", info=None):
-    """Erzeugt das PDF (eine A4-Seite pro Kita) und gibt die Bytes zurück.
+def build_poster(year=None, note=None, with_tasks=True, base_url="", info=None):
+    """Erzeugt das PDF (Stand der Kita, danach die offenen Tätigkeiten) und gibt die Bytes zurück.
     info (optional, dict) wird mit Angaben für das Protokoll gefüllt."""
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4, pageCompression=1)
     c.setTitle("Elternstunden – Aushang")
     c.setAuthor("Elternstunden")
     c.setSubject("Stand der Elternarbeitsstunden")
-    pages, task_pages, n_tasks = 0, 0, 0
-    for k in kitas:
-        d = kita_summary(k, year)
-        d["with_tasks"] = with_tasks
-        if d["n"]:
-            _page(c, k, d, (note or "").strip(), k.contact_email)
-            c.showPage()
-            pages += 1
-        # offene Tätigkeiten hängen nicht davon ab, ob im gewählten Kita-Jahr Familien vorhanden sind
-        tasks = open_tasks_for_poster(k.id) if with_tasks else []
-        n_tasks += len(tasks)
-        if tasks:
-            before = c.getPageNumber()
-            _task_pages(c, k, tasks, base_url)
-            c.showPage()
-            c.setPageSize(A4)              # nach den Querformat-Seiten wieder Hochformat
-            task_pages += c.getPageNumber() - before
-            pages += 1
+    pages, task_pages = 0, 0
+    k = the_kita()
+    d = kita_summary(k, year)
+    d["with_tasks"] = with_tasks
+    if d["n"]:
+        _page(c, k, d, (note or "").strip(), k.contact_email)
+        c.showPage()
+        pages += 1
+    # offene Tätigkeiten hängen nicht davon ab, ob im gewählten Kita-Jahr Familien vorhanden sind
+    tasks = open_tasks_for_poster() if with_tasks else []
+    n_tasks = len(tasks)
+    if tasks:
+        before = c.getPageNumber()
+        _task_pages(c, k, tasks, base_url)
+        c.showPage()
+        c.setPageSize(A4)              # nach den Querformat-Seiten wieder Hochformat
+        task_pages += c.getPageNumber() - before
+        pages += 1
     if not pages:
         _text(c, W / 2, H / 2, "Für die Auswahl liegen keine Familien vor.", 14, align="center")
         c.showPage()

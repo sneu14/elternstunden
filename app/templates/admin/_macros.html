@@ -11,18 +11,6 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 {%- endmacro %}
 
-{% macro kita_filter(kitas, kita, endpoint) -%}
-  {% if kitas|length > 1 %}
-  <form method="get" class="row">
-    {% for k, v in request.args.items() if k != 'kita' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
-    <select name="kita" onchange="this.form.submit()">
-      <option value="">Alle Kitas</option>
-      {% for k in kitas %}<option value="{{ k.id }}" {{ 'selected' if kita and kita.id == k.id }}>{{ k.name }}</option>{% endfor %}
-    </select>
-  </form>
-  {% endif %}
-{%- endmacro %}
-
 {% macro year_filter(years, year, cur_year) -%}
   <form method="get" class="row">
     {% for k, v in request.args.items() if k != 'jahr' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}

@@ -6,17 +6,15 @@
 <div class="row" style="margin-bottom:.75rem">
   <h1 style="margin:0">Familien</h1>
   <span class="spacer"></span>
-  <a class="btn" href="{{ url_for('admin.family_new', kita=kita.id if kita else None) }}">+ Familie</a>
-  <a class="btn sec" href="{{ url_for('admin.qr_print', kita=kita.id if kita else None, gruppe=tag.id if tag else None) }}" target="_blank">QR-Codes drucken</a>
-  <a class="btn sec" href="{{ url_for('admin.families_csv', kita=kita.id if kita else None, jahr=year, gruppe=tag.id if tag else None) }}">CSV</a>
+  <a class="btn" href="{{ url_for('admin.family_new') }}">+ Familie</a>
+  <a class="btn sec" href="{{ url_for('admin.qr_print', gruppe=tag.id if tag else None) }}" target="_blank">QR-Codes drucken</a>
+  <a class="btn sec" href="{{ url_for('admin.families_csv', jahr=year, gruppe=tag.id if tag else None) }}">CSV</a>
 </div>
 
 <div class="filters">
   {{ m.year_filter(years, year, cur_year) }}
-  {{ m.kita_filter(kitas, kita, 'admin.families') }}
   {{ m.tag_filter(tags, tag) }}
   <form method="get" class="row">
-    {% if kita %}<input type="hidden" name="kita" value="{{ kita.id }}">{% endif %}
     {% if year %}<input type="hidden" name="jahr" value="{{ year }}">{% endif %}
     {% if tag %}<input type="hidden" name="gruppe" value="{{ tag.id }}">{% endif %}
     <select name="status" onchange="this.form.submit()">
@@ -36,7 +34,7 @@
 <div class="card" style="padding:0">
 <div class="table-wrap"><table>
   <tr>
-    <th>Familie</th>{{ m.tags_th() }}{% if multiple_kitas %}<th class="hide-sm">Kita</th>{% endif %}
+    <th>Familie</th>{{ m.tags_th() }}
     <th class="num">Jahressoll</th><th class="num">Soll bisher</th><th class="num">Geleistet</th><th class="num hide-sm" title="Übertrag aus dem Vorjahr">Übertrag</th>
     <th class="num hide-sm">Offen</th><th class="num">Differenz</th><th class="num" title="Betrag für die bis heute fehlenden Stunden">Betrag bisher</th>
   </tr>
@@ -45,7 +43,6 @@
     <td><a href="{{ url_for('admin.family', fid=s.family.id, jahr=year) }}"><b>{{ s.family.name }}</b></a>
       {% if s.family.children %}<div class="small muted">{{ s.family.children }}</div>{% endif %}</td>
     {{ m.tags_td(s.family) }}
-    {% if multiple_kitas %}<td class="hide-sm">{{ s.family.kita.name }}</td>{% endif %}
     <td class="num">{{ s.yearly_target|hours }}</td>
     <td class="num">{{ s.target_to_date|hours }}</td>
     <td class="num">{{ s.done|hours }}</td>
@@ -55,7 +52,7 @@
     <td class="num">{{ s.amount_to_date|euro if s.amount_to_date else '–' }}</td>
   </tr>
   {% else %}
-  <tr><td colspan="{{ 8 + (1 if has_tags else 0) + (1 if multiple_kitas else 0) }}" class="muted">Keine Familien gefunden.</td></tr>
+  <tr><td colspan="{{ 8 + (1 if has_tags else 0) }}" class="muted">Keine Familien gefunden.</td></tr>
   {% endfor %}
 </table></div>
 </div>

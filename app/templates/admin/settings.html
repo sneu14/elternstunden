@@ -179,7 +179,7 @@
     {{ m.csrf() }}
     <h2>Farbliche Markierung (Ampel)</h2>
     <p class="small muted">Maßgeblich ist der Rückstand gegenüber dem Soll bis heute (Soll bis heute − geleistete Stunden).
-      Die Grenzen gelten für alle Kitas, die Familienliste, das Dashboard, die Eltern-App und die Monats-Mail.</p>
+      Die Grenzen gelten für die Familienliste, das Dashboard, die Eltern-App und die Monats-Mail.</p>
     <div class="form-grid">
       <div><label><span class="pill green">grün</span> wenn Rückstand kleiner oder gleich (h)</label>
         <input type="text" inputmode="decimal" name="green" value="{{ t.green|hours }}" required></div>
@@ -192,8 +192,8 @@
       <span class="pill neutral">grau</span> markiert. Soll es keinen grauen Bereich geben, beide Werte gleich setzen.
       Vorgabe aus der Konfiguration: {{ defaults.green|hours }} / {{ defaults.yellow|hours }} / {{ defaults.red|hours }} h.</p>
     <p><button name="action" value="thresholds">Speichern</button></p>
-    <p class="small muted" style="margin-bottom:0">Den Betrag pro fehlender Stunde legen Sie je Kita und Kita-Jahr unter
-      <a href="{{ url_for('admin.kitas') }}">Kitas</a> fest.</p>
+    <p class="small muted" style="margin-bottom:0">Den Betrag pro fehlender Stunde legen Sie je Kita-Jahr unter
+      <a href="{{ url_for('admin.kitas') }}">Kita</a> fest.</p>
   </form>
 
   <form method="post" class="card" id="privacy">

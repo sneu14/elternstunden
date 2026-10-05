@@ -11,14 +11,6 @@
     {{ m.csrf() }}
     <h2>1. Datei auswählen</h2>
     <input type="file" name="file" accept=".csv,.txt,text/csv" required>
-    {% if kitas|length > 1 %}
-    <label>Familien suchen in</label>
-    <select name="kita_id">
-      <option value="">allen Kitas</option>
-      {% for k in kitas %}<option value="{{ k.id }}" {{ 'selected' if kita_id == k.id }}>{{ k.name }}</option>{% endfor %}
-    </select>
-    <p class="small muted" style="margin:.2rem 0 0">Nötig, wenn es denselben Familiennamen in mehreren Kitas gibt.</p>
-    {% endif %}
     <label>Importierte Stunden</label>
     <label class="check"><input type="radio" name="approve" value="1" {{ 'checked' if approve }}> direkt freigeben (zählen sofort)</label>
     <label class="check"><input type="radio" name="approve" value="0" {{ 'checked' if not approve }}> als offen importieren (unter „Freigaben“ prüfen)</label>
@@ -60,7 +52,6 @@
   <form method="post" class="row">
     {{ m.csrf() }}
     <input type="hidden" name="digest" value="{{ digest }}">
-    <input type="hidden" name="kita_id" value="{{ kita_id or '' }}">
     <input type="hidden" name="approve" value="{{ '1' if approve else '0' }}">
     {% if res.valid %}
     <button class="ok" name="action" value="import"
@@ -79,7 +70,6 @@
     <tr class="{{ 'st-red' if r.error else ('st-neutral' if r.duplicate else 'st-green') }}">
       <td class="num muted">{{ r.line }}</td>
       <td>{% if r.family %}<a href="{{ url_for('admin.family', fid=r.family.id) }}">{{ r.family.name }}</a>
-          {% if kitas|length > 1 %}<div class="small muted">{{ r.family.kita.name }}</div>{% endif %}
           {% else %}{{ r.name or r.raw[0] }}{% endif %}</td>
       {{ m.tags_td(r.family) }}
       <td class="nowrap">{{ r.work_date|d if r.work_date else (r.raw[1] if r.raw|length > 1 else '') }}</td>

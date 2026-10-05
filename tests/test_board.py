@@ -171,7 +171,7 @@ def test_board_and_poster_without_carry(app, admin):
         db.session.add(WorkEntry(family_id=1, work_date=date.today(), hours=2, description="heute", status="approved"))
         db.session.commit()
         close_year(k, y - 1, "test")  # 6 h Übertrag
-        gross = sum(s.yearly_target for s in families_for_year(1, y))
+        gross = sum(s.yearly_target for s in families_for_year(y))
         d = kita_summary(k)
         assert d["total"] == 2 and d["carry"] == 6              # geleistet ohne Übertrag
         assert abs(d["soll"] - (gross - 6)) < 0.05              # Jahresziel abzüglich Übertrag

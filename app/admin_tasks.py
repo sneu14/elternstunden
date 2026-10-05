@@ -5,7 +5,7 @@ from flask import abort, flash, g, redirect, render_template, request, url_for
 
 from . import fmt_hours
 from .admin import bp, login_required, safe_admin_path, staff_required
-from .models import Family, Kita, Tag, Task, db
+from .models import Family, Tag, Task, db, the_kita
 from .tasks import assign, complete_by_admin, free_summary, release
 from .utils import FormError, family_key, parse_date, parse_hours
 
@@ -15,10 +15,7 @@ def _task_from_form(t, form):
     if not t.title:
         raise FormError("Bitte einen Titel angeben.")
     t.description = (form.get("description") or "").strip()[:1000] or None
-    kid = form.get("kita_id", type=int)
-    if kid and not db.session.get(Kita, kid):
-        raise FormError("Unbekannte Kita.")
-    t.kita_id = kid or None
+    t.kita_id = the_kita().id  # eine Kita pro Instanz
     t.estimated_hours = parse_hours(form.get("estimated_hours"), required=False, max_value=24)
     t.due_date = parse_date(form.get("due_date"), required=False)
     t.visible_from = parse_date(form.get("visible_from"), required=False)
@@ -31,8 +28,6 @@ def _task_from_form(t, form):
         fam = db.session.get(Family, fid) if fid else None
         if fid and not fam:
             raise FormError("Unbekannte Familie.")
-        if fam and t.kita_id and fam.kita_id != t.kita_id:
-            raise FormError(f"Familie {fam.name} gehört nicht zur gewählten Kita.")
         assign(t, fam)
 
 
@@ -51,7 +46,6 @@ def _back(default):
 @bp.get("/taetigkeiten")
 @staff_required
 def tasks():
-    kitas = Kita.query.order_by(Kita.name).all()
     tags = Tag.query.order_by(Tag.name).all()
     q = Task.query
     show_done = g.admin.is_full_admin and request.args.get("erledigt") == "1"
@@ -59,9 +53,6 @@ def tasks():
     status = request.args.get("status")
     if status in (Task.OPEN, Task.BOOKED) and not show_done:
         q = q.filter(Task.status == status)
-    kita_id = request.args.get("kita", type=int)
-    if kita_id:
-        q = q.filter((Task.kita_id == kita_id) | Task.kita_id.is_(None))
     tag_id = request.args.get("gruppe", type=int)
     tag = db.session.get(Tag, tag_id) if tag_id else None
     if tag:
@@ -71,22 +62,22 @@ def tasks():
     else:
         items = q.order_by(Task.status.desc(), Task.due_date.is_(None), Task.due_date, Task.created_at).all()
     counts = {s: Task.query.filter_by(status=s).count() for s in (Task.OPEN, Task.BOOKED)}
-    return render_template("admin/tasks.html", items=items, kitas=kitas, tags=tags, tag=tag, kita_id=kita_id,
+    return render_template("admin/tasks.html", items=items, tags=tags, tag=tag,
                            status=status, show_done=show_done, counts=counts,
-                           free=free_summary(kita_id, tag.id if tag else None))
+                           free=free_summary(tag.id if tag else None))
 
 
 @bp.route("/taetigkeiten/neu", methods=["GET", "POST"])
 @staff_required
 def task_new():
-    t = Task(kita_id=request.args.get("kita", type=int))
+    t = Task()
     selected = set()
     if request.method == "GET":
         # Vorlage (⧉ bzw. "ähnliche anlegen") füllt nur das Formular vor. Die Gruppen werden bewusst nicht
         # an das neue Objekt gehängt – sonst landet es vorzeitig in der DB-Sitzung.
         src = db.session.get(Task, request.args.get("von", type=int) or 0)
         if src and (src.status != Task.DONE or g.admin.is_full_admin):
-            t.title, t.description, t.kita_id = src.title, src.description, src.kita_id
+            t.title, t.description = src.title, src.description
             t.estimated_hours, t.due_date, t.visible_from = src.estimated_hours, src.due_date, src.visible_from
             selected = {tg.id for tg in src.tags}
     if request.method == "POST":
@@ -108,8 +99,8 @@ def task_new():
 
 
 def _form_ctx():
-    return {"kitas": Kita.query.order_by(Kita.name).all(), "all_tags": Tag.query.order_by(Tag.name).all(),
-            "families": sorted(Family.query.filter_by(active=True).join(Kita).all(), key=family_key)}
+    return {"all_tags": Tag.query.order_by(Tag.name).all(),
+            "families": sorted(Family.query.filter_by(active=True).all(), key=family_key)}
 
 
 @bp.route("/taetigkeiten/<int:tid>/bearbeiten", methods=["GET", "POST"])

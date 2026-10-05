@@ -67,27 +67,18 @@ def test_worker_create_edit_delete(app, worker):
         assert Task.query.count() == 0
 
 
-def test_visibility_by_group_and_kita(app, admin):
+def test_visibility_by_group(app, admin):
     with app.app_context():
         garten = Tag(name="Garten", color="#43a047")
-        k2 = Kita(name="Regenbogen")
-        db.session.add_all([garten, k2])
+        db.session.add(garten)
         f1 = db.session.get(Family, 1)
         f1.tags.append(garten)
-        db.session.add(Family(name="Andere Kita", kita=k2))
-        db.session.add_all([
-            Task(title="Für alle"),
-            Task(title="Nur Garten", tags=[garten]),
-            Task(title="Nur Kita 1", kita_id=1),
-            Task(title="Nur Regenbogen", kita=k2),
-        ])
+        db.session.add_all([Task(title="Für alle"), Task(title="Nur Garten", tags=[garten])])
         db.session.commit()
-    h1 = fam_client(app, 1, "10.0.0.1").get("/app/taetigkeiten").data.decode()   # Müller: Kita 1, Garten
-    h2 = fam_client(app, 2, "10.0.0.2").get("/app/taetigkeiten").data.decode()   # Schmidt: Kita 1, keine Gruppe
-    h3 = fam_client(app, 3, "10.0.0.3").get("/app/taetigkeiten").data.decode()   # Kita 2
-    assert all(t in h1 for t in ["Für alle", "Nur Garten", "Nur Kita 1"]) and "Nur Regenbogen" not in h1
-    assert "Für alle" in h2 and "Nur Kita 1" in h2 and "Nur Garten" not in h2
-    assert "Für alle" in h3 and "Nur Regenbogen" in h3 and "Nur Kita 1" not in h3 and "Nur Garten" not in h3
+    h1 = fam_client(app, 1, "10.0.0.1").get("/app/taetigkeiten").data.decode()   # Müller: Garten
+    h2 = fam_client(app, 2, "10.0.0.2").get("/app/taetigkeiten").data.decode()   # Schmidt: keine Gruppe
+    assert "Für alle" in h1 and "Nur Garten" in h1
+    assert "Für alle" in h2 and "Nur Garten" not in h2
 
 
 def test_booking_hides_task_from_others_and_is_exclusive(app):
@@ -254,15 +245,10 @@ def test_assign_family_when_creating_and_editing(app, worker):
         assert (t.status, t.family_id) == ("open", None)
 
 
-def test_assign_family_of_other_kita_rejected(app, worker):
+def test_new_task_belongs_to_the_kita(app, worker):
+    new_task(worker, title="X")
     with app.app_context():
-        k2 = Kita(name="Regenbogen")
-        db.session.add_all([k2, Family(name="Fremd", kita=k2)])
-        db.session.commit()
-    r = new_task(worker, title="X", kita_id="1", family_id="3")
-    assert any("gehört nicht zur gewählten Kita" in f for f in flashes(r))
-    with app.app_context():
-        assert Task.query.count() == 0
+        assert Task.query.one().kita_id == Kita.query.one().id
 
 
 def test_free_summary_on_dashboard_and_tasks_page(app, admin):
@@ -500,9 +486,9 @@ def test_visible_from_hides_task_until_date(app, admin):
         assert later.visible_from == tomorrow and later.scheduled
         fam = db.session.get(Family, 1)
         assert [t.title for t in open_tasks_for(fam)] == ["Sandkasten auffüllen"]
-        assert [t.title for t in open_tasks_for_poster(1)] == ["Sandkasten auffüllen"]
-        assert free_summary(1, published_only=True)["count"] == 1
-        assert free_summary(1) == {**free_summary(1), "count": 2, "scheduled": 1}   # Verwaltung zählt alle
+        assert [t.title for t in open_tasks_for_poster()] == ["Sandkasten auffüllen"]
+        assert free_summary(published_only=True)["count"] == 1
+        assert free_summary() == {**free_summary(), "count": 2, "scheduled": 1}   # Verwaltung zählt alle
         try:
             book(later.id, fam, 5)
             raise AssertionError("noch nicht sichtbare Tätigkeit darf nicht übernommen werden")

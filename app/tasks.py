@@ -15,36 +15,34 @@ def _published(q):
 
 
 def _visible_filter(q, family):
-    """Einschränkung auf Tätigkeiten, die eine Familie sehen darf (Kita, Gruppen, "sichtbar ab")."""
-    q = _published(q).filter(or_(Task.kita_id.is_(None), Task.kita_id == family.kita_id))
+    """Einschränkung auf Tätigkeiten, die eine Familie sehen darf (Gruppen, "sichtbar ab")."""
+    q = _published(q)
     tag_ids = [t.id for t in family.tags]
     no_group = ~Task.tags.any()
     return q.filter(or_(no_group, Task.tags.any(Tag.id.in_(tag_ids))) if tag_ids else no_group)
 
 
-def open_tasks_query(kita_id=None, tag_id=None):
-    """Offene Tätigkeiten, optional für eine Kita (inkl. "alle Kitas") und eine Gruppe (inkl. "ohne Gruppe")."""
+def open_tasks_query(tag_id=None):
+    """Offene Tätigkeiten, optional für eine Gruppe (inkl. "ohne Gruppe")."""
     q = Task.query.filter(Task.status == Task.OPEN)
-    if kita_id:
-        q = q.filter(or_(Task.kita_id.is_(None), Task.kita_id == kita_id))
     if tag_id:
         q = q.filter(or_(~Task.tags.any(), Task.tags.any(Tag.id == tag_id)))
     return q
 
 
-def free_summary(kita_id=None, tag_id=None, published_only=False):
+def free_summary(tag_id=None, published_only=False):
     """Noch zur freien Verfügung: Anzahl offener Tätigkeiten, Summe der geschätzten Stunden,
     Anzahl ohne Schätzung, davon noch nicht sichtbar (scheduled). Für Aushang/Dashboard nur sichtbare."""
-    q = open_tasks_query(kita_id, tag_id)
+    q = open_tasks_query(tag_id)
     items = (_published(q) if published_only else q).all()
     return {"count": len(items), "hours": round(sum(float(t.estimated_hours or 0) for t in items), 2),
             "unestimated": sum(1 for t in items if not t.estimated_hours),
             "scheduled": sum(1 for t in items if t.scheduled)}
 
 
-def open_tasks_for_poster(kita_id):
+def open_tasks_for_poster():
     """Offene, bereits sichtbare Tätigkeiten für Aushang und Info-Dashboard."""
-    return _order(_published(open_tasks_query(kita_id))).all()
+    return _order(_published(open_tasks_query())).all()
 
 
 def assign(task, family):

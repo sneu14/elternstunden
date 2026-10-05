@@ -7,7 +7,7 @@
 <div class="row" style="margin-bottom:.75rem">
   <h1 style="margin:0">{{ 'Erledigte Tätigkeiten' if show_done else 'Tätigkeiten' }}</h1>
   <span class="spacer"></span>
-  {% if not show_done %}<a class="btn" href="{{ url_for('admin.task_new', kita=kita_id) }}">+ Tätigkeit</a>{% endif %}
+  {% if not show_done %}<a class="btn" href="{{ url_for('admin.task_new') }}">+ Tätigkeit</a>{% endif %}
   {% if g.admin.is_full_admin %}
     <a class="btn sec" href="{{ url_for('admin.fixed_tasks') }}">Feste Tätigkeiten</a>
     {% if show_done %}<a class="btn sec" href="{{ url_for('admin.tasks') }}">Zu den offenen</a>
@@ -16,7 +16,7 @@
 </div>
 {% if not show_done %}
 <div class="kpis">
-  <div class="kpi"><div class="v">{{ free.count }}</div><div class="l">Tätigkeiten frei{% if kita_id or tag %} (Filter){% endif %}{% if free.scheduled %}, davon {{ free.scheduled }} noch nicht sichtbar{% endif %}</div></div>
+  <div class="kpi"><div class="v">{{ free.count }}</div><div class="l">Tätigkeiten frei{% if tag %} (Filter){% endif %}{% if free.scheduled %}, davon {{ free.scheduled }} noch nicht sichtbar{% endif %}</div></div>
   <div class="kpi"><div class="v">{{ free.hours|hours }} h</div><div class="l">frei verfügbar (geschätzt){% if free.unestimated %}, {{ free.unestimated }} ohne Schätzung{% endif %}</div></div>
   <div class="kpi"><div class="v">{{ counts.booked }}</div><div class="l">übernommen, noch nicht erledigt</div></div>
 </div>
@@ -36,27 +36,17 @@
     </select>
   </form>
   {% endif %}
-  {% if kitas|length > 1 %}
-  <form method="get" class="row">
-    {% for k, v in request.args.items() if k != 'kita' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
-    <select name="kita" onchange="this.form.submit()" aria-label="Kita">
-      <option value="">Alle Kitas</option>
-      {% for k in kitas %}<option value="{{ k.id }}" {{ 'selected' if kita_id == k.id }}>{{ k.name }}</option>{% endfor %}
-    </select>
-  </form>
-  {% endif %}
   {{ m.tag_filter(tags, tag) }}
 </div>
 
 <div class="card" style="padding:0">
   <div class="table-wrap"><table>
-    <tr><th>Tätigkeit</th>{{ m.tags_th() }}{% if kitas|length > 1 %}<th>Kita</th>{% endif %}<th class="num">ca. Std.</th>
+    <tr><th>Tätigkeit</th>{{ m.tags_th() }}<th class="num">ca. Std.</th>
       <th>bis</th><th>Status</th><th></th></tr>
     {% for t in items %}
     <tr class="{{ 'st-neutral' if t.status == 'booked' else '' }}">
       <td><b>{{ t.title }}</b>{% if t.description %}<div class="small muted pre">{{ t.description|truncate(160) }}</div>{% endif %}</td>
       {% if has_tags %}<td class="tags-col">{% if t.tags %}<span class="tags">{% for tg in t.tags %}{{ m.tag(tg) }}{% endfor %}</span>{% else %}<span class="small muted">alle</span>{% endif %}</td>{% endif %}
-      {% if kitas|length > 1 %}<td class="small">{{ t.kita.name if t.kita else 'alle' }}</td>{% endif %}
       <td class="num">{{ t.estimated_hours|hours if t.estimated_hours else '' }}</td>
       <td class="nowrap small {{ 'overdue' if t.overdue }}">{{ t.due_date|d }}</td>
       <td class="small">

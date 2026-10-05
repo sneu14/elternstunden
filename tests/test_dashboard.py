@@ -78,7 +78,7 @@ def test_charts_exclude_carry(app, admin):
     assert sum(series["ist"]) == 2
     with app.app_context():
         from app.calc import families_for_year
-        statuses = families_for_year(1, y)
+        statuses = families_for_year(y)
         gross = sum(s.yearly_target for s in statuses)
     # kumuliertes Soll = Summe der Jahressolls abzüglich 6 h Übertrag, Monats-Soll passend dazu
     assert abs(series["soll_cum"][-1] - (gross - 6)) < 0.05
@@ -87,7 +87,7 @@ def test_charts_exclude_carry(app, admin):
     # ohne net=True zählt der Übertrag weiterhin im ersten Monat zum Ist
     with app.app_context():
         from app.calc import monthly_series
-        assert monthly_series(families_for_year(1, y))["carry_total"] == 6
+        assert monthly_series(families_for_year(y))["carry_total"] == 6
 
 
 def test_statistics_include_carry(app, admin):
@@ -95,7 +95,6 @@ def test_statistics_include_carry(app, admin):
     with app.app_context():
         k = db.session.get(Kita, 1)
         y = period_for(k).year
-        db.session.add(Kita(name="Regenbogen"))
         t = Tag(name="Garten", color="#43a047")
         fam = db.session.get(Family, 1)
         fam.tags.append(t)
@@ -103,16 +102,12 @@ def test_statistics_include_carry(app, admin):
         db.session.add(WorkEntry(family_id=1, work_date=date.today(), hours=2, description="heute", status="approved"))
         db.session.commit()
         close_year(k, y - 1, "test")  # 6 h Übertrag
-        from app.models import Family as F
-        db.session.add(F(name="Dritte", kita=db.session.get(Kita, 2)))  # zweite Kita -> Tabelle "Nach Kita"
-        db.session.commit()
     h = admin.get("/admin/").data.decode()
     kpis = h[h.index('<div class="kpis">'):h.index('<div class="grid grid-2">')]
     assert '<div class="v">2</div><div class="l">geleistete Stunden</div>' in kpis  # ohne Übertrag
     assert "Jahressoll abzgl. Übertrag" in kpis
     assert '<div class="v">6</div><div class="l">Übertrag aus dem Vorjahr' in kpis   # eigene Kachel
-    kita = h[h.index("<h2>Nach Kita</h2>"):]
-    assert "Ist inkl. Übertrag" in kita and "davon Übertrag" in kita
+    assert "<h2>Nach Kita</h2>" not in h                              # eine Kita pro Instanz
     gruppe = h[h.index("<h2>Nach Gruppe</h2>"):]
     assert "davon Übertrag" in gruppe and '<td class="num">8</td>' in gruppe and '<td class="num">6</td>' in gruppe
 
@@ -133,7 +128,7 @@ def test_cumulative_soll_matches_kpi_difference(app, admin):
         db.session.add(WorkEntry(family_id=1, work_date=start + timedelta(days=3), hours=1.5, description="a", status="approved"))
         db.session.add(WorkEntry(family_id=1, work_date=date.today(), hours=1.5, description="b", status="approved"))
         db.session.commit()
-        statuses = families_for_year(1)
+        statuses = families_for_year()
         soll_bisher = sum(s.net_target_to_date for s in statuses)
         ist = sum(s.done for s in statuses)
         series = monthly_series(statuses, net=True)
@@ -181,7 +176,7 @@ def test_daily_cumulative_curve_without_kink(app):
         p = period_for(k)
         db.session.add(WorkEntry(family_id=1, work_date=date.today(), hours=3, description="x", status="approved"))
         db.session.commit()
-        statuses = families_for_year(1)
+        statuses = families_for_year()
         d = monthly_series(statuses, net=True)["daily"]
     n = (p.end - p.start).days
     assert len(d["soll"]) == len(d["labels"]) == n + 1 and d["soll"][0] == 0

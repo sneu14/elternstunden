@@ -143,7 +143,7 @@ def build_datasheet(family, admin_name=None):
     ], st, width))
 
     # ---- Jahreswerte
-    years = sorted(set(available_years(f.kita_id)) | {r.start_year for r in f.years})
+    years = sorted(set(available_years()) | {r.start_year for r in f.years})
     notes = {r.start_year: r for r in f.years}
     rows = []
     for y in years:

@@ -22,7 +22,7 @@
     {% for e in entries %}
     <tr>
       <td><input class="sel" type="checkbox" name="ids" value="{{ e.id }}" form="bulk"></td>
-      <td><a href="{{ url_for('admin.family', fid=e.family.id) }}">{{ e.family.name }}</a>{% if multiple_kitas %}<div class="small muted">{{ e.family.kita.name }}</div>{% endif %}</td>
+      <td><a href="{{ url_for('admin.family', fid=e.family.id) }}">{{ e.family.name }}</a></td>
       {{ m.tags_td(e.family) }}
       <td class="nowrap">{{ e.work_date|d }}</td>
       <td class="num"><b>{{ e.hours|hours }}</b></td>

@@ -171,7 +171,7 @@ def create_app(config=Config):
         from .settings import privacy
         cfg = current_app.config
         return render_template(
-            "privacy.html", p=privacy(), kitas=[k.name for k in Kita.query.order_by(Kita.name)],
+            "privacy.html", p=privacy(), kitas=[k.name for k in Kita.query.limit(1)],
             family_cookie=cfg["FAMILY_COOKIE_NAME"], session_cookie=cfg["SESSION_COOKIE_NAME"],
             family_days=cfg["FAMILY_COOKIE_DAYS"], back="/admin/" if request.args.get("von") == "admin" else "/app/")
 

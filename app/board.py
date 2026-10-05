@@ -59,12 +59,11 @@ def open_tasks(token):
         return jsonify({"error": "invalid"}), err[1]
     from .poster import free_text
     from .tasks import free_summary, open_tasks_for_poster
-    kita = the_kita()
-    free = free_summary(kita.id, published_only=True)
+    free = free_summary(published_only=True)
     text = ""
     if free["count"]:
         text = free_text(free["count"])
-    ids = [t.id for t in open_tasks_for_poster(kita.id)] if cfg["tasks"] else []
+    ids = [t.id for t in open_tasks_for_poster()] if cfg["tasks"] else []
     return jsonify({"open": ids, "free_text": text})
 
 
@@ -82,7 +81,7 @@ def show(token):
     base = current_app.config["PUBLIC_BASE_URL"]
     tasks = []
     if cfg["tasks"]:
-        for t in open_tasks_for_poster(kita.id):
+        for t in open_tasks_for_poster():
             svg = qr_svg(f"{base}/app/taetigkeiten/{t.id}")
             tasks.append((t, Markup(svg.split("?>", 1)[1] if svg.startswith("<?xml") else svg)))
     # Info-Dashboard: alle Kennzahlen ohne Nachkommastellen

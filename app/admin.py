@@ -85,7 +85,6 @@ def inject():
     if getattr(g, "admin", None):
         ctx["open_tasks_count"] = Task.query.filter(Task.status != Task.DONE).count()
     if getattr(g, "admin", None) and g.admin.is_full_admin:
-        ctx["multiple_kitas"] = Kita.query.count() > 1
         ctx["has_tags"] = db.session.query(Tag.id).first() is not None
         ctx["pending_count"] = WorkEntry.query.filter_by(status=WorkEntry.PENDING).count()
     return ctx
@@ -144,11 +143,6 @@ def _mail_allowed():
 
 # ---------------------------------------------------------------- Helfer
 
-def _kita_filter():
-    kid = request.args.get("kita", type=int)
-    return kid, (db.session.get(Kita, kid) if kid else None)
-
-
 def _tag_filter():
     """Gruppenfilter (?gruppe=<id>) und Liste aller Gruppen für die Auswahl."""
     tags = Tag.query.order_by(Tag.name).all()
@@ -168,9 +162,9 @@ def _next_tag_color():
     return next((c for c in TAG_PALETTE if c not in used), TAG_PALETTE[Tag.query.count() % len(TAG_PALETTE)])
 
 
-def _year_filter(kita_id):
+def _year_filter():
     """Ausgewähltes Kita-Jahr (?jahr=2025) oder None für das aktuelle, plus Auswahlliste."""
-    years = available_years(kita_id)
+    years = available_years()
     year = request.args.get("jahr", type=int)
     if year is not None and not 2000 <= year <= 2100:
         year = None
@@ -198,23 +192,13 @@ def _back(default):
 @bp.get("/")
 @login_required
 def dashboard():
-    kita_id, kita = _kita_filter()
-    year, years = _year_filter(kita_id)
+    year, years = _year_filter()
     tag_id, tag, tags = _tag_filter()
-    statuses = families_for_year(kita_id, year, tag_id=tag_id)
+    statuses = families_for_year(year, tag_id=tag_id)
     series = monthly_series(statuses, net=True)  # Übersicht: ohne Überträge, Soll um Überträge gekürzt
     counts = {k: 0 for k in STATUS}
     for s in statuses:
         counts[s.status] += 1
-    per_kita = {}
-    for s in statuses:
-        k = per_kita.setdefault(s.family.kita.name, {"soll": 0, "soll_bisher": 0, "ist": 0, "uebertrag": 0, "offen": 0, "n": 0})
-        k["soll"] += s.yearly_target
-        k["soll_bisher"] += s.target_to_date
-        k["ist"] += s.total
-        k["uebertrag"] += s.carry_in
-        k["offen"] += s.pending
-        k["n"] += 1
     totals = {
         "soll": sum(s.yearly_target for s in statuses),
         "soll_bisher": sum(s.target_to_date for s in statuses),
@@ -238,13 +222,11 @@ def dashboard():
             d["offen"] += s.pending
     per_tag = sorted(per_tag.values(), key=lambda d: d["tag"].name.lower())
     worst = sorted([s for s in statuses if s.deficit > 0], key=lambda s: -s.deficit)[:10]
-    # Geleistete Stunden der letzten 7 Tage (heute eingeschlossen), passend zu Kita- und Gruppenfilter
+    # Geleistete Stunden der letzten 7 Tage (heute eingeschlossen), passend zum Gruppenfilter
     since = date.today() - timedelta(days=6)
     recent_q = (WorkEntry.query.join(Family)
                 .filter(WorkEntry.work_date >= since, WorkEntry.work_date <= date.today(),
                         WorkEntry.status != WorkEntry.REJECTED))
-    if kita_id:
-        recent_q = recent_q.filter(Family.kita_id == kita_id)
     if tag_id:
         recent_q = recent_q.filter(Family.tags.any(Tag.id == tag_id))
     recent = recent_q.order_by(WorkEntry.work_date.desc(), WorkEntry.id.desc()).limit(200).all()
@@ -255,10 +237,9 @@ def dashboard():
     }
     from .tasks import free_summary
     return render_template("admin/dashboard.html", tags=tags, tag=tag, per_tag=per_tag, open_closings=pending_closings(),
-                           free=free_summary(kita_id, tag_id), board_active=bool(dashboard_config()["token"]),
+                           free=free_summary(tag_id), board_active=bool(dashboard_config()["token"]),
                            recent=recent, recent_sum=recent_sum, since=since, statuses=statuses, series=series, counts=counts,
-                           per_kita=per_kita, totals=totals, worst=worst, kitas=Kita.query.order_by(Kita.name).all(),
-                           kita=kita, years=years, year=year, cur_year=_current_year(kita_id),
+                           totals=totals, worst=worst, years=years, year=year, cur_year=_current_year(),
                            periods=sorted({s.period.label for s in statuses}), school_year_label=school_year_label)
 
 
@@ -267,26 +248,24 @@ def dashboard():
 def poster_pdf():
     """PDF-Aushang mit dem Stand der ganzen Kita (ohne Angaben zu einzelnen Familien)."""
     from .poster import build_poster
-    kita_id, kita = _kita_filter()
-    year, _years = _year_filter(kita_id)
+    year, _years = _year_filter()
     note = (request.args.get("hinweis") or "").strip()[:300]
-    kitas = [kita] if kita else Kita.query.order_by(Kita.name).all()
     with_tasks = "1" in request.args.getlist("taetigkeiten") or "taetigkeiten" not in request.args
     info = {}
-    pdf = build_poster(kitas, year, note, with_tasks=with_tasks, base_url=current_app.config["PUBLIC_BASE_URL"], info=info)
+    pdf = build_poster(year, note, with_tasks=with_tasks, base_url=current_app.config["PUBLIC_BASE_URL"], info=info)
     current_app.logger.info("Aushang erstellt von %s: Tätigkeiten angehängt=%s, offene Tätigkeiten=%s, Tätigkeitsseiten=%s, "
                             "Kita-Jahr=%s, Parameter taetigkeiten=%s", g.admin.username, with_tasks,
                             info.get("open_tasks"), info.get("task_pages"), year or "aktuell",
                             request.args.getlist("taetigkeiten"))
-    name = "elternstunden_aushang" + (f"_{kita.name}" if kita else "") + f"_{date.today()}.pdf"
+    name = f"elternstunden_aushang_{the_kita().name}_{date.today()}.pdf"
     name = re.sub(r"[^A-Za-z0-9._-]+", "_", name)
     return Response(pdf, mimetype="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="{name}"'})
 
 
-def _current_year(kita_id=None):
-    kitas = [db.session.get(Kita, kita_id)] if kita_id else Kita.query.all()
-    return max((period_for(k).year for k in kitas if k), default=date.today().year)
+def _current_year():
+    k = the_kita()
+    return period_for(k).year if k else date.today().year
 
 
 # ---------------------------------------------------------------- Familien
@@ -294,35 +273,32 @@ def _current_year(kita_id=None):
 @bp.get("/familien")
 @login_required
 def families():
-    kita_id, kita = _kita_filter()
-    year, years = _year_filter(kita_id)
+    year, years = _year_filter()
     show_inactive = request.args.get("inaktiv") == "1"
     tag_id, tag, tags = _tag_filter()
-    statuses = families_for_year(kita_id, year, include_inactive=show_inactive, tag_id=tag_id)
+    statuses = families_for_year(year, include_inactive=show_inactive, tag_id=tag_id)
     status_filter = request.args.get("status")
     if status_filter in STATUS:
         statuses = [s for s in statuses if s.status == status_filter]
     sort = request.args.get("sort")
     if sort == "rueckstand":
         statuses.sort(key=lambda s: -s.deficit)
-    return render_template("admin/families.html", tags=tags, tag=tag, statuses=statuses, kitas=Kita.query.order_by(Kita.name).all(),
-                           kita=kita, show_inactive=show_inactive, status_filter=status_filter, sort=sort,
-                           years=years, year=year, cur_year=_current_year(kita_id), school_year_label=school_year_label)
+    return render_template("admin/families.html", tags=tags, tag=tag, statuses=statuses,
+                           show_inactive=show_inactive, status_filter=status_filter, sort=sort,
+                           years=years, year=year, cur_year=_current_year(), school_year_label=school_year_label)
 
 
 @bp.get("/familien/export.csv")
 @login_required
 def families_csv():
-    kita_id, _ = _kita_filter()
-    year, _years = _year_filter(kita_id)
+    year, _years = _year_filter()
     tag_id, _tag, _tags = _tag_filter()
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
-    multi = Kita.query.count() > 1  # Spalte "Kita" nur bei Altbeständen mit mehreren Kitas
-    w.writerow(["Kita-Jahr", *(["Kita"] if multi else []), "Familie", "Gruppen", "E-Mail", "Jahressoll", "Soll bisher", "Geleistet", "Offen (nicht freigegeben)",
+    w.writerow(["Kita-Jahr", "Familie", "Gruppen", "E-Mail", "Jahressoll", "Soll bisher", "Geleistet", "Offen (nicht freigegeben)",
                 "Übertrag aus Vorjahr", "Differenz", "Satz €/h", "Betrag bisher €", "Übertrag ins nächste Jahr", "Status"])
-    for s in families_for_year(kita_id, year, tag_id=tag_id):
-        w.writerow([s.period.label, *([_csv_text(s.family.kita.name)] if multi else []), _csv_text(s.family.name),
+    for s in families_for_year(year, tag_id=tag_id):
+        w.writerow([s.period.label, _csv_text(s.family.name),
                     _csv_text(", ".join(t.name for t in s.family.tags)), _csv_text(s.family.email),
                     *[f"{v:.2f}".replace(".", ",") for v in (s.yearly_target, s.target_to_date, s.done, s.pending,
                                                                   s.carry_in, s.diff, s.rate, s.amount_to_date,
@@ -340,7 +316,7 @@ def _family_from_form(f, form):
     f.parents = (form.get("parents") or "").strip() or None
     f.children = (form.get("children") or "").strip() or None
     f.email = (form.get("email") or "").strip() or None
-    kita = db.session.get(Kita, form.get("kita_id", type=int) or 0) or f.kita or the_kita()
+    kita = f.kita or the_kita()  # eine Kita pro Instanz
     if not kita:
         raise FormError("Es ist keine Kita angelegt.")
     f.kita = kita
@@ -369,12 +345,10 @@ def _family_from_form(f, form):
 @bp.route("/familien/neu", methods=["GET", "POST"])
 @login_required
 def family_new():
-    kitas = Kita.query.order_by(Kita.name).all()
-    if not kitas:  # nur falls init-db nicht gelaufen ist
+    if not the_kita():  # nur falls init-db nicht gelaufen ist
         db.session.add(Kita(name=current_app.config["KITA_NAME"]))
         db.session.commit()
-        kitas = Kita.query.all()
-    f = Family(active=True, send_mail=True, kita_id=request.args.get("kita", type=int) or the_kita().id)
+    f = Family(active=True, send_mail=True, kita_id=the_kita().id)
     if request.method == "POST":
         try:
             _family_from_form(f, request.form)
@@ -391,8 +365,8 @@ def family_new():
         except FormError as e:
             db.session.rollback()
             flash(str(e), "error")
-    return render_template("admin/family_form.html", f=f, kitas=kitas, all_tags=Tag.query.order_by(Tag.name).all(),
-                           cur_year=_current_year(f.kita_id), school_year_label=school_year_label)
+    return render_template("admin/family_form.html", f=f, all_tags=Tag.query.order_by(Tag.name).all(),
+                           cur_year=_current_year(), school_year_label=school_year_label)
 
 
 @bp.route("/familien/<int:fid>/bearbeiten", methods=["GET", "POST"])
@@ -408,8 +382,7 @@ def family_edit(fid):
         except FormError as e:
             db.session.rollback()
             flash(str(e), "error")
-    return render_template("admin/family_form.html", f=f, kitas=Kita.query.order_by(Kita.name).all(),
-                           all_tags=Tag.query.order_by(Tag.name).all())
+    return render_template("admin/family_form.html", f=f, all_tags=Tag.query.order_by(Tag.name).all())
 
 
 @bp.post("/familien/<int:fid>/loeschen")
@@ -439,7 +412,7 @@ def family(fid):
                                       WorkEntry.work_date >= s.period.start,
                                       WorkEntry.work_date < s.period.end)
                .order_by(WorkEntry.work_date.desc(), WorkEntry.id.desc()).all())
-    years = available_years(f.kita_id)
+    years = available_years()
     if s.period.year not in years:
         years = sorted(set(years) | {s.period.year}, reverse=True)
     mails = MailLog.query.filter_by(family_id=f.id).order_by(MailLog.sent_at.desc()).limit(10).all()
@@ -526,12 +499,11 @@ def family_qr_svg(fid):
 @login_required
 def qr_print():
     ids = request.args.getlist("id", type=int)
-    kita_id, _ = _kita_filter()
     tag_id, _tag, _tags = _tag_filter()
     if ids:
         fams = sorted(Family.query.filter(Family.id.in_(ids)).all(), key=family_key)
     else:
-        fams = [f for f in active_families(kita_id) if not tag_id or any(t.id == tag_id for t in f.tags)]
+        fams = [f for f in active_families() if not tag_id or any(t.id == tag_id for t in f.tags)]
     cards = [(f, qr_inline(f), login_url(f)) for f in fams]
     return render_template("admin/qr_print.html", cards=cards)
 
@@ -705,8 +677,6 @@ def _import_key():
 @login_required
 def csv_import():
     from .importer import MAX_BYTES, import_rows, parse_csv
-    kitas = Kita.query.order_by(Kita.name).all()
-    kita_id = request.form.get("kita_id", type=int) or None
     approve = request.form.get("approve", "1") == "1"
     action = request.form.get("action")
 
@@ -716,7 +686,7 @@ def csv_import():
             flash("Bitte eine CSV-Datei auswählen.", "error")
             return redirect(url_for("admin.csv_import"))
         data = file.read(MAX_BYTES + 1)
-        res = parse_csv(data, kita_id)
+        res = parse_csv(data)
         if res.fatal:
             flash(res.fatal, "error")
             return redirect(url_for("admin.csv_import"))
@@ -725,7 +695,7 @@ def csv_import():
         asset.data, asset.updated_at = data, utcnow()
         db.session.add(asset)
         db.session.commit()
-        return render_template("admin/import.html", res=res, kitas=kitas, kita_id=kita_id, approve=approve,
+        return render_template("admin/import.html", res=res, approve=approve,
                                digest=hashlib.sha256(data).hexdigest(), filename=file.filename)
 
     if request.method == "POST" and action == "import":
@@ -733,7 +703,7 @@ def csv_import():
         if not asset or hashlib.sha256(asset.data).hexdigest() != request.form.get("digest"):
             flash("Die Vorschau ist nicht mehr aktuell. Bitte die Datei erneut hochladen.", "error")
             return redirect(url_for("admin.csv_import"))
-        res = parse_csv(asset.data, kita_id)
+        res = parse_csv(asset.data)
         n = import_rows(res, g.admin.username, approve=approve)
         db.session.delete(asset)
         db.session.commit()
@@ -743,7 +713,7 @@ def csv_import():
         current_app.logger.info("CSV-Import durch %s: %s Einträge", g.admin.username, n)
         return redirect(url_for("admin.families") if approve else url_for("admin.approvals"))
 
-    return render_template("admin/import.html", res=None, kitas=kitas, kita_id=kita_id, approve=True)
+    return render_template("admin/import.html", res=None, approve=True)
 
 
 @bp.get("/import/vorlage.csv")
@@ -762,11 +732,10 @@ def csv_import_template():
 @bp.route("/kitas", methods=["GET", "POST"])
 @login_required
 def kitas():
+    k = the_kita()  # eine Instanz = eine Kita; weitere Kitas bitte als eigene Instanz betreiben
+    if not k:
+        abort(404)
     if request.method == "POST":
-        kid = request.form.get("id", type=int)
-        k = db.session.get(Kita, kid) if kid else None
-        if not k:  # eine Instanz = eine Kita; weitere Kitas bitte als eigene Instanz betreiben
-            abort(400)
         try:
             k.name = (request.form.get("name") or "").strip()
             if not k.name:
@@ -791,9 +760,8 @@ def kitas():
             db.session.rollback()
             flash("Speichern fehlgeschlagen (Name bereits vergeben?).", "error")
         return redirect(url_for("admin.kitas"))
-    kitas = Kita.query.order_by(Kita.name).all()
     from .calc import first_year
-    return render_template("admin/kitas.html", kitas=kitas, period_for=period_for, kita_years=_kita_years,
+    return render_template("admin/kitas.html", k=k, period_for=period_for, kita_years=_kita_years,
                            first_kita_year=first_year(), school_year_label=school_year_label)
 
 
@@ -802,7 +770,7 @@ def _kita_years(k):
     cur = period_for(k).year
     rates = {y.start_year: float(y.hourly_rate) for y in k.years}
     starts = {p.start_year: p.start_date for p in k.periods}
-    first = min([cur, *rates, *starts, *available_years(k.id)])
+    first = min([cur, *rates, *starts, *available_years()])
     rows, effective = [], 0.0
     for year in range(first, cur + 2):
         if year in rates:
@@ -935,19 +903,6 @@ def kita_purge(kid, year):
                   "gespeichert.", "ok")
             return redirect(url_for("admin.kitas") + f"#kita-{k.id}")
     return render_template("admin/purge.html", k=k, p=p, year=year, label=school_year_label(year), counts=counts)
-
-
-@bp.post("/kitas/<int:kid>/loeschen")
-@login_required
-def kita_delete(kid):
-    k = db.get_or_404(Kita, kid)
-    if k.families:
-        flash("Kita hat noch Familien und kann nicht gelöscht werden.", "error")
-    else:
-        db.session.delete(k)
-        db.session.commit()
-        flash("Kita gelöscht.", "ok")
-    return redirect(url_for("admin.kitas"))
 
 
 # ---------------------------------------------------------------- Einstellungen
