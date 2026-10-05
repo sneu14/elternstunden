@@ -136,3 +136,20 @@ def test_green_includes_threshold(app):
             "green", "green", "green", "green", "neutral", "neutral", "yellow", "yellow", "red"]
         save_thresholds(3, 3, 6)          # kein grauer Bereich, auch nicht genau auf der Grenze
         assert [status_for(d) for d in (3, 3.01)] == ["green", "yellow"]
+
+
+def test_status_mail_hours_one_decimal(app, admin):
+    from conftest import FakeSMTP
+
+    from app import fmt_hours
+    assert [fmt_hours(v, digits=1) for v in (1.59, 2.25, 2.0, -0.04, 12.349)] == ["1,6", "2,3", "2", "0", "12,3"]
+    assert fmt_hours(-1.59, sign=True, digits=1) == "-1,6" and fmt_hours(1.25) == "1,25"   # Standard bleibt 2 Stellen
+    with app.app_context():
+        db.session.add(WorkEntry(family_id=1, work_date=date.today(), hours=1.25, description="x", status="approved"))
+        db.session.commit()
+    admin.post("/admin/familien/1/mail")
+    msg = FakeSMTP.sent[-1]
+    for body in (msg.get_body(("plain",)).get_content(), msg.get_body(("html",)).get_content()):
+        import re
+        hours = re.findall(r"(\d+,\d+) ?h\b", body)
+        assert hours and all(len(h.split(",")[1]) == 1 for h in hours), hours

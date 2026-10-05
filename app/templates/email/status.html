@@ -20,21 +20,21 @@
         <div style="font-size:13px;color:#6b7785">
           {% if s.diff > 0 %}Sie liegen vor dem Soll{% elif s.diff == 0 %}Sie liegen genau im Soll{% else %}Sie liegen hinter dem Soll{% endif %}
         </div>
-        <div style="font-size:34px;font-weight:bold;color:{{ s.status_color }}">{{ s.diff|hours(sign=true) }} h</div>
+        <div style="font-size:34px;font-weight:bold;color:{{ s.status_color }}">{{ s.diff|hours(sign=true, digits=1) }} h</div>
         <div style="font-size:14px;font-weight:bold;color:{{ s.status_color }}">{{ s.status_label }}</div>
       </td></tr>
     </table>
 
     <table role="presentation" width="100%" cellpadding="6" cellspacing="0" style="margin-top:16px;font-size:15px">
-      <tr><td>Geleistet (freigegeben)</td><td align="right"><b>{{ s.done|hours }} h</b></td></tr>
-      {% if s.carry_in %}<tr><td>Übertrag aus dem Vorjahr</td><td align="right">{{ s.carry_in|hours }} h</td></tr>{% endif %}
-      <tr><td>Soll bis heute</td><td align="right">{{ s.target_to_date|hours }} h</td></tr>
-      <tr><td>Jahressoll</td><td align="right">{{ s.yearly_target|hours }} h</td></tr>
-      {% if s.pending %}<tr><td>Noch nicht freigegeben</td><td align="right">{{ s.pending|hours }} h</td></tr>{% endif %}
-      {% if s.carry_out %}<tr><td style="border-top:1px solid #dde1e6">Übertrag ins nächste Kita-Jahr</td><td align="right" style="border-top:1px solid #dde1e6;color:{{ c.green }}"><b>{{ s.carry_out|hours }} h</b></td></tr>
-      {% else %}<tr><td style="border-top:1px solid #dde1e6">Offen bis Jahressoll</td><td align="right" style="border-top:1px solid #dde1e6"><b>{{ s.remaining_year|hours }} h</b></td></tr>{% endif %}
+      <tr><td>Geleistet (freigegeben)</td><td align="right"><b>{{ s.done|hours(digits=1) }} h</b></td></tr>
+      {% if s.carry_in %}<tr><td>Übertrag aus dem Vorjahr</td><td align="right">{{ s.carry_in|hours(digits=1) }} h</td></tr>{% endif %}
+      <tr><td>Soll bis heute</td><td align="right">{{ s.target_to_date|hours(digits=1) }} h</td></tr>
+      <tr><td>Jahressoll</td><td align="right">{{ s.yearly_target|hours(digits=1) }} h</td></tr>
+      {% if s.pending %}<tr><td>Noch nicht freigegeben</td><td align="right">{{ s.pending|hours(digits=1) }} h</td></tr>{% endif %}
+      {% if s.carry_out %}<tr><td style="border-top:1px solid #dde1e6">Übertrag ins nächste Kita-Jahr</td><td align="right" style="border-top:1px solid #dde1e6;color:{{ c.green }}"><b>{{ s.carry_out|hours(digits=1) }} h</b></td></tr>
+      {% else %}<tr><td style="border-top:1px solid #dde1e6">Offen bis Jahressoll</td><td align="right" style="border-top:1px solid #dde1e6"><b>{{ s.remaining_year|hours(digits=1) }} h</b></td></tr>{% endif %}
       {% if s.show_amount and s.amount_to_date %}
-      <tr><td>Betrag nach bisherigem Stand<br><span style="font-size:12px;color:#6b7785">{{ s.missing_to_date|hours }} fehlende h gegenüber dem Soll bis heute × {{ s.rate|euro }}; abgerechnet wird am {{ s.period.last_day|d }}</span></td>
+      <tr><td>Betrag nach bisherigem Stand<br><span style="font-size:12px;color:#6b7785">{{ s.missing_to_date|hours(digits=1) }} fehlende h gegenüber dem Soll bis heute × {{ s.rate|euro }}; abgerechnet wird am {{ s.period.last_day|d }}</span></td>
         <td align="right" style="white-space:nowrap"><b>{{ s.amount_to_date|euro }}</b></td></tr>
       {% endif %}
     </table>
@@ -52,7 +52,7 @@
       <tr style="border-bottom:1px solid #eef0f3">
         <td style="white-space:nowrap;color:#6b7785">{{ e.work_date|d }}</td>
         <td>{{ e.description }}{% if e.status == 'rejected' and e.review_note %}<br><span style="color:{{ c.red }};font-size:12px">Grund der Ablehnung: {{ e.review_note }}</span>{% endif %}</td>
-        <td align="right" style="white-space:nowrap"><b>{{ e.hours|hours }} h</b></td>
+        <td align="right" style="white-space:nowrap"><b>{{ e.hours|hours(digits=1) }} h</b></td>
         <td align="right" style="white-space:nowrap;color:{{ c.green if e.status == 'approved' else (c.red if e.status == 'rejected' else c.primary) }}">{{ e.status_label }}</td>
       </tr>
       {% endfor %}

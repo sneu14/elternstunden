@@ -12,11 +12,13 @@ from .models import db
 csrf = CSRFProtect()
 
 
-def fmt_hours(value, sign=False):
+def fmt_hours(value, sign=False, digits=2):
+    """Stunden mit höchstens `digits` Nachkommastellen (kaufmännisch gerundet, Nullen am Ende entfallen)."""
     if value is None:
         return "–"
-    v = round(float(value), 2)
-    s = f"{v:+.2f}" if sign else f"{v:.2f}"
+    from decimal import ROUND_HALF_UP, Decimal
+    v = float(Decimal(str(float(value))).quantize(Decimal(1).scaleb(-digits), rounding=ROUND_HALF_UP))
+    s = f"{v:+.{digits}f}" if sign else f"{v:.{digits}f}"
     s = s.rstrip("0").rstrip(".") if "." in s else s
     if s in ("+0", "-0"):
         s = "0"

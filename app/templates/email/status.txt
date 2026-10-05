@@ -4,24 +4,24 @@ Liebe Familie {{ f.name }},
 hier Ihr aktueller Stand der Elternarbeitsstunden in der Kita {{ f.kita.name }}
 (Kita-Jahr {{ s.period.label }}, Stand {{ ref.strftime('%d.%m.%Y') }}):
 
-  Geleistet (freigegeben):  {{ s.done|hours }} h
-{% if s.carry_in %}  Übertrag aus Vorjahr:     {{ s.carry_in|hours }} h
-{% endif %}  Soll bis heute:           {{ s.target_to_date|hours }} h
-  Jahressoll:               {{ s.yearly_target|hours }} h
-{% if s.pending %}  Noch nicht freigegeben:   {{ s.pending|hours }} h
+  Geleistet (freigegeben):  {{ s.done|hours(digits=1) }} h
+{% if s.carry_in %}  Übertrag aus Vorjahr:     {{ s.carry_in|hours(digits=1) }} h
+{% endif %}  Soll bis heute:           {{ s.target_to_date|hours(digits=1) }} h
+  Jahressoll:               {{ s.yearly_target|hours(digits=1) }} h
+{% if s.pending %}  Noch nicht freigegeben:   {{ s.pending|hours(digits=1) }} h
 {% endif %}
-{% if s.diff > 0 %}Sie liegen {{ s.diff|hours }} Stunden VOR dem Soll – vielen Dank!
+{% if s.diff > 0 %}Sie liegen {{ s.diff|hours(digits=1) }} Stunden VOR dem Soll – vielen Dank!
 {% elif s.diff == 0 %}Sie liegen genau im Soll – vielen Dank!
-{% else %}Sie liegen {{ (-s.diff)|hours }} Stunden HINTER dem Soll.
+{% else %}Sie liegen {{ (-s.diff)|hours(digits=1) }} Stunden HINTER dem Soll.
 {% endif %}Status: {{ s.status_label }}
-{% if s.carry_out %}{{ s.carry_out|hours }} h über dem Jahressoll werden beim Jahresabschluss ins nächste Kita-Jahr übertragen.{% else %}Bis zum Jahressoll fehlen noch {{ s.remaining_year|hours }} h.{% endif %}
+{% if s.carry_out %}{{ s.carry_out|hours(digits=1) }} h über dem Jahressoll werden beim Jahresabschluss ins nächste Kita-Jahr übertragen.{% else %}Bis zum Jahressoll fehlen noch {{ s.remaining_year|hours(digits=1) }} h.{% endif %}
 {% if s.show_amount and s.amount_to_date %}
 Betrag nach bisherigem Stand: {{ s.amount_to_date|euro }}
-({{ s.missing_to_date|hours }} fehlende h gegenüber dem Soll bis heute × {{ s.rate|euro }};
+({{ s.missing_to_date|hours(digits=1) }} fehlende h gegenüber dem Soll bis heute × {{ s.rate|euro }};
 abgerechnet wird am Ende des Kita-Jahres am {{ s.period.last_day|d }})
 {% endif %}
 {% if entries %}Ihre Einträge in diesem Kita-Jahr:
-{% for e in entries %}  {{ e.work_date|d }}  {{ '%6s'|format(e.hours|hours) }} h  {{ e.description }} ({{ e.status_label }})
+{% for e in entries %}  {{ e.work_date|d }}  {{ '%6s'|format(e.hours|hours(digits=1)) }} h  {{ e.description }} ({{ e.status_label }})
 {% if e.status == 'rejected' and e.review_note %}{{ ' ' * 24 }}Grund der Ablehnung: {{ e.review_note }}
 {% endif %}{% endfor %}{% endif %}
 {% if app_url %}Stunden selbst eintragen und Stand ansehen:
