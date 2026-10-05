@@ -254,7 +254,8 @@ body.board { margin: 0; }
 .board-main, .board-left, .board-right { display: flex; flex-direction: column; gap: 12px; }
 .board .card { margin: 0; }
 .board-status { color: #fff; border-radius: 16px; padding: 1rem; text-align: center; }
-.board-headline { font-size: 1.8rem; font-weight: 800; line-height: 1.15; }
+.board-headline { font-size: 1.8rem; font-weight: 400; line-height: 1.15; }
+.board-headline b { font-weight: 800; }  /* nur die Zahl fett */
 .board-sub { margin-top: .3rem; }
 .board-label { font-weight: 700; margin-top: .3rem; opacity: .95; }
 .board-pct { color: var(--primary); }

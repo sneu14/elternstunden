@@ -75,7 +75,7 @@ def show(token):
         return err
     from markupsafe import Markup
 
-    from .poster import _headline, ahead_text, fmt_h, fmt_whole, free_text, kita_summary, summary_subline
+    from .poster import _headline, ahead_text, fmt_h, fmt_whole, free_text, headline_parts, kita_summary, summary_subline
     from .tasks import open_tasks_for_poster
     kita = the_kita()
     d = kita_summary(kita)
@@ -86,7 +86,7 @@ def show(token):
             svg = qr_svg(f"{base}/app/taetigkeiten/{t.id}")
             tasks.append((t, Markup(svg.split("?>", 1)[1] if svg.startswith("<?xml") else svg)))
     # Info-Dashboard: alle Kennzahlen ohne Nachkommastellen
-    return render_template("board.html", kita=kita, d=d, headline=_headline(d, fmt_whole),
+    return render_template("board.html", kita=kita, d=d, headline=headline_parts(_headline(d, fmt_whole)),
                            subline=summary_subline(d, fmt_whole), ahead=ahead_text(d["ahead"], fmt_whole), version=page_version(), free_text=free_text,
                            fmt_h=fmt_h, tasks=tasks, note=cfg["note"], show_tasks=cfg["tasks"],
                            refresh=max(30, current_app.config["BOARD_REFRESH_SECONDS"]))

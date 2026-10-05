@@ -145,3 +145,22 @@ def test_headline_wording():
     assert _headline({"soll_bisher": 10, "total": 11, "diff": 1}) == "Wir sind 1 Stunde vor unserem Soll!"
     assert _headline({"soll_bisher": 10, "total": 10, "diff": 0}) == "Wir sind genau im Soll!"
     assert _headline({"soll_bisher": 10, "total": 7.5, "diff": -2.5}) == "Wir sind 2,5 Stunden hinter unserem Soll."
+
+
+def test_headline_only_number_bold(app, admin):
+    from app.poster import headline_parts
+    assert headline_parts("Wir sind 59 Stunden hinter unserem Soll.") == ("Wir sind ", "59", " Stunden hinter unserem Soll.")
+    assert headline_parts("Wir sind 2,5 Stunden vor unserem Soll!") == ("Wir sind ", "2,5", " Stunden vor unserem Soll!")
+    assert headline_parts("Wir sind 1.234 Stunden vor unserem Soll!")[1] == "1.234"
+    assert headline_parts("Wir sind genau im Soll!") == ("Wir sind genau im Soll!", "", "")
+    # Info-Dashboard: nur die Zahl in <b>
+    import re
+    admin.post("/admin/einstellungen", data={"action": "board_new"})
+    link = re.search(r'href="(/anzeige/[A-Za-z0-9_-]+)"', admin.get("/admin/einstellungen").data.decode()).group(1)
+    c = app.test_client()
+    c.environ_base["HTTP_X_FORWARDED_FOR"] = "10.9.0.8"
+    head = re.search(r'<div class="board-headline">(.*?)</div>', c.get(link).data.decode()).group(1)
+    assert re.fullmatch(r"Wir sind <b>\d+</b> Stunden? (vor|hinter) unserem Soll[.!]|Wir sind genau im Soll!|[^<]*", head), head
+    # PDF: Überschrift weiterhin als zusammenhängender Text lesbar
+    text = " ".join(_pdf_text(admin.get("/admin/aushang.pdf").data).split())
+    assert re.search(r"Wir sind (\d+(,\d)? Stunden? (vor|hinter) unserem Soll|genau im Soll)|Toller Start|Das Kita-Jahr", text)

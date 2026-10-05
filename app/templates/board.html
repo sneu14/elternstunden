@@ -29,7 +29,7 @@
   <div class="board-main">
     <div class="board-left">
       <section class="board-status" data-region="status" style="background:{{ col[d.status] }}">
-        <div class="board-headline">{{ headline }}</div>
+        <div class="board-headline">{{ headline[0] }}{% if headline[1] %}<b>{{ headline[1] }}</b>{% endif %}{{ headline[2] }}</div>
         <div class="board-sub">{{ subline }}</div>
         <div class="board-label">{{ STATUS[d.status][0] }}</div>
       </section>

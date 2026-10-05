@@ -98,6 +98,28 @@ def _headline(d, fmt=fmt_h):
     return f"Wir sind {h} {std} hinter unserem Soll."
 
 
+def headline_parts(text):
+    """Überschrift in (davor, Zahl, danach) zerlegen – nur die Zahl wird fett gesetzt."""
+    import re
+    m = re.search(r"\d[\d.,]*\d|\d", text)
+    return (text[:m.start()], m.group(0), text[m.end():]) if m else (text, "", "")
+
+
+def _draw_headline(c, x_center, y, text, size, color):
+    """Zentrierte Überschrift, nur die Zahl fett."""
+    parts = headline_parts(text)
+    fonts = ("Helvetica", "Helvetica-Bold", "Helvetica")
+    widths = [c.stringWidth(p, f, size) for p, f in zip(parts, fonts)]
+    # ein Textobjekt mit Schriftwechsel – so bleibt die Zeile beim Kopieren/Durchsuchen zusammenhängend
+    t = c.beginText(x_center - sum(widths) / 2, y)
+    t.setFillColor(color)
+    for p, f in zip(parts, fonts):
+        if p:
+            t.setFont(f, size)
+            t.textOut(p)
+    c.drawText(t)
+
+
 def summary_subline(d, fmt=fmt_h):
     if d["soll_bisher"]:
         pct = round(100 * d["total"] / d["soll_bisher"])
@@ -243,7 +265,7 @@ def _page(c, kita, d, note, contact):
     c.roundRect(M, y - box_h, W - 2 * M, box_h, 5 * mm, fill=1, stroke=0)
     inner = W - 2 * M - 10 * mm
     head = _headline(d)
-    _text(c, W / 2, y - 14 * mm, head, _fit(c, head, "Helvetica-Bold", 22, inner), "Helvetica-Bold", white, "center")
+    _draw_headline(c, W / 2, y - 14 * mm, head, _fit(c, head, "Helvetica-Bold", 22, inner), white)
     sub = summary_subline(d)
     _text(c, W / 2, y - 23 * mm, sub, _fit(c, sub, "Helvetica", 12, inner), "Helvetica", white, "center")
     _text(c, W / 2, y - 29.5 * mm, STATUS[d["status"]][0], 10, "Helvetica-Bold", white, "center")
