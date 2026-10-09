@@ -21,6 +21,7 @@
     <div class="board-clock"><span id="clock">{{ now_local()|dt('%H:%M') }}</span>
       <div class="muted small" data-region="stand">Stand {{ now_local()|dt }}</div></div>
   </header>
+  {% include "_board_ticker.html" %}
   <div class="board-offline" id="offline" hidden role="status" aria-live="polite"></div>
 
   {% if not d.n %}
@@ -64,7 +65,6 @@
         </div>
         {% if ahead %}<div class="board-ahead" style="color:{{ col.green }};font-weight:700;margin-top:.6rem">{{ ahead }}</div>{% endif %}
         <div class="board-free" id="free">{% if d.free.count %}{{ free_text(d.free.count) }}{% endif %}</div>
-        {% if note %}<div class="board-note pre">{{ note }}</div>{% endif %}
       </section>
 
       {# immer vorhanden, damit neu ausgeschriebene Tätigkeiten ohne Neuladen erscheinen können #}
@@ -91,6 +91,7 @@
 <script type="application/json" id="board-data">{{ {"series": d.series if d.n else None, "families": d.n > 0, "v": version}|tojson }}</script>
 {% if d.n %}<script src="{{ url_for('static', filename='chart.umd.min.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='chart-zoom.js') }}" defer></script>
+<script src="{{ url_for('static', filename='ticker.js') }}" defer></script>
 <script>
 (function () {
   "use strict";
@@ -199,6 +200,7 @@
     if (chart && nd.series) {
       setSeries(nd.series);
     }
+    if (window.initTicker) window.initTicker();   // Lauftext ggf. neu (Text geändert)
     mergeTasks(doc);
   }
 

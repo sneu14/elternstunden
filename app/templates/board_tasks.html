@@ -20,6 +20,7 @@
     <div class="board-clock"><span id="clock">{{ now_local()|dt('%H:%M') }}</span>
       <div class="muted small" id="stand">Stand {{ now_local()|dt }}</div></div>
   </header>
+  {% include "_board_ticker.html" %}
   <div class="board-offline" id="offline" hidden role="status" aria-live="polite"></div>
 
   <div class="tasks-main">
@@ -34,7 +35,6 @@
       <div class="board-tasks" id="tasks">
         {% for t, qr in tasks %}{% include "_board_task.html" %}{% endfor %}
       </div>
-      <div class="board-note pre" id="note" {% if not note %}hidden{% endif %}>{{ note }}</div>
     </section>
 
     <section class="card board-card slideshow" aria-label="Fotos">
@@ -51,6 +51,7 @@
     {% if kita.contact_email %}Fragen: {{ kita.contact_email }}. {% endif %}Diese Anzeige enthält keine Angaben zu einzelnen Familien.</footer>
 </div>
 
+<script src="{{ url_for('static', filename='ticker.js') }}" defer></script>
 <script type="application/json" id="board-data">{{ {"v": version, "slides": slides}|tojson }}</script>
 <script>
 (function () {
@@ -129,8 +130,11 @@
       const n = doc.getElementById(id);
       if (n) document.getElementById(id).textContent = n.textContent;
     }
-    const note = document.getElementById('note'), nn = doc.getElementById('note');
-    if (nn) { note.textContent = nn.textContent; note.hidden = nn.hasAttribute('hidden'); }
+    const tk = document.getElementById('ticker'), nt = doc.getElementById('ticker');
+    if (tk && nt && nt.outerHTML !== tk.outerHTML) {                       // Hinweistext geändert
+      tk.replaceWith(document.importNode(nt, true));
+      if (window.initTicker) window.initTicker();
+    }
     if (JSON.stringify(nd.slides) !== JSON.stringify(slides)) {          // Fotos geändert: ohne Sprung übernehmen
       const current = slides[idx];
       slides = nd.slides;

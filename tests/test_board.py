@@ -227,3 +227,17 @@ def test_whole_number_format():
     assert [fmt_whole(v) for v in (0.4, 0.5, 1.49, 2.5, 1234.6)] == ["0", "1", "1", "3", "1.235"]
     assert _headline({"soll_bisher": 10, "total": 10.4, "diff": 0.4}, fmt_whole) == "Wir sind genau im Soll!"
     assert _headline({"soll_bisher": 10, "total": 8.4, "diff": -1.6}, fmt_whole) == "Wir sind 2 h hinter unserem Soll."
+
+
+def test_note_as_ticker_below_title(app, admin):
+    url = activate(admin)
+    h = anon(app, "10.9.0.6").get(url).data.decode()
+    assert 'id="ticker"' in h and re.search(r'id="ticker"[^>]*hidden', h)          # ohne Text ausgeblendet
+    admin.post("/admin/einstellungen", data={"action": "board_save", "board_note": "Gartenaktion\nSamstag 10 Uhr",
+                                             "board_tasks": ["0", "1"]})
+    for path, ip in ((url, "10.9.0.7"), (url + "/taetigkeiten", "10.9.0.8")):
+        h = anon(app, ip).get(path).data.decode()
+        ticker = h[h.index('id="ticker"'):h.index('id="offline"')]
+        assert "hidden" not in ticker.split(">", 1)[0] and "Gartenaktion   ·   Samstag 10 Uhr" in ticker
+        assert h.index('class="board-head"') < h.index('id="ticker"') < h.index('id="offline"')  # unter der Titelzeile
+        assert "ticker.js" in h and "board-note" not in h

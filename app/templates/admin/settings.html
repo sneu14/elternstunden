@@ -175,7 +175,7 @@
       <form method="post">{{ m.csrf() }}<button name="action" value="board_new">Info-Dashboard aktivieren (Link erzeugen)</button></form>
     {% endif %}
     <form method="post" style="margin-top:1rem">{{ m.csrf() }}
-      <label for="bn">Hinweistext auf dem Dashboard (optional)</label>
+      <label for="bn">Hinweistext (optional) – läuft als Lauftext unter der Titelzeile beider Anzeigen</label>
       <textarea id="bn" name="board_note" maxlength="300" rows="2" placeholder="z.B. Nächste Gartenaktion am Samstag, 10 Uhr">{{ board.note }}</textarea>
       <input type="hidden" name="board_tasks" value="0">
       <label class="check"><input type="checkbox" name="board_tasks" value="1" {{ 'checked' if board.tasks }}> offene Tätigkeiten mit QR-Code anzeigen</label>

@@ -1,0 +1,5 @@
+{# SPDX-License-Identifier: GPL-2.0-or-later · Copyright (C) 2026 Sebastian Neu -#}
+{# Hinweistext als Lauftext unter der Titelzeile (Info-Dashboard und Tätigkeiten-Anzeige) #}
+<div class="board-ticker" id="ticker" data-region="ticker" role="marquee" aria-label="Hinweis" {% if not note %}hidden{% endif %}>
+  <div class="ticker-track"><span class="ticker-text">{{ (note or '')|replace('\r', '')|replace('\n', '   ·   ') }}</span></div>
+</div>
