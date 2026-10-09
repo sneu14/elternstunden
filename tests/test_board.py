@@ -112,7 +112,9 @@ def test_open_tasks_endpoint(app, admin):
     assert anon(app).get("/anzeige/" + "C" * 43 + "/offen").status_code == 404
     # Tätigkeiten ausgeblendet -> keine IDs
     admin.post("/admin/einstellungen", data={"action": "board_save", "board_note": "", "board_tasks": ["0"]})
-    assert anon(app).get(url + "/offen").json["open"] == []
+    # die Liste bleibt (für die Tätigkeiten-Anzeige), das Info-Dashboard blendet die Tätigkeiten aber aus
+    assert anon(app).get(url + "/offen").json["open"] == ids
+    assert "data-disabled" in anon(app, "10.9.0.3").get(url).data.decode()
 
 
 def test_task_stripe_shows_all_group_colors(app, admin):

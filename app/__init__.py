@@ -99,6 +99,8 @@ def create_app(config=Config):
         from flask import request as _rq
         if _rq.path == "/admin/sicherung/import":
             _rq.max_content_length = app.config["BACKUP_MAX_BYTES"]
+        elif _rq.path == "/admin/fotos":  # Fotos der Diashow (mehrere Handyfotos auf einmal)
+            _rq.max_content_length = app.config["SLIDES_MAX_BYTES"]
 
     csrf.init_app(app)
 
@@ -133,6 +135,7 @@ def create_app(config=Config):
     from . import admin_tasks  # noqa: F401 – registriert die Tätigkeiten-Routen am Admin-Blueprint
     from . import admin_fixed  # noqa: F401 – feste Tätigkeiten
     from . import admin_backup  # noqa: F401 – Datensicherung (JSON)
+    from . import admin_slides  # noqa: F401 – Fotos für die Diashow
     from .family import bp as family_bp
     app.register_blueprint(admin_bp)
     app.register_blueprint(family_bp)

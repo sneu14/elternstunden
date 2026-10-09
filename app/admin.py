@@ -24,6 +24,7 @@ from .security import (RateLimited, check_and_record, clear, client_ip, dummy_pa
 from .settings import (dashboard_config, save_dashboard_options, set_dashboard_token,
                        COLORS, HEX, LOGO_MAX_BYTES, PRIVACY_FIELDS, PRIVACY_MAX, privacy, save_privacy, LOGO_TYPES, colors, delete_logo, detect_image_type,
                        logo_info, logo_url, mail_app_link, mail_log_limit, reset_colors, save_mail_app_link, save_mail_log_limit, save_colors, save_logo, save_thresholds, thresholds, next_runs, schedule_config, runtime, runtime_config, runtime_source, RUNTIME_FIELDS, save_runtime)
+from .slides import slide_list
 from .utils import FormError, check_work_date, family_key, parse_date, parse_decimal, parse_hours
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -999,7 +1000,8 @@ def settings():
                 set_dashboard_token(None)
                 flash("Info-Dashboard deaktiviert – der Link funktioniert nicht mehr.", "ok")
             elif action == "board_save":
-                save_dashboard_options(request.form.get("board_note"), "1" in request.form.getlist("board_tasks"))
+                save_dashboard_options(request.form.get("board_note"), "1" in request.form.getlist("board_tasks"),
+                                       request.form.get("slide_seconds", type=int))
                 flash("Einstellungen für das Info-Dashboard gespeichert.", "ok")
             elif action in ("runtime_limits", "runtime_board"):
                 try:
@@ -1032,7 +1034,8 @@ def settings():
                            current_colors=colors(), logo=logo_info(), privacy=privacy(),
                            privacy_fields=PRIVACY_FIELDS, privacy_max=PRIVACY_MAX,
                            all_tags=Tag.query.order_by(Tag.name).all(), next_tag_color=_next_tag_color(),
-                           board=dashboard_config(), schedule=schedule_config(), next_runs=next_runs)
+                           board=dashboard_config(), schedule=schedule_config(), next_runs=next_runs,
+                           slides=slide_list())
 
 
 # ---------------------------------------------------------------- Mail

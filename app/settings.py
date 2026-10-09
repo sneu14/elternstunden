@@ -223,8 +223,12 @@ def save_privacy(values):
 
 def dashboard_config():
     stored = _stored("DASHBOARD_")
+    try:
+        slide = max(3, min(300, int(stored.get("SLIDE_SECONDS") or 10)))
+    except ValueError:
+        slide = 10
     return {"token": stored.get("TOKEN") or None, "note": stored.get("NOTE") or "",
-            "tasks": stored.get("TASKS", "1") == "1"}
+            "tasks": stored.get("TASKS", "1") == "1", "slide_seconds": slide}
 
 
 def set_dashboard_token(token):
@@ -233,9 +237,11 @@ def set_dashboard_token(token):
     db.session.commit()
 
 
-def save_dashboard_options(note, tasks):
+def save_dashboard_options(note, tasks, slide_seconds=None):
     db.session.merge(Setting(key="DASHBOARD_NOTE", value=(note or "").strip()[:300]))
     db.session.merge(Setting(key="DASHBOARD_TASKS", value="1" if tasks else "0"))
+    if slide_seconds is not None:
+        db.session.merge(Setting(key="DASHBOARD_SLIDE_SECONDS", value=str(max(3, min(300, int(slide_seconds))))))
     db.session.commit()
 
 

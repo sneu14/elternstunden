@@ -358,3 +358,25 @@ body.board { margin: 0; }
   .table-wrap:has(details[open] .reject-pop) { overflow-x: auto; }  /* Tabelle bleibt seitlich scrollbar */
 }
 .bulk-actions { margin-top: .5rem; }
+
+/* Tätigkeiten-Anzeige (/anzeige/<code>/taetigkeiten): 2/3 Tätigkeiten, 1/3 Diashow – optimiert für 1920×1080 */
+.tasks-main { display: flex; flex-direction: column; gap: 12px; }
+.tasks-panel { display: flex; flex-direction: column; }
+.slideshow { position: relative; min-height: 50vh; overflow: hidden; background: #111; padding: 0 !important; }
+.slide-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0;
+             transition: opacity 1.2s ease; }
+.slide-img.on { opacity: 1; }
+.slide-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+               gap: 1rem; color: #ccc; font-size: 1.4rem; background: var(--bg); }
+.slide-empty[hidden] { display: none; }
+.slide-empty img { max-width: 60%; max-height: 40%; object-fit: contain; }
+@media (min-width: 1200px) {
+  .tasks-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1.6vw; }
+  .tasks-panel { min-height: 0; overflow: hidden; }
+  .tasks-panel .board-tasks { grid-template-rows: repeat(4, minmax(0, 1fr)); }
+  .slideshow { min-height: 0; height: 100%; }
+}
+.slide-admin { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .6rem; margin-top: .8rem; }
+.slide-admin figure { margin: 0; background: var(--bg); border-radius: 8px; padding: .3rem; }
+.slide-admin img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; display: block; }
+.slide-admin figcaption { gap: .3rem; margin-top: .3rem; }

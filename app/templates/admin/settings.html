@@ -157,6 +157,13 @@
         <button type="button" class="sec sm" onclick="navigator.clipboard.writeText({{ board_url|tojson|forceescape }});this.textContent='kopiert ✓'">Kopieren</button>
         <a class="btn sec sm" href="{{ url_for('board.show', token=board.token) }}" target="_blank" rel="noopener">Öffnen</a>
       </div>
+      {% set tasks_url = config.PUBLIC_BASE_URL ~ url_for('board.tasks_page', token=board.token) %}
+      <label>Link Tätigkeiten-Anzeige (offene Tätigkeiten mit QR-Codes und Diashow)</label>
+      <div class="row" style="flex-wrap:nowrap">
+        <input type="text" value="{{ tasks_url }}" readonly onclick="this.select()">
+        <button type="button" class="sec sm" onclick="navigator.clipboard.writeText({{ tasks_url|tojson|forceescape }});this.textContent='kopiert ✓'">Kopieren</button>
+        <a class="btn sec sm" href="{{ url_for('board.tasks_page', token=board.token) }}" target="_blank" rel="noopener">Öffnen</a>
+      </div>
       <form method="post" class="row" style="margin-top:.6rem">{{ m.csrf() }}
         <button class="danger sm" name="action" value="board_new"
                 onclick="return confirm('Neuen Link erzeugen? Der bisherige Link funktioniert dann nicht mehr.')">Link neu setzen</button>
@@ -172,12 +179,46 @@
       <textarea id="bn" name="board_note" maxlength="300" rows="2" placeholder="z.B. Nächste Gartenaktion am Samstag, 10 Uhr">{{ board.note }}</textarea>
       <input type="hidden" name="board_tasks" value="0">
       <label class="check"><input type="checkbox" name="board_tasks" value="1" {{ 'checked' if board.tasks }}> offene Tätigkeiten mit QR-Code anzeigen</label>
+      <label for="slide_seconds">Tätigkeiten-Anzeige: Foto wechseln alle (Sekunden)</label>
+      <input id="slide_seconds" type="number" name="slide_seconds" min="3" max="300" value="{{ board.slide_seconds }}" style="max-width:8rem">
       <p style="margin-bottom:0"><button class="sec" name="action" value="board_save">Speichern</button></p>
     </form>
     <form method="post" style="margin-top:1rem">{{ m.csrf() }}
       {{ m.runtime_fields('board') }}
       <p style="margin-bottom:0"><button class="sec" name="action" value="runtime_board">Speichern</button></p>
     </form>
+  </div>
+
+  <div class="card" id="fotos">
+    <h2>Fotos für die Diashow</h2>
+    <p class="small muted">Werden in der Tätigkeiten-Anzeige rechts nacheinander gezeigt. Beim Hochladen werden die Fotos verkleinert
+      (max. 1920 px), richtig gedreht und <b>ohne Metadaten</b> (Aufnahmeort, Kamera, Datum) gespeichert. JPEG, PNG, WebP oder GIF,
+      bis 15 MB je Foto, mehrere auf einmal möglich.</p>
+    <p class="small" style="color:var(--red)">Bitte nur Fotos verwenden, für deren Veröffentlichung die Einwilligung der abgebildeten
+      Personen bzw. Eltern vorliegt.</p>
+    <form method="post" action="{{ url_for('admin.slides_upload') }}" enctype="multipart/form-data" class="row">
+      {{ m.csrf() }}
+      <input type="file" name="photos" accept="image/jpeg,image/png,image/webp,image/gif" multiple required>
+      <button>Hochladen</button>
+    </form>
+    {% if slides %}
+    <div class="slide-admin">
+      {% for s in slides %}
+      <figure>
+        <img src="{{ url_for('admin.slide_image', sid=s.id) }}" alt="Foto {{ loop.index }}" loading="lazy">
+        <figcaption class="row">
+          <span class="small muted">{{ loop.index }}</span><span class="spacer"></span>
+          {% for dir, sym, ok in [('hoch', '◀', not loop.first), ('runter', '▶', not loop.last)] if ok %}
+          <form method="post" action="{{ url_for('admin.slide_move', sid=s.id) }}" class="inline">{{ m.csrf() }}
+            <input type="hidden" name="dir" value="{{ dir }}"><button class="sec sm" title="verschieben">{{ sym }}</button></form>
+          {% endfor %}
+          <form method="post" action="{{ url_for('admin.slide_delete', sid=s.id) }}" class="inline"
+                onsubmit="return confirm('Foto löschen?')">{{ m.csrf() }}<button class="danger sm" title="löschen">✗</button></form>
+        </figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+    {% else %}<p class="muted small" style="margin-bottom:0">Noch keine Fotos hochgeladen.</p>{% endif %}
   </div>
 
   <form method="post" class="card" id="limits">

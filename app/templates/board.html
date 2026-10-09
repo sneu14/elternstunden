@@ -76,24 +76,7 @@
           QR-Code</b> gescannt haben. Alle offenen Tätigkeiten finden Sie auch direkt in der <b>Elternstunden-App unter „Tätigkeiten“</b>.
         </div>
         <div class="board-tasks" id="tasks">
-          {% for t, qr in tasks %}
-          <div class="board-task{{ ' has-stripe' if t.tags }}" data-id="{{ t.id }}">
-            {% if t.tags %}{# Streifen in den Farben aller Gruppen, untereinander aufgeteilt (wie im PDF-Aushang) #}
-            {% set n = t.tags|length %}
-            <span class="board-stripe" aria-hidden="true" style="background:linear-gradient(to bottom{% for tg in t.tags %}, {{ tg.color }} {{ (100 * loop.index0 / n)|round(2) }}% {{ (100 * loop.index / n)|round(2) }}%{% endfor %})"></span>
-            {% endif %}
-            <div class="board-task-text">
-              <h3>{{ t.title }}</h3>
-              <div class="meta">
-                {% if t.estimated_hours %}<span>ca. {{ t.estimated_hours|hours }} h</span>{% endif %}
-                {% if t.due_date %}<span>bis {{ t.due_date|d }}</span>{% endif %}
-                {% if t.tags %}<span class="tags">{% for tg in t.tags %}<span class="tag" style="background:{{ tg.color }};color:{{ tg.text_color }}">{{ tg.name }}</span>{% endfor %}</span>{% endif %}
-              </div>
-              {% if t.description %}<p>{{ t.description|truncate(110) }}</p>{% endif %}
-            </div>
-            <div class="board-qr">{{ qr }}</div>
-          </div>
-          {% endfor %}
+          {% for t, qr in tasks %}{% include "_board_task.html" %}{% endfor %}
         </div>
       </section>
     </div>

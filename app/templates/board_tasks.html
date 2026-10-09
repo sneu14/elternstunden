@@ -1,0 +1,182 @@
+{# SPDX-License-Identifier: GPL-2.0-or-later · Copyright (C) 2026 Sebastian Neu -#}<!doctype html>
+<html lang="de" class="board-html">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Offene Tätigkeiten · {{ kita.name }}</title>
+  <link rel="icon" href="{{ logo_url() or url_for('static', filename='icon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {{ theme_css() }}
+</head>
+<body class="board board-tasks-page">
+<div class="board-tv">
+  <header class="board-head">
+    {% if logo_url() %}<img src="{{ logo_url() }}" alt="Logo">{% endif %}
+    <div class="board-title">
+      <h1>Offene Tätigkeiten · {{ kita.name }}</h1>
+      <div class="muted">QR-Code mit dem Handy scannen und die Tätigkeit in der Elternstunden-App übernehmen</div>
+    </div>
+    <div class="board-clock"><span id="clock">{{ now_local()|dt('%H:%M') }}</span>
+      <div class="muted small" id="stand">Stand {{ now_local()|dt }}</div></div>
+  </header>
+  <div class="board-offline" id="offline" hidden role="status" aria-live="polite"></div>
+
+  <div class="tasks-main">
+    <section class="card board-card board-taskpanel tasks-panel">
+      <div class="row"><h2 style="margin:0" id="free">{{ free or 'Derzeit sind keine offenen Tätigkeiten ausgeschrieben.' }}</h2>
+        <span class="spacer"></span><span class="small muted" id="taskpage"></span></div>
+      <div class="board-hint">
+        <b>📱 Wichtig:</b> Die QR-Codes funktionieren nur, wenn Sie auf Ihrem Handy vorher <b>einmal Ihren persönlichen
+        QR-Code</b> gescannt haben. Alle offenen Tätigkeiten finden Sie auch direkt in der <b>Elternstunden-App unter „Tätigkeiten“</b>.
+        Wer zuerst übernimmt, bekommt die Aufgabe.
+      </div>
+      <div class="board-tasks" id="tasks">
+        {% for t, qr in tasks %}{% include "_board_task.html" %}{% endfor %}
+      </div>
+      <div class="board-note pre" id="note" {% if not note %}hidden{% endif %}>{{ note }}</div>
+    </section>
+
+    <section class="card board-card slideshow" aria-label="Fotos">
+      <img class="slide-img" id="slide-a" alt="">
+      <img class="slide-img" id="slide-b" alt="">
+      <div class="slide-empty muted" id="slide-empty" {% if slides %}hidden{% endif %}>
+        {% if logo_url() %}<img src="{{ logo_url() }}" alt="">{% endif %}
+        <div>{{ kita.name }}</div>
+      </div>
+    </section>
+  </div>
+
+  <footer class="board-foot small muted">Jede Stunde zählt – vielen Dank für Ihre Unterstützung!
+    {% if kita.contact_email %}Fragen: {{ kita.contact_email }}. {% endif %}Diese Anzeige enthält keine Angaben zu einzelnen Familien.</footer>
+</div>
+
+<script type="application/json" id="board-data">{{ {"v": version, "slides": slides}|tojson }}</script>
+<script>
+(function () {
+  "use strict";
+  const REFRESH_MS = {{ refresh }} * 1000;    // Inhalte zyklisch aktualisieren (ohne Neuladen der Seite)
+  const PAGE_MS = 12000;                      // Tätigkeiten weiterblättern
+  const SLIDE_MS = {{ slide_seconds }} * 1000;  // Fotos weiterschalten
+  const RETRY_STEP = 5000, RETRY_MAX = 15000;
+  const tv = window.matchMedia('(min-width: 1200px)').matches;
+  const BASE = location.pathname.replace(/\/taetigkeiten\/?$/, '');
+  const DATA = JSON.parse(document.getElementById('board-data').textContent);
+  const hhmm = d => d.toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'});
+  const clock = document.getElementById('clock');
+  setInterval(() => { clock.textContent = hhmm(new Date()); }, 10000);
+
+  // ---- Tätigkeiten: 8 pro Seite (2 Spalten × 4 Zeilen), am Handy alle untereinander
+  const box = document.getElementById('tasks');
+  const label = document.getElementById('taskpage');
+  const perPage = tv ? 8 : Infinity;
+  let page = 0, pages = 1;
+  const items = () => Array.from(box.querySelectorAll('.board-task'));
+  function show() {
+    const all = items();
+    pages = Math.max(1, Math.ceil(all.length / perPage));
+    if (page >= pages) page = pages - 1;
+    all.forEach((el, i) => el.style.display = Math.floor(i / perPage) === page ? '' : 'none');
+    label.textContent = pages > 1 ? `Seite ${page + 1} / ${pages}` : '';
+  }
+  function mergeTasks(doc) {
+    const nb = doc.getElementById('tasks');
+    if (!nb) return;
+    const cur = new Map(items().map(el => [el.dataset.id, el]));
+    box.replaceChildren(...Array.from(nb.querySelectorAll('.board-task')).map(n => {
+      const old = cur.get(n.dataset.id);
+      return old && old.innerHTML === n.innerHTML ? old : document.importNode(n, true);
+    }));
+    show();
+  }
+
+  // ---- Diashow: zwei Bildebenen, die überblenden
+  let slides = DATA.slides, idx = -1, front = document.getElementById('slide-a'), back = document.getElementById('slide-b');
+  const empty = document.getElementById('slide-empty');
+  function nextSlide() {
+    empty.hidden = slides.length > 0;
+    if (!slides.length) { front.classList.remove('on'); back.classList.remove('on'); return; }
+    idx = (idx + 1) % slides.length;
+    const url = slides[idx];
+    back.onload = () => {
+      back.classList.add('on');
+      front.classList.remove('on');
+      [front, back] = [back, front];
+    };
+    if (back.getAttribute('src') === url && back.complete) back.onload();
+    else back.src = url;
+  }
+  nextSlide();
+  setInterval(nextSlide, SLIDE_MS);
+
+  // ---- Aktualisierung und Verbindungsstatus
+  const off = document.getElementById('offline');
+  let lastOk = new Date(), failures = 0, timer = null, countdown = null;
+  function showError(waitMs) {
+    let left = Math.round(waitMs / 1000);
+    const render = () => { off.textContent = `Verbindung unterbrochen – angezeigt wird der Stand von ${hhmm(lastOk)} Uhr. ` +
+                                             `Neuer Verbindungsversuch in ${left} s …`; };
+    render();
+    off.hidden = false;
+    clearInterval(countdown);
+    countdown = setInterval(() => { left = Math.max(0, left - 1); render(); }, 1000);
+  }
+  function apply(doc) {
+    const nd = JSON.parse(doc.getElementById('board-data').textContent);
+    if (nd.v !== DATA.v) { location.reload(); return; }                   // neue Programmversion
+    mergeTasks(doc);
+    for (const id of ['free', 'stand']) {
+      const n = doc.getElementById(id);
+      if (n) document.getElementById(id).textContent = n.textContent;
+    }
+    const note = document.getElementById('note'), nn = doc.getElementById('note');
+    if (nn) { note.textContent = nn.textContent; note.hidden = nn.hasAttribute('hidden'); }
+    if (JSON.stringify(nd.slides) !== JSON.stringify(slides)) {          // Fotos geändert: ohne Sprung übernehmen
+      const current = slides[idx];
+      slides = nd.slides;
+      idx = Math.max(-1, slides.indexOf(current));
+      if (!slides.length || idx === -1) nextSlide();
+    }
+  }
+  function schedule(ms) { clearTimeout(timer); timer = setTimeout(refresh, ms); }
+  async function refresh() {
+    try {
+      const r = await fetch(location.href, {cache: 'no-store'});
+      if (r.status === 404) { location.reload(); return; }                // Link wurde neu gesetzt
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
+      if (!doc.getElementById('board-data')) throw new Error('unerwartete Antwort');
+      apply(doc);
+      failures = 0;
+      lastOk = new Date();
+      off.hidden = true;
+      clearInterval(countdown);
+      schedule(REFRESH_MS);
+    } catch (e) {
+      failures += 1;
+      const wait = Math.min(RETRY_MAX, RETRY_STEP * failures);
+      showError(wait);
+      schedule(wait);
+    }
+  }
+  // Beim Weiterblättern prüfen, ob Tätigkeiten inzwischen übernommen wurden
+  async function checkOpen() {
+    if (!off.hidden) return;
+    try {
+      const r = await fetch(BASE + '/offen', {cache: 'no-store'});
+      if (r.status === 404) { location.reload(); return; }
+      if (!r.ok) return;
+      const data = await r.json();
+      const open = new Set(data.open.map(String)), shown = new Set(items().map(el => el.dataset.id));
+      items().forEach(el => { if (!open.has(el.dataset.id)) el.remove(); });
+      document.getElementById('free').textContent = data.free_text || 'Derzeit sind keine offenen Tätigkeiten ausgeschrieben.';
+      if ([...open].some(id => !shown.has(id))) refresh();
+    } catch (e) { /* Fehler meldet die zyklische Aktualisierung */ }
+  }
+  show();
+  setInterval(async () => { await checkOpen(); page = (page + 1) % Math.max(1, pages); show(); }, PAGE_MS);
+  schedule(REFRESH_MS);
+})();
+</script>
+</body>
+</html>

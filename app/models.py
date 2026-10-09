@@ -112,6 +112,17 @@ class Asset(db.Model):
     updated_at = db.Column(db.DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
+class Slide(db.Model):
+    """Foto für die Diashow der Tätigkeiten-Anzeige. Beim Hochladen verkleinert, als JPEG ohne Metadaten gespeichert."""
+    __tablename__ = "slide"
+    id = db.Column(db.Integer, primary_key=True)
+    data = db.Column(db.LargeBinary, nullable=False)
+    width = db.Column(db.Integer)
+    height = db.Column(db.Integer)
+    position = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
+
+
 class RateEvent(db.Model):
     """Ereignisse für Rate-Limits (Fehlversuche, Einreichungen, Mailversand) – über alle Worker hinweg."""
     __tablename__ = "rate_event"
