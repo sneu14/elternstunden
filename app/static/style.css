@@ -362,7 +362,7 @@ body.board { margin: 0; }
 /* Tätigkeiten-Anzeige (/anzeige/<code>/taetigkeiten): 2/3 Tätigkeiten, 1/3 Diashow – optimiert für 1920×1080 */
 .tasks-main { display: flex; flex-direction: column; gap: 12px; }
 .tasks-panel { display: flex; flex-direction: column; }
-.slideshow { position: relative; min-height: 50vh; overflow: hidden; background: #111; padding: 0 !important; }
+.slideshow { position: relative; min-height: 50vh; overflow: hidden; background: var(--bg); padding: 0 !important; }
 .slide-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0;
              transition: opacity 1.2s ease; }
 .slide-img.on { opacity: 1; }
