@@ -470,13 +470,6 @@ def _task_pages(c, kita, tasks, base_url):
             c.setFillColor(HexColor("#f3f5f8"))
             c.roundRect(inner_x, bot, inner_w, top - bot, 2.5 * mm, fill=1, stroke=0)
             yy = top - 3 * mm
-            if t.tags:  # Gruppenfarben als Balken oben, nebeneinander aufgeteilt
-                seg = (inner_w - 6 * mm) / len(t.tags)
-                for j, tg in enumerate(t.tags):
-                    c.setFillColor(HexColor(tg.color))
-                    c.roundRect(inner_x + 3 * mm + j * seg, yy - 2 * mm, seg - (0.8 * mm if j < len(t.tags) - 1 else 0),
-                                2 * mm, 1 * mm, fill=1, stroke=0)
-                yy -= 5 * mm
             tx, tw = inner_x + 3 * mm, inner_w - 6 * mm
             for line in simpleSplit(t.title, "Helvetica-Bold", 11.5, tw)[:3]:
                 _text(c, tx, yy - 4 * mm, line, 11.5, "Helvetica-Bold", text)
