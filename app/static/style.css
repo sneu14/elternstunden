@@ -306,10 +306,7 @@ body.board { margin: 0; }
   .board-clock { width: 100%; text-align: left; font-size: 1.1rem; display: flex; gap: .6rem; align-items: baseline; }
 }
 
-/* Gruppenstreifen der Tätigkeiten im Dashboard (mehrere Gruppen untereinander) */
 .board-task { position: relative; }
-.board-task.has-stripe { padding-left: 1.4rem; }
-.board-stripe { position: absolute; left: .45rem; top: .6rem; bottom: .6rem; width: .45rem; border-radius: .25rem; }
 /* aufgeklappte Formulare (z.B. "⏱ buchen") in scrollbaren Tabellen nicht abschneiden */
 .table-wrap:has(details[open]) { overflow: visible; }
 .pw-reset form { white-space: normal; }

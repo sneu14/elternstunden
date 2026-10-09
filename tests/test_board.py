@@ -117,15 +117,16 @@ def test_open_tasks_endpoint(app, admin):
     assert "data-disabled" in anon(app, "10.9.0.3").get(url).data.decode()
 
 
-def test_task_stripe_shows_all_group_colors(app, admin):
+def test_task_cards_show_group_tags_without_stripe(app, admin):
     with app.app_context():
         db.session.add(Task(title="Zwei Gruppen", tags=[Tag(name="A", color="#43a047"), Tag(name="B", color="#1e88e5")]))
         db.session.add(Task(title="Ohne Gruppe"))
         db.session.commit()
-    h = anon(app).get(activate(admin)).data.decode()
-    assert "linear-gradient(to bottom, #43a047 0.0% 50.0%, #1e88e5 50.0% 100.0%)" in h
-    assert h.count('class="board-stripe"') == 1  # nur die Tätigkeit mit Gruppen hat einen Streifen
-
+    base = activate(admin)
+    for url in (base, base + "/taetigkeiten"):
+        h = anon(app, "10.9.0.4" if url == base else "10.9.0.5").get(url).data.decode()
+        assert "board-stripe" not in h and "has-stripe" not in h      # kein senkrechter Farbbalken mehr
+        assert 'style="background:#43a047;color:' in h and ">A</span>" in h and ">B</span>" in h  # Gruppen-Tags
 
 
 def test_board_and_poster_explain_task_qr_codes(app, admin):
