@@ -151,16 +151,18 @@ def create_app(config=Config):
     @app.get("/logo")
     def logo():
         from flask import abort, make_response
+        from .settings import LOGO_TYPES
         asset = get_logo()
-        if not asset:
+        # nur Bildtypen ausliefern – ein über die Datensicherung eingespieltes "Logo" mit anderem Typ
+        # (z.B. text/html) würde sonst als Seite dieser Domain ausgeführt
+        if not asset or asset.mimetype not in LOGO_TYPES:
             abort(404)
         resp = make_response(asset.data)
         resp.headers["Content-Type"] = asset.mimetype
         # URL enthält ?v=<Zeitstempel>, daher lange cachebar
         resp.headers["Cache-Control"] = "public, max-age=2592000"
-        if asset.mimetype == "image/svg+xml":
-            # Skripte in hochgeladenen SVGs niemals ausführen
-            resp.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+        # Skripte im Logo (z.B. in SVGs) niemals ausführen
+        resp.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
         return resp
 
     @app.get("/")

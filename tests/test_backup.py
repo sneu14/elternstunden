@@ -128,3 +128,17 @@ def test_backup_requires_full_admin(app):
     c = app.test_client()
     assert c.get("/admin/sicherung.json").status_code in (302, 401, 403)
     assert c.post("/admin/sicherung/import").status_code in (302, 400, 401, 403)
+
+
+def test_logo_with_foreign_type_is_not_served(app):
+    """Ein über die Sicherung eingeschleustes "Logo" mit HTML-Inhalt darf nicht als Seite ausgeliefert werden."""
+    with app.app_context():
+        db.session.merge(Asset(key="logo", data=b"<script>alert(1)</script>", mimetype="text/html"))
+        db.session.commit()
+    assert app.test_client().get("/logo").status_code == 404
+    with app.app_context():
+        a = db.session.get(Asset, "logo")
+        a.data, a.mimetype = b"\x89PNG\r\n\x1a\n", "image/png"
+        db.session.commit()
+    r = app.test_client().get("/logo")
+    assert r.status_code == 200 and "sandbox" in r.headers["Content-Security-Policy"]
