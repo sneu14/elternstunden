@@ -83,6 +83,16 @@ class Period:
         return date.today() >= self.end
 
     @property
+    def half(self):
+        """Erster Tag der zweiten Hälfte des Kita-Jahres (bei 12 Monaten ab 1.9.: der 1.3.)."""
+        n = len(self.months)
+        return shift_months(self.start, n // 2) if n % 2 == 0 else self.start + (self.end - self.start) // 2
+
+    @property
+    def past_half(self):
+        return date.today() >= self.half
+
+    @property
     def months(self):
         """Kita-Monate als [(beginn, ende_exklusiv)], gezählt ab dem Starttag; der letzte ggf. verkürzt."""
         out, i = [], 0
@@ -229,11 +239,13 @@ class FamilyStatus:
 
     @property
     def show_amount(self):
-        """Betrag für Eltern anzeigen: im laufenden Jahr erst ab mehr als AMOUNT_MIN_DEFICIT Stunden Rückstand,
-        nach Ende des Kita-Jahres immer (endgültig fälliger Betrag)."""
+        """Betrag für Eltern anzeigen: im laufenden Jahr erst ab der Hälfte des Kita-Jahres und bei mehr als
+        AMOUNT_MIN_DEFICIT Stunden Rückstand, nach Ende des Kita-Jahres immer (endgültig fälliger Betrag)."""
         if not self.rate:
             return False
-        return True if self.period.is_over else self.deficit > AMOUNT_MIN_DEFICIT
+        if self.period.is_over:
+            return True
+        return self.period.past_half and self.deficit > AMOUNT_MIN_DEFICIT
 
     @property
     def missing_to_date(self):

@@ -1,12 +1,18 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Sebastian Neu
-"""Anzeige für Eltern: Betrag erst ab mehr als 1 h Rückstand, bisheriges Soll auf volle Stunden aufgerundet."""
+"""Anzeige für Eltern: Betrag erst ab der Hälfte des Kita-Jahres und mehr als 1 h Rückstand, bisheriges Soll auf volle Stunden aufgerundet."""
 from datetime import date
 
 import pytest
 
-from app.calc import ceil_hours, compute_status, period_for
+from app.calc import Period, ceil_hours, compute_status, period_for
 from app.models import Family, Kita, KitaYear, WorkEntry, db
+
+
+@pytest.fixture
+def second_half(monkeypatch):
+    """Laufendes Kita-Jahr in der zweiten Hälfte (unabhängig vom Testdatum)."""
+    monkeypatch.setattr(Period, "past_half", property(lambda self: True))
 
 
 def test_ceil_hours():
@@ -14,7 +20,7 @@ def test_ceil_hours():
 
 
 @pytest.mark.parametrize("behind, amount_shown", [(0.5, False), (1.0, False), (1.5, True)])
-def test_amount_only_when_more_than_one_hour_behind(app, behind, amount_shown):
+def test_amount_only_when_more_than_one_hour_behind(app, second_half, behind, amount_shown):
     with app.app_context():
         k = db.session.get(Kita, 1)
         db.session.add(KitaYear(kita_id=1, start_year=period_for(k).year, hourly_rate=10))
@@ -51,7 +57,28 @@ def _family_home(app, fam_id=1):
     return c.get("/app/").data.decode()
 
 
-def test_family_app_and_mail_hide_small_amounts(app, admin):
+def test_half_of_year():
+    p = Period(2025, date(2025, 9, 1), date(2026, 9, 1))
+    assert p.half == date(2026, 3, 1)
+    assert Period(2025, date(2025, 8, 15), date(2026, 8, 15)).half == date(2026, 2, 15)
+    assert Period(2025, date(2025, 9, 1), date(2026, 8, 1)).half == date(2026, 2, 15)   # 11 Monate
+
+
+def test_amount_hidden_in_first_half(app, monkeypatch):
+    with app.app_context():
+        k = db.session.get(Kita, 1)
+        db.session.add(KitaYear(kita_id=1, start_year=period_for(k).year, hourly_rate=10))
+        f = db.session.get(Family, 1)
+        f.hours_override = 365
+        s = compute_status(f)
+        s.done = s.target_to_date - 1.5
+        monkeypatch.setattr(Period, "past_half", property(lambda self: False))
+        assert not s.show_amount
+        monkeypatch.setattr(Period, "past_half", property(lambda self: True))
+        assert s.show_amount
+
+
+def test_family_app_and_mail_hide_small_amounts(app, admin, second_half):
     from conftest import FakeSMTP
     with app.app_context():
         k = db.session.get(Kita, 1)
