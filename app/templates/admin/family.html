@@ -39,7 +39,7 @@
     <p class="small muted">Balken = geleistet{{ ' + Übertrag' if s.carry_in }}, Strich = Soll bis heute.
       {% if s.carry_out %}<b>{{ s.carry_out|hours }} h</b> Mehrstunden {{ 'werden' if s.period.is_over else 'würden nach heutigem Stand' }} beim Jahresabschluss ins nächste Kita-Jahr übertragen.{% endif %}
       {% if s.pending %}<b>{{ s.pending|hours }} h</b> warten noch auf Freigabe.{% endif %}
-      Betrag: {{ s.billable_missing|hours }} fehlende h (gegenüber Soll bis heute{% if s.deficit_carry %}, abzgl. {{ s.deficit_carry|hours }} h Rückstand, der ins nächste Kita-Jahr übertragen wird{% endif %}) × {{ s.rate|euro }}{% if s.pending and s.amount_after_pending != s.amount_to_date %}
+      Betrag: {{ s.billable_missing|hours }} fehlende h (gegenüber Soll bis heute{% if s.deficit_carry %}, abzgl. {{ s.deficit_carry|hours }} h Rückstand, der ins nächste Kita-Jahr übertragen wurde{% endif %}) × {{ s.rate|euro }}{% if s.pending and s.amount_after_pending != s.amount_to_date %}
       (nach Freigabe der offenen Stunden: {{ s.amount_after_pending|euro }}){% endif %}.</p>
     <table class="small">
       <tr><th>Kontingent</th><td>{{ f.yearly_hours|hours }} h/Jahr {% if f.hours_override is not none %}(individuell){% else %}(Kita-Standard){% endif %}</td></tr>

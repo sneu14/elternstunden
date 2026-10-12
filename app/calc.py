@@ -231,9 +231,10 @@ class FamilyStatus:
 
     @property
     def deficit_carry(self):
-        """Rückstand (Stunden, positiv), der ins nächste Kita-Jahr übertragen wird und deshalb nicht abgerechnet wird.
-        Gespeicherter Übertrag im Folgejahr hat Vorrang; sonst bis zur Grenze der Kita (Stand heute)."""
-        cap = self.deficit_limit if self.carried_next is None else self.carried_next
+        """Rückstand (Stunden, positiv), der ins nächste Kita-Jahr übertragen wurde und deshalb nicht abgerechnet wird.
+        Zählt erst, wenn der negative Übertrag im Folgejahr gebucht ist (Jahresabschluss oder von Hand) – die Grenze
+        der Kita selbst wirkt nur beim Jahresabschluss und ändert den Betrag des angezeigten Jahres nicht."""
+        cap = self.carried_next or 0.0
         return round(min(max(0.0, cap), self.missing_to_date), 2)
 
     @property
@@ -293,7 +294,7 @@ class FamilyStatus:
     def amount_after_pending(self):
         """Betrag, falls alle eingereichten, noch offenen Stunden freigegeben werden."""
         missing = max(0.0, self.target_to_date - self.total - self.pending)
-        cap = self.deficit_limit if self.carried_next is None else self.carried_next
+        cap = self.carried_next or 0.0
         return round(max(0.0, missing - min(max(0.0, cap), missing)) * self.rate, 2)
 
     @property

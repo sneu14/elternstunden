@@ -313,8 +313,11 @@ def test_deficit_carried_up_to_limit(app, admin):
         add_hours(1, y, 20)       # 4 h Rückstand -> komplett übertragen
         add_hours(2, y, 14)       # 10 h Rückstand -> 5 h übertragen, 5 h abgerechnet
         db.session.commit()
-    # vor dem Abschluss: Betrag schon ohne den übertragbaren Rückstand
-    assert st(app, y, 1).amount_to_date == 0 and st(app, y, 2).amount_to_date == 50
+    # vor dem Abschluss: Grenze ändert den Betrag nicht (nur fehlende Stunden des Jahres)
+    assert st(app, y, 1).amount_to_date == 40 and st(app, y, 2).amount_to_date == 100
+    set_limit(app, 8)
+    assert st(app, y, 2).amount_to_date == 100
+    set_limit(app, 5)
     assert (st(app, y, 1).carry_result, st(app, y, 2).carry_result) == (-4, -5)
     r = admin.post(f"/admin/kitas/1/jahre/{y}/abschluss", follow_redirects=True)
     assert any("2 Familien übernehmen zusammen 9 h Rückstand" in f for f in flashes(r))

@@ -61,7 +61,7 @@
         {% else %}Bis zum {{ s.soll_until|d }} fehlen gegenüber dem Soll
         {% endif %}
         {{ s.billable_missing|hours }} h × {{ s.rate|euro }} pro Stunde{% if s.deficit_carry %}
-        ({{ s.deficit_carry|hours }} h Rückstand {{ 'werden' if s.period.is_over else 'können' }} ins nächste Kita-Jahr übertragen {{ 'und' if s.period.is_over else 'werden und sind' }} nicht enthalten){% endif %}.
+        ({{ s.deficit_carry|hours }} h Rückstand wurden ins nächste Kita-Jahr übertragen und sind nicht enthalten){% endif %}.
       </p>
       {% if s.pending and s.amount_after_pending != s.amount_to_date %}
       <p class="small" style="margin:.35rem 0 0">Nach Freigabe Ihrer eingereichten Stunden wären es noch
