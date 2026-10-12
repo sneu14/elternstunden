@@ -8,15 +8,19 @@
 
 <div class="card">
   <p>Zeitraum {{ p.start|d }} – {{ p.last_day|d }}. Beim Jahresabschluss werden die <b>Mehrstunden</b> jeder Familie
-    (geleistet + Übertrag − Jahressoll) als Übertrag ins Kita-Jahr <b>{{ next_label }}</b> gebucht.</p>
+    (geleistet + Übertrag − Jahressoll) als Übertrag ins Kita-Jahr <b>{{ next_label }}</b> gebucht{% if k.carry_limit %},
+    Rückstände <b>bis {{ k.carry_limit|hours }} h</b> als negativer Übertrag{% endif %}.</p>
   <ul class="small">
     <li>Vorher können Stunden noch korrigiert, nachgetragen oder freigegeben werden. Danach lässt sich der Abschluss
       jederzeit <b>erneut durchführen</b>; die Überträge werden dann neu berechnet.</li>
     <li>Von Hand eingetragene Überträge im Kita-Jahr {{ next_label }} bleiben unverändert.</li>
-    <li>Rückstände werden nicht übertragen, sondern über den Betrag pro fehlender Stunde abgerechnet.</li>
+    {% if k.carry_limit %}<li>Übertragene Rückstände werden im Kita-Jahr {{ label }} nicht abgerechnet; nur was über
+      {{ k.carry_limit|hours }} h hinausgeht, kostet den Betrag pro fehlender Stunde. Die Grenze wird unter Kita eingestellt.</li>
+    {% else %}<li>Rückstände werden nicht übertragen, sondern über den Betrag pro fehlender Stunde abgerechnet
+      (Grenze für übertragbare Rückstände unter Kita einstellbar).</li>{% endif %}
   </ul>
   {% if closing %}<p class="small">Zuletzt abgeschlossen am <b>{{ closing.closed_at|dt }}</b>
-    {% if closing.closed_by %}von {{ closing.closed_by }}{% endif %} ({{ closing.families }} Familien, {{ closing.hours|hours }} h).</p>{% endif %}
+    {% if closing.closed_by %}von {{ closing.closed_by }}{% endif %} ({{ closing.families }} Familien, {{ closing.hours|hours }} h{% if deficits[0] %}; Rückstand: {{ deficits[0] }} Familien, {{ deficits[1]|hours }} h{% endif %}).</p>{% endif %}
   {% if pending %}<p style="color:var(--red)"><b>{{ pending }} Einträge aus diesem Kita-Jahr warten noch auf Freigabe</b> –
     sie zählen erst nach Freigabe. <a href="{{ url_for('admin.approvals') }}">Zu den Freigaben</a></p>{% endif %}
   {% if closing and next_closing %}<p class="small" style="color:var(--yellow)">Das Folgejahr {{ next_label }} ist ebenfalls bereits
@@ -29,17 +33,17 @@
     <tr><th>Familie</th>{{ m.tags_th() }}<th class="num">geleistet</th><th class="num">+ Übertrag</th><th class="num">Jahressoll</th>
       <th class="num">neuer Übertrag</th><th class="num">bisher gebucht</th><th></th></tr>
     {% for s, current, manual in rows %}
-    <tr class="{{ 'st-neutral' if manual else ('st-green' if s.carry_out != current else '') }}">
+    <tr class="{{ 'st-neutral' if manual else ('st-green' if s.carry_result != current else '') }}">
       <td><a href="{{ url_for('admin.family', fid=s.family.id, jahr=year) }}">{{ s.family.name }}</a>
         {% if not s.family.active %}<span class="small muted">(inaktiv)</span>{% endif %}</td>
       {{ m.tags_td(s.family) }}
-      <td class="num">{{ s.done|hours }}</td><td class="num">{{ s.carry_in|hours }}</td><td class="num">{{ s.yearly_target|hours }}</td>
-      <td class="num"><b>{{ s.carry_out|hours }}</b></td>
-      <td class="num">{{ current|hours }}</td>
-      <td class="small">{% if manual %}manuell eingetragen – bleibt{% elif s.carry_out != current %}wird {{ 'geändert' if current else 'gebucht' }}{% endif %}</td>
+      <td class="num">{{ s.done|hours }}</td><td class="num">{{ s.carry_in|hours(sign=true) if s.carry_in else s.carry_in|hours }}</td><td class="num">{{ s.yearly_target|hours }}</td>
+      <td class="num"><b style="color:var(--{{ 'green' if s.carry_result > 0 else 'red' }})">{{ s.carry_result|hours(sign=true) }}</b></td>
+      <td class="num">{{ current|hours(sign=true) if current else current|hours }}</td>
+      <td class="small">{% if manual %}manuell eingetragen – bleibt{% elif s.carry_result != current %}wird {{ 'geändert' if current else 'gebucht' }}{% endif %}</td>
     </tr>
     {% else %}
-    <tr><td colspan="{{ 8 if has_tags else 7 }}" class="muted">Keine Familie hat Mehrstunden – es entsteht kein Übertrag.</td></tr>
+    <tr><td colspan="{{ 8 if has_tags else 7 }}" class="muted">Keine Familie hat Mehrstunden{{ ' oder Rückstand' if k.carry_limit }} – es entsteht kein Übertrag.</td></tr>
     {% endfor %}
   </table></div>
 </div>

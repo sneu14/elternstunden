@@ -159,7 +159,7 @@ def build_datasheet(family, admin_name=None):
         if s.archived:
             extra.append(f"{_h(s.archived)} h ohne Einzel-Einträge (bereinigt)")
         rows.append([school_year_label(y), _h(s.yearly_target), _h(s.target_to_date), _h(s.done), _h(s.carry_in),
-                     _h(s.diff), _h(s.carry_out), _euro(s.amount_to_date) if s.rate else "–", "; ".join(extra) or ""])
+                     _h(s.diff), _h(s.carry_result), _euro(s.amount_to_date) if s.rate else "–", "; ".join(extra) or ""])
     story.append(Paragraph("3. Stand je Kita-Jahr", st["h2"]))
     story.append(_table(["Kita-Jahr", "Jahres-\nsoll", "Soll bis heute", "geleistet", "Übertrag rein", "Differenz",
                          "Übertrag raus", "Betrag", "Hinweis"], rows,

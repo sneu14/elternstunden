@@ -271,14 +271,15 @@ def _page(c, kita, d, note, contact):
     y -= box_h + 8 * mm
 
     # ---- Kennzahlen
+    adj = " (abzgl. Übertrag)" if d["carry"] > 0 else (" (zzgl. Rückstand)" if d["carry"] < 0 else "")
     kpis = [(fmt_h(d["total"]), "Stunden geleistet"),
-            (fmt_h(d["soll_bisher"]), "Plan bis heute" + (" (abzgl. Übertrag)" if d["carry"] else "")),
-            (fmt_h(d["soll"]), "Jahresziel" + (" (abzgl. Übertrag)" if d["carry"] else "")),
+            (fmt_h(d["soll_bisher"]), "Plan bis heute" + adj),
+            (fmt_h(d["soll"]), "Jahresziel" + adj),
             (fmt_h(d["remaining"]), "noch bis zum Jahresziel")]
     if d["series"]["forecast_pct"] is not None:
         kpis.append((f'{d["series"]["forecast_pct"]} %', "Hochrechnung zum Jahresende"))
     if d["carry"]:
-        kpis.append((fmt_h(d["carry"]), "Übertrag aus dem Vorjahr"))
+        kpis.append((fmt_h(abs(d["carry"])), "Übertrag aus dem Vorjahr" if d["carry"] > 0 else "Rückstand aus dem Vorjahr"))
     kw = (W - 2 * M - (len(kpis) - 1) * 4 * mm) / len(kpis)
     lines = max(len(simpleSplit(l, "Helvetica", 8, kw - 6 * mm)) for _v, l in kpis)
     kh = max(20 * mm, 15.5 * mm + lines * 8 * 1.35 + 1.5 * mm)  # Höhe wächst mit der längsten Beschriftung

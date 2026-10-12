@@ -292,3 +292,87 @@ def test_closing_hint_only_for_real_surplus(app, admin):
     cells = _carry_cells(admin)
     assert cells[label(y)] == "aus Jahresabschluss"
     assert not any("steht noch aus" in v for v in cells.values())
+
+
+# ---- Rückstand bis zu einer Grenze übertragen
+
+def set_limit(app, hours, rate=10):
+    from app.models import KitaYear
+    with app.app_context():
+        k = db.session.get(Kita, 1)
+        k.max_carry_deficit = hours
+        if not KitaYear.query.count():
+            db.session.add(KitaYear(kita_id=1, start_year=2000, hourly_rate=rate))
+        db.session.commit()
+
+
+def test_deficit_carried_up_to_limit(app, admin):
+    y = cur_year(app) - 1
+    set_limit(app, 5)
+    with app.app_context():
+        add_hours(1, y, 20)       # 4 h Rückstand -> komplett übertragen
+        add_hours(2, y, 14)       # 10 h Rückstand -> 5 h übertragen, 5 h abgerechnet
+        db.session.commit()
+    # vor dem Abschluss: Betrag schon ohne den übertragbaren Rückstand
+    assert st(app, y, 1).amount_to_date == 0 and st(app, y, 2).amount_to_date == 50
+    assert (st(app, y, 1).carry_result, st(app, y, 2).carry_result) == (-4, -5)
+    r = admin.post(f"/admin/kitas/1/jahre/{y}/abschluss", follow_redirects=True)
+    assert any("2 Familien übernehmen zusammen 9 h Rückstand" in f for f in flashes(r))
+    a, b = st(app, y + 1, 1), st(app, y + 1, 2)
+    assert (a.carry_in, a.carry_source, b.carry_in) == (-4, "closing", -5)
+    assert a.net_yearly_target == 28 and a.total == -4
+    # Vorjahr: Betrag gekürzt um den gespeicherten Übertrag
+    assert st(app, y, 1).amount_to_date == 0 and st(app, y, 2).amount_to_date == 50
+    # Grenze später geändert: gespeicherter Übertrag zählt, bis erneut abgeschlossen wird
+    set_limit(app, 2)
+    assert st(app, y, 2).amount_to_date == 50
+    close(app, y)
+    assert st(app, y + 1, 2).carry_in == -2 and st(app, y, 2).amount_to_date == 80
+
+
+def test_no_deficit_carry_without_limit(app):
+    y = cur_year(app) - 1
+    set_limit(app, None)
+    with app.app_context():
+        add_hours(1, y, 20)
+        db.session.commit()
+    assert close(app, y) == (0, 0) and st(app, y + 1).carry_in == 0
+    assert st(app, y).amount_to_date == 40
+
+
+def test_manual_negative_carry(app, admin):
+    y = cur_year(app)
+    r = admin.post("/admin/familien/1/uebertrag", data={"year": y, "carry": "-3"}, follow_redirects=True)
+    assert any("nicht freigeschaltet" in f for f in flashes(r))
+    set_limit(app, 5)
+    r = admin.post("/admin/familien/1/uebertrag", data={"year": y, "carry": "-6"}, follow_redirects=True)
+    assert any("höchstens bis 5 h" in f for f in flashes(r))
+    admin.post("/admin/familien/1/uebertrag", data={"year": y, "carry": "-3,5"})
+    s = st(app, y)
+    assert (s.carry_in, s.carry_source) == (-3.5, "manual")
+    assert "-3,5" in admin.get("/admin/familien").data.decode()
+    with app.app_context():
+        tok = db.session.get(Family, 1).token
+    fam = app.test_client()
+    fam.environ_base["HTTP_X_FORWARDED_FOR"] = "10.0.0.31"
+    fam.get(f"/app/login/{tok}")
+    assert "3,5 h Rückstand" in fam.get("/app/").data.decode()
+    # Vorjahr: manueller Rückstand im Folgejahr kürzt dessen Betrag
+    with app.app_context():
+        add_hours(1, y - 1, 20)
+        db.session.commit()
+    assert st(app, y - 1).deficit_carry == 3.5 and st(app, y - 1).amount_to_date == 5
+
+
+def test_kita_form_saves_limit(app, admin):
+    with app.app_context():
+        k = db.session.get(Kita, 1)
+        data = {"name": k.name, "yearly_hours": "24", "year_start_month": "9", "entry_days_back": "21",
+                "max_carry_deficit": "4,5"}
+    admin.post("/admin/kitas", data=data)
+    with app.app_context():
+        assert db.session.get(Kita, 1).carry_limit == 4.5
+    assert 'value="4,5"' in admin.get("/admin/kitas").data.decode()
+    admin.post("/admin/kitas", data={**data, "max_carry_deficit": "0"})
+    with app.app_context():
+        assert db.session.get(Kita, 1).max_carry_deficit is None

@@ -28,7 +28,8 @@
       <div><b>{{ s.yearly_target|hours }}</b><span>Jahressoll</span></div>
     </div>
     {% if s.pending %}<p class="small" style="margin-bottom:0">+ {{ s.pending|hours }} h warten noch auf Freigabe</p>{% endif %}
-    {% if s.carry_in %}<p class="small" style="margin-bottom:0">Darin enthalten: <b>{{ s.carry_in|hours }} h Übertrag</b> aus dem Vorjahr.</p>{% endif %}
+    {% if s.carry_in > 0 %}<p class="small" style="margin-bottom:0">Darin enthalten: <b>{{ s.carry_in|hours }} h Übertrag</b> aus dem Vorjahr.</p>
+    {% elif s.carry_in < 0 %}<p class="small" style="margin-bottom:0">Darin verrechnet: <b>{{ (-s.carry_in)|hours }} h Rückstand</b> aus dem Vorjahr.</p>{% endif %}
     {% if s.carry_out %}<p class="small" style="margin-bottom:0;color:var(--green)"><b>{{ s.carry_out|hours }} h</b> über dem Jahressoll –
       diese Mehrstunden werden beim Jahresabschluss ins nächste Kita-Jahr übertragen.</p>
     {% else %}    <p class="small muted" style="margin-bottom:0">Noch {{ s.remaining_year|hours }} h bis zum Jahressoll.</p>{% endif %}
@@ -59,7 +60,8 @@
         {% if s.period.is_over %}Für das Kita-Jahr {{ s.period.school_year }} fehlen
         {% else %}Bis zum {{ s.soll_until|d }} fehlen gegenüber dem Soll
         {% endif %}
-        {{ s.missing_to_date|hours }} h × {{ s.rate|euro }} pro Stunde.
+        {{ s.billable_missing|hours }} h × {{ s.rate|euro }} pro Stunde{% if s.deficit_carry %}
+        ({{ s.deficit_carry|hours }} h Rückstand {{ 'werden' if s.period.is_over else 'können' }} ins nächste Kita-Jahr übertragen {{ 'und' if s.period.is_over else 'werden und sind' }} nicht enthalten){% endif %}.
       </p>
       {% if s.pending and s.amount_after_pending != s.amount_to_date %}
       <p class="small" style="margin:.35rem 0 0">Nach Freigabe Ihrer eingereichten Stunden wären es noch

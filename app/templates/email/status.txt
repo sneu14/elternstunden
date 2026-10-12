@@ -5,7 +5,8 @@ hier Ihr aktueller Stand der Elternarbeitsstunden in der Kita {{ f.kita.name }}
 (Kita-Jahr {{ s.period.label }}, Stand {{ ref.strftime('%d.%m.%Y') }}):
 
   Geleistet (freigegeben):  {{ s.done|hours(digits=1) }} h
-{% if s.carry_in %}  Übertrag aus Vorjahr:     {{ s.carry_in|hours(digits=1) }} h
+{% if s.carry_in > 0 %}  Übertrag aus Vorjahr:     {{ s.carry_in|hours(digits=1) }} h
+{% elif s.carry_in < 0 %}  Rückstand aus Vorjahr:    {{ s.carry_in|hours(digits=1) }} h
 {% endif %}  Soll bis heute:           {{ s.target_to_date|hours(digits=1) }} h
   Jahressoll:               {{ s.yearly_target|hours(digits=1) }} h
 {% if s.pending %}  Noch nicht freigegeben:   {{ s.pending|hours(digits=1) }} h
@@ -17,7 +18,7 @@ hier Ihr aktueller Stand der Elternarbeitsstunden in der Kita {{ f.kita.name }}
 {% if s.carry_out %}{{ s.carry_out|hours(digits=1) }} h über dem Jahressoll werden beim Jahresabschluss ins nächste Kita-Jahr übertragen.{% else %}Bis zum Jahressoll fehlen noch {{ s.remaining_year|hours(digits=1) }} h.{% endif %}
 {% if s.show_amount and s.amount_to_date %}
 Betrag nach bisherigem Stand: {{ s.amount_to_date|euro }}
-({{ s.missing_to_date|hours(digits=1) }} fehlende h gegenüber dem Soll bis heute × {{ s.rate|euro }};
+({{ s.billable_missing|hours(digits=1) }} fehlende h gegenüber dem Soll bis heute{% if s.deficit_carry %} – ohne {{ s.deficit_carry|hours(digits=1) }} h, die ins nächste Kita-Jahr übertragen werden können –{% endif %} × {{ s.rate|euro }};
 abgerechnet wird am Ende des Kita-Jahres am {{ s.period.last_day|d }})
 {% endif %}
 {% if entries %}Ihre Einträge in diesem Kita-Jahr:

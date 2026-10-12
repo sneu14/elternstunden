@@ -50,7 +50,7 @@ def parse_hours(value, required=True, max_value=24):
     return dec
 
 
-def parse_decimal(value, required=False):
+def parse_decimal(value, required=False, allow_negative=False):
     value = (value or "").strip().replace(",", ".")
     if not value:
         if required:
@@ -60,7 +60,7 @@ def parse_decimal(value, required=False):
         dec = Decimal(value).quantize(Decimal("0.01"))
     except InvalidOperation:
         raise FormError(f"Ungültige Zahl: {value}")
-    if dec < 0:
+    if dec < 0 and not allow_negative:
         raise FormError("Wert darf nicht negativ sein.")
     return dec
 

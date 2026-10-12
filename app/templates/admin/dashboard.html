@@ -37,8 +37,8 @@
 <div class="kpis">
   <div class="kpi"><div class="v">{{ statuses|length }}</div><div class="l">aktive Familien</div></div>
   <div class="kpi"><div class="v">{{ totals.ist|hours }}</div><div class="l">geleistete Stunden</div></div>
-  <div class="kpi"><div class="v">{{ totals.soll_bisher_netto|hours }}</div><div class="l">Soll bis heute{{ ' (abzgl. Übertrag)' if totals.uebertrag }}</div></div>
-  <div class="kpi"><div class="v">{{ totals.soll_netto|hours }}</div><div class="l">{{ 'Jahressoll abzgl. Übertrag' if totals.uebertrag else 'Jahressoll gesamt' }}</div></div>
+  <div class="kpi"><div class="v">{{ totals.soll_bisher_netto|hours }}</div><div class="l">Soll bis heute{{ (' (abzgl. Übertrag)' if totals.uebertrag > 0 else ' (zzgl. Rückstand)') if totals.uebertrag }}</div></div>
+  <div class="kpi"><div class="v">{{ totals.soll_netto|hours }}</div><div class="l">{{ ('Jahressoll abzgl. Übertrag' if totals.uebertrag > 0 else 'Jahressoll zzgl. Rückstand') if totals.uebertrag else 'Jahressoll gesamt' }}</div></div>
   <div class="kpi"><div class="v" style="color:{{ 'var(--green)' if totals.ist >= totals.soll_bisher_netto else 'var(--red)' }}">{{ (totals.ist - totals.soll_bisher_netto)|hours(sign=true) }}</div><div class="l">Differenz zum Soll</div></div>
   <div class="kpi" title="Familien, die mehr geleistet haben als ihr Soll bis heute (ohne Überträge), und die Summe der Stunden darüber">
     <div class="v" style="color:var(--green)">{{ totals.ahead.count }}</div>
@@ -46,7 +46,7 @@
   {% if series.forecast_pct is not none %}<div class="kpi" title="Bisheriges Tempo bis zum Ende des Kita-Jahres fortgeschrieben">
     <div class="v" style="color:{{ 'var(--green)' if series.forecast_pct >= 100 else 'var(--red)' }}">{{ series.forecast_pct }} %</div>
     <div class="l">des Jahressolls bis Jahresende erreichbar (Hochrechnung: {{ series.forecast|hours }} h)</div></div>{% endif %}
-  {% if totals.uebertrag %}<div class="kpi"><div class="v">{{ totals.uebertrag|hours }}</div><div class="l">Übertrag aus dem Vorjahr
+  {% if totals.uebertrag %}<div class="kpi"><div class="v">{{ totals.uebertrag|hours }}</div><div class="l">Übertrag aus dem Vorjahr{{ ' (Saldo inkl. Rückständen)' if totals.uebertrag_neg }}
     (Jahressoll ohne Abzug: {{ totals.soll|hours }} h)</div></div>{% endif %}
   <a class="kpi" href="{{ url_for('admin.families', sort='rueckstand') }}"><div class="v">{{ totals.betrag|euro }}</div><div class="l">Beträge nach bisherigem Stand</div></a>
   <a class="kpi" href="{{ url_for('admin.tasks', status='open', gruppe=tag.id if tag else None) }}">
@@ -56,7 +56,7 @@
 
 <div class="grid grid-2">
   <div class="card">
-    <h2>Gesamtstunden kumuliert: Soll vs. Ist{% if totals.uebertrag %} <span class="small muted">(Soll abzgl. {{ totals.uebertrag|hours }} h Übertrag)</span>{% endif %}</h2>
+    <h2>Gesamtstunden kumuliert: Soll vs. Ist{% if totals.uebertrag %} <span class="small muted">(Soll {{ 'abzgl.' if totals.uebertrag > 0 else 'zzgl.' }} {{ totals.uebertrag|abs|hours }} h {{ 'Übertrag' if totals.uebertrag > 0 else 'Rückstand' }})</span>{% endif %}</h2>
     <div class="chart-box"><canvas id="cum"></canvas></div>
   </div>
   <div class="card">

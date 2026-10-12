@@ -15,7 +15,7 @@ from sqlalchemy import func
 from . import fmt_hours
 from .calc import (STATUS, active_families, ahead_summary, available_years, compute_status, compute_statuses, default_start,
                    families_for_year, monthly_series, pending_closings, period_for, purge_allowed, purge_year,
-                   school_year_label, year_start, close_year, closing_for, closing_preview)
+                   school_year_label, year_start, close_year, closing_deficits, closing_for, closing_preview)
 from .mailer import error_text, render_status_mail, send_monthly, send_status_mail, smtp_send
 from .models import TAG_PALETTE, the_kita, AdminUser, Asset, Task, Family, FamilyYear, Kita, KitaClosing, KitaPeriod, KitaYear, MailLog, Tag, WorkEntry, db, utcnow
 from .qr import login_url, qr_inline, qr_svg
@@ -222,6 +222,7 @@ def dashboard():
         "offen": sum(s.pending for s in statuses),
         "betrag": sum(s.amount_to_date for s in statuses),
         "uebertrag": sum(s.carry_in for s in statuses),
+        "uebertrag_neg": any(s.carry_in < 0 for s in statuses),
         "total": sum(s.total for s in statuses),
     }
     per_tag = {}
@@ -315,7 +316,7 @@ def families_csv():
                     _csv_text(", ".join(t.name for t in s.family.tags)), _csv_text(s.family.email),
                     *[f"{v:.2f}".replace(".", ",") for v in (s.yearly_target, s.target_to_date, s.done, s.pending,
                                                                   s.carry_in, s.diff, s.rate, s.amount_to_date,
-                                                                  s.carry_out)],
+                                                                  s.carry_result)],
                     s.status_label])
     return Response("﻿" + buf.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": "attachment; filename=elternstunden_"
@@ -451,7 +452,7 @@ def family_carry(fid):
         if request.form.get("action") == "reset":
             # manuellen Wert verwerfen; war das Vorjahr schon abgeschlossen, gilt wieder dessen Ergebnis
             closed = closing_for(f.kita_id, year - 1)
-            value = compute_status(f, start_year=year - 1).carry_out if closed else 0
+            value = compute_status(f, start_year=year - 1).carry_result if closed else 0
             if row:
                 row.carry_manual, row.note = False, None
                 row.carry_in = value or None
@@ -463,9 +464,13 @@ def family_carry(fid):
             flash(f"Manueller Übertrag {school_year_label(year)} entfernt" +
                   (f" – es gilt wieder der Jahresabschluss ({fmt_hours(value)} h)." if closed else "."), "ok")
             return redirect(back)
-        value = parse_decimal(request.form.get("carry"), required=True)
+        value = parse_decimal(request.form.get("carry"), required=True, allow_negative=True)
         if value > 1000:
             raise FormError("Der Übertrag darf höchstens 1000 Stunden betragen.")
+        if value < 0 and -value > f.kita.carry_limit:
+            raise FormError(f"Ein Rückstand (negativer Übertrag) ist höchstens bis {fmt_hours(f.kita.carry_limit)} h möglich "
+                            "(Grenze unter Kita einstellbar)." if f.kita.carry_limit else
+                            "Ein negativer Übertrag (Rückstand) ist nicht freigeschaltet – Grenze unter Kita einstellen.")
         row = row or FamilyYear(family_id=f.id, start_year=year)
         row.carry_in, row.carry_manual = value, True
         row.note = (request.form.get("note") or "").strip()[:255] or None
@@ -763,6 +768,10 @@ def kitas():
             if days is None or not 0 <= days <= 365:
                 raise FormError("Rückwirkendes Eintragen: bitte 0 bis 365 Tage angeben.")
             k.entry_days_back = days
+            limit = parse_decimal(request.form.get("max_carry_deficit"))
+            if limit is not None and limit > 1000:
+                raise FormError("Rückstand übertragen: höchstens 1000 Stunden.")
+            k.max_carry_deficit = limit or None
             db.session.add(k)
             db.session.commit()
             flash(f"Kita {k.name} gespeichert.", "ok")
@@ -884,13 +893,16 @@ def kita_close(kid, year):
     if request.method == "POST":
         n, hours = close_year(k, year, g.admin.username)
         current_app.logger.info("Jahresabschluss %s %s durch %s: %s Familien, %s h", k.name, year, g.admin.username, n, hours)
+        nd, hd = closing_deficits(k, year)
         flash(f"Jahresabschluss {school_year_label(year)} durchgeführt: {n} Familien übertragen zusammen {fmt_hours(hours)} h "
-              f"ins Kita-Jahr {school_year_label(year + 1)}.", "ok")
+              f"ins Kita-Jahr {school_year_label(year + 1)}" +
+              (f"; {nd} Familien übernehmen zusammen {fmt_hours(hd)} h Rückstand." if nd else "."), "ok")
         return redirect(url_for("admin.kitas") + f"#kita-{k.id}")
     pending = (WorkEntry.query.join(Family).filter(Family.kita_id == k.id, WorkEntry.status == WorkEntry.PENDING,
                                                     WorkEntry.work_date >= p.start, WorkEntry.work_date < p.end).count())
     return render_template("admin/closing.html", k=k, p=p, year=year, label=school_year_label(year),
                            next_label=school_year_label(year + 1), rows=closing_preview(k, year),
+                           deficits=closing_deficits(k, year) if closing_for(k.id, year) else (0, 0),
                            closing=closing_for(k.id, year), next_closing=closing_for(k.id, year + 1), pending=pending)
 
 

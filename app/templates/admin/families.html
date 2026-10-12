@@ -46,7 +46,7 @@
     <td class="num">{{ s.yearly_target|hours }}</td>
     <td class="num">{{ s.target_to_date|hours }}</td>
     <td class="num">{{ s.done|hours }}</td>
-    <td class="num hide-sm">{{ ('+' ~ (s.carry_in|hours)) if s.carry_in else '' }}</td>
+    <td class="num hide-sm">{{ s.carry_in|hours(sign=true) if s.carry_in else '' }}</td>
     <td class="num hide-sm">{% if s.pending %}<a href="{{ url_for('admin.approvals') }}">{{ s.pending|hours }}</a>{% endif %}</td>
     <td class="num"><b>{{ s.diff|hours(sign=true) }}</b></td>
     <td class="num">{{ s.amount_to_date|euro if s.amount_to_date else '–' }}</td>

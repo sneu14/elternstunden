@@ -184,6 +184,8 @@ class FamilyStatus:
     carry_in: float = 0.0       # Übertrag aus dem Vorjahr
     carry_source: str = "none"  # none | closing (aus Jahresabschluss) | manual
     archived: float = 0.0       # davon Stunden, deren Einzel-Einträge gelöscht wurden
+    carry_limit: float = 0.0    # Rückstand, der höchstens ins nächste Kita-Jahr übertragen werden darf
+    carried_next: float = None  # tatsächlich ins Folgejahr übertragener Rückstand (gespeichert); None = noch offen
 
     CARRY_LABELS = {"none": "–", "closing": "aus Jahresabschluss", "manual": "manuell eingetragen"}
 
@@ -217,6 +219,20 @@ class FamilyStatus:
         return max(0.0, round(self.total - self.yearly_target, 2))
 
     @property
+    def deficit_carry(self):
+        """Rückstand (Stunden, positiv), der ins nächste Kita-Jahr übertragen wird und deshalb nicht abgerechnet wird.
+        Gespeicherter Übertrag im Folgejahr hat Vorrang; sonst bis zur Grenze der Kita (Stand heute)."""
+        cap = self.carry_limit if self.carried_next is None else self.carried_next
+        return round(min(max(0.0, cap), self.missing_to_date), 2)
+
+    @property
+    def carry_result(self):
+        """Übertrag, den ein Jahresabschluss bildet: Mehrstunden (positiv) oder Rückstand bis zur Grenze (negativ)."""
+        if self.carry_out:
+            return self.carry_out
+        return -round(min(self.carry_limit, self.missing_to_date), 2) or 0.0
+
+    @property
     def diff(self):
         return round(self.total - self.target_to_date, 2)
 
@@ -245,7 +261,7 @@ class FamilyStatus:
             return False
         if self.period.is_over:
             return True
-        return self.period.past_half and self.deficit > AMOUNT_MIN_DEFICIT
+        return self.period.past_half and self.deficit > AMOUNT_MIN_DEFICIT and self.amount_to_date > 0
 
     @property
     def missing_to_date(self):
@@ -253,14 +269,21 @@ class FamilyStatus:
         return max(0.0, round(self.target_to_date - self.total, 2))
 
     @property
+    def billable_missing(self):
+        """Fehlende Stunden, die abgerechnet werden (ohne den ins nächste Jahr übertragenen Rückstand)."""
+        return round(self.missing_to_date - self.deficit_carry, 2)
+
+    @property
     def amount_to_date(self):
         """Betrag für die bis heute fehlenden Stunden. Nach Ende des Kita-Jahres = endgültig fälliger Betrag."""
-        return round(self.missing_to_date * self.rate, 2)
+        return round(self.billable_missing * self.rate, 2)
 
     @property
     def amount_after_pending(self):
         """Betrag, falls alle eingereichten, noch offenen Stunden freigegeben werden."""
-        return round(max(0.0, self.target_to_date - self.total - self.pending) * self.rate, 2)
+        missing = max(0.0, self.target_to_date - self.total - self.pending)
+        cap = self.carry_limit if self.carried_next is None else self.carried_next
+        return round(max(0.0, missing - min(max(0.0, cap), missing)) * self.rate, 2)
 
     @property
     def status(self):
@@ -317,6 +340,11 @@ def compute_statuses(families, ref=None, start_year=None):
         period_days = (period.end - period.start).days or 365
         rows = {r.family_id: r for r in FamilyYear.query.filter(FamilyYear.family_id.in_(ids),
                                                                 FamilyYear.start_year == period.year)}
+        # Übertrag ins Folgejahr: gespeicherter Rückstand zählt nicht zum Betrag dieses Jahres
+        next_rows = {r.family_id: r for r in FamilyYear.query.filter(FamilyYear.family_id.in_(ids),
+                                                                     FamilyYear.start_year == period.year + 1)}
+        closed = closing_for(kita.id, period.year) is not None
+        limit = kita.carry_limit
         # Übertrag: nur gespeicherte Werte zählen (manuell oder aus dem Jahresabschluss des Vorjahres)
         carry = {}
         for f in fams:
@@ -336,6 +364,11 @@ def compute_statuses(families, ref=None, start_year=None):
             monthly = approved.get(f.id, {})
             archived = float(rows[f.id].archived_done) if f.id in rows and rows[f.id].archived_done is not None else 0.0
             c_in, c_src = carry[f.id]
+            nr = next_rows.get(f.id)
+            if nr is not None and nr.carry_in is not None:
+                carried_next = max(0.0, -float(nr.carry_in))
+            else:
+                carried_next = 0.0 if closed or (nr is not None and nr.carry_manual) else None
             result.append(FamilyStatus(
                 family=f, period=period,
                 yearly_target=round(per_day * member_days, 2),
@@ -347,6 +380,8 @@ def compute_statuses(families, ref=None, start_year=None):
                 member_days=member_days,
                 rate=rate,
                 monthly=monthly,
+                carry_limit=limit,
+                carried_next=carried_next,
             ))
     result.sort(key=lambda s: family_key(s.family))
     return result
@@ -648,14 +683,16 @@ def closing_preview(kita, year, ref=None):
         r = rows.get(s.family.id)
         current = float(r.carry_in) if r is not None and r.carry_in is not None else 0.0
         manual = bool(r is not None and r.carry_manual and r.carry_in is not None)
-        if s.carry_out or current:
+        if s.carry_result or current:
             out.append((s, current, manual))
     return out
 
 
 def close_year(kita, year, admin_name=None, ref=None):
-    """Jahresabschluss: bildet für jede Familie der Kita den Übertrag ins Folgejahr (= Mehrstunden).
-    Kann nach Korrekturen erneut ausgeführt werden; manuell eingetragene Überträge bleiben erhalten."""
+    """Jahresabschluss: bildet für jede Familie der Kita den Übertrag ins Folgejahr – Mehrstunden, bzw. bei
+    einer Grenze für Rückstände (Kita-Einstellung) den Rückstand bis zu dieser Grenze als negativen Übertrag.
+    Kann nach Korrekturen erneut ausgeführt werden; manuell eingetragene Überträge bleiben erhalten.
+    Rückgabe: (Familien mit Mehrstunden, Summe der Mehrstunden); Rückstände siehe closing_deficits()."""
     ref = ref or date.today()
     if period_for(kita, start_year=year).end > ref:
         raise ValueError("Nur beendete Kita-Jahre können abgeschlossen werden.")
@@ -664,12 +701,13 @@ def close_year(kita, year, admin_name=None, ref=None):
         if manual:
             continue
         row = FamilyYear.query.filter_by(family_id=s.family.id, start_year=year + 1).first()
-        if s.carry_out:
+        if s.carry_result:
             row = row or FamilyYear(family_id=s.family.id, start_year=year + 1)
-            row.carry_in, row.carry_manual = s.carry_out, False
+            row.carry_in, row.carry_manual = s.carry_result, False
             db.session.add(row)
-            n += 1
-            total += s.carry_out
+            if s.carry_result > 0:
+                n += 1
+                total += s.carry_result
         elif row is not None:  # Übertrag ist nach Korrektur entfallen
             row.carry_in = None
             if row.archived_done is None:
@@ -679,6 +717,13 @@ def close_year(kita, year, admin_name=None, ref=None):
     db.session.add(c)
     db.session.commit()
     return n, round(total, 2)
+
+
+def closing_deficits(kita, year):
+    """Beim Jahresabschluss übertragene Rückstände ins Folgejahr: (Anzahl Familien, Stunden positiv)."""
+    rows = (FamilyYear.query.join(Family).filter(Family.kita_id == kita.id, FamilyYear.start_year == year + 1,
+                                                 FamilyYear.carry_manual.is_(False), FamilyYear.carry_in < 0).all())
+    return len(rows), round(-sum(float(r.carry_in) for r in rows), 2)
 
 
 def purge_allowed(kita, year, ref=None):

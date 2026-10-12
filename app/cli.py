@@ -55,6 +55,7 @@ HELP = click.help_option("--help", "-h", help="Diese Hilfe anzeigen und beenden.
 COLUMN_MIGRATIONS = [
     ("kita", "entry_days_back", "INTEGER"),
     ("task", "visible_from", "DATE"),
+    ("kita", "max_carry_deficit", "NUMERIC(6, 2)"),
 ]
 
 

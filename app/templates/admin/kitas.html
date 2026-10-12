@@ -14,6 +14,9 @@
     <div><label>Eltern dürfen rückwirkend eintragen (Tage)</label>
       <input type="number" name="entry_days_back" min="0" max="365" step="1" required
              value="{{ k.days_back if k else 21 }}" title="Einträge in der Zukunft sind für Eltern nie möglich"></div>
+    <div><label>Rückstand ins nächste Kita-Jahr übertragen bis (Stunden)</label>
+      <input type="text" inputmode="decimal" name="max_carry_deficit" value="{{ k.max_carry_deficit|hours if k and k.max_carry_deficit else '0' }}"
+             title="0 = Rückstände werden nicht übertragen, sondern komplett abgerechnet"></div>
     <div><label>Kontakt-E-Mail</label><input type="email" name="contact_email" value="{{ k.contact_email or '' if k else '' }}"></div>
   </div>
 {% endmacro %}

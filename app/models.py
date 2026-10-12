@@ -72,8 +72,14 @@ class Kita(db.Model):
     contact_email = db.Column(db.String(255))
     # Wie viele Tage rückwirkend Eltern Stunden eintragen dürfen (None = Standard 21)
     entry_days_back = db.Column(db.Integer)
+    # Rückstand, der beim Jahresabschluss höchstens ins nächste Kita-Jahr übertragen wird (None/0 = keiner)
+    max_carry_deficit = db.Column(db.Numeric(6, 2))
 
     DEFAULT_ENTRY_DAYS_BACK = 21
+
+    @property
+    def carry_limit(self):
+        return float(self.max_carry_deficit or 0)
 
     @property
     def days_back(self):
@@ -295,7 +301,8 @@ class Family(db.Model):
 class FamilyYear(db.Model):
     """Werte einer Familie pro Kita-Jahr, die unabhängig von den Einzel-Einträgen gespeichert werden.
 
-    carry_in      Übertrag an Mehrstunden aus dem Vorjahr in dieses Kita-Jahr (None = kein Übertrag).
+    carry_in      Übertrag aus dem Vorjahr in dieses Kita-Jahr (None = kein Übertrag): positiv = Mehrstunden,
+                  negativ = übernommener Rückstand (höchstens bis zur Grenze der Kita, im Vorjahr nicht abgerechnet).
     carry_manual  True = von Hand eingetragen (z.B. aus einem früheren System), hat immer Vorrang;
                   False = beim Jahresabschluss des Vorjahres gebildet.
     archived_done Summe freigegebener Stunden dieses Jahres, deren Einzel-Einträge gelöscht wurden.
