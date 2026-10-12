@@ -263,7 +263,7 @@ Alle Limits sind im Admin unter **Einstellungen → Sicherheit & Limits** anpass
 
 ## Hinweise
 * Die Datenbank wird beim Start automatisch aktualisiert: neue Tabellen legt `db.create_all()` an, neue Spalten in bestehenden Tabellen ergänzt `migrate_columns()` (Liste `COLUMN_MIGRATIONS` in `app/cli.py`). Umbenennen oder Löschen von Spalten wird nicht automatisch migriert – dafür wäre Alembic/Flask-Migrate nötig.
-* Chart.js wird beim Image-Build heruntergeladen und lokal ausgeliefert, damit kein externes CDN nötig ist (Datenschutz).
+* Chart.js wird beim Image-Build heruntergeladen und lokal ausgeliefert, damit kein externes CDN nötig ist (Datenschutz). Der Build prüft die SHA-256-Prüfsumme der Datei und bricht bei Abweichung ab. Für ein Update `CHARTJS_VERSION` und `CHARTJS_SHA256` im `Dockerfile` anpassen (Prüfsumme der Datei `dist/chart.umd.js` aus dem npm-Paket).
 * Der QR-Token ist ein Zugangsschlüssel. Geht ein Code verloren, wird er im Admin unter „QR-Code neu setzen“ ersetzt.
 * Die Stunden aus Vorjahren sind in der Familienansicht über die Jahresauswahl einsehbar (ab dem ersten Kita-Jahr der Anwendung). Mehrstunden gehen erst mit dem **Jahresabschluss** als Übertrag ins neue Kita-Jahr über (siehe „Übertrag von Mehrstunden und Jahresabschluss“); Rückstände werden nicht übertragen, sondern über den Betrag abgerechnet.
 
