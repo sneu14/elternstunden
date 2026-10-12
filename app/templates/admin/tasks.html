@@ -71,7 +71,7 @@
             {{ m.csrf() }}<input type="hidden" name="back" value="{{ back }}">
             <p class="small" style="margin-top:0">Stunden für Familie <b>{{ t.family.name if t.family else '?' }}</b> buchen.
               Der Eintrag ist sofort freigegeben, die Tätigkeit gilt als erledigt.</p>
-            <div class="form-grid" style="grid-template-columns:1fr 1fr">
+            <div class="form-grid pair">
               <div><label style="margin-top:0">Datum</label><input type="date" name="work_date" value="{{ today().isoformat() }}" required></div>
               <div><label style="margin-top:0">Stunden</label><input type="text" inputmode="decimal" name="hours" required
                      value="{{ t.estimated_hours|hours if t.estimated_hours else '' }}" placeholder="z.B. 2,5"></div>

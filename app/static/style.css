@@ -84,9 +84,17 @@ input[type=text], input[type=email], input[type=password], input[type=date], inp
   width: 100%; padding: .6rem .7rem; border: 1px solid var(--border); border-radius: 8px; font: inherit; background: #fff;
 }
 textarea { min-height: 4rem; }
+/* Datumsfelder (v.a. iOS Safari) haben sonst eine feste Eigenbreite und ragen in die Nachbarspalte */
+input { min-width: 0; max-width: 100%; }
+input[type=date], input[type=month] { -webkit-appearance: none; appearance: none; display: block; min-height: 2.85rem; }
+input::-webkit-date-and-time-value { text-align: left; }
 input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb, var(--primary) 40%, #fff); border-color: var(--primary); }
 .check { display: flex; gap: .5rem; align-items: center; font-weight: normal; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 1rem; }
+.form-grid > * { min-width: 0; }
+.form-grid.pair { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0 .75rem; }
+@media (max-width: 359px) { .form-grid.pair { grid-template-columns: minmax(0, 1fr); } }
+.form-grid.pair input { height: 2.85rem; }
 .btn, button { display: inline-block; padding: .55rem 1rem; border-radius: 8px; border: 1px solid var(--primary); background: var(--primary); color: #fff; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
 .btn:hover, button:hover { background: var(--primary-d); text-decoration: none; }
 .btn.sec, button.sec { background: #fff; color: var(--primary); }

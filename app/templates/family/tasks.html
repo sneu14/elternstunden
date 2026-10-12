@@ -33,7 +33,7 @@
         <summary class="btn block" style="list-style:none">Erledigt – Stunden eintragen</summary>
         <form method="post" action="{{ url_for('family.task_done', tid=t.id) }}" style="margin-top:.6rem">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <div class="form-grid" style="grid-template-columns:1fr 1fr">
+          <div class="form-grid pair">
             <div><label>Datum</label><input type="date" name="work_date" value="{{ today.isoformat() }}" min="{{ min_date.isoformat() }}" max="{{ today.isoformat() }}" required></div>
             <div><label>Stunden</label><input type="text" inputmode="decimal" name="hours" required
                    value="{{ t.estimated_hours|hours if t.estimated_hours else '' }}" placeholder="z.B. 2,5"></div>

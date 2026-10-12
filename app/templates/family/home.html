@@ -78,7 +78,7 @@
     <h2>Stunden eintragen</h2>
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="form-grid" style="grid-template-columns:1fr 1fr">
+      <div class="form-grid pair">
         <div><label for="d">Datum</label>
           <input id="d" type="date" name="work_date" value="{{ form.work_date or today.isoformat() }}" min="{{ min_date.isoformat() }}" max="{{ today.isoformat() }}" required></div>
         <div><label for="h">Stunden</label>
