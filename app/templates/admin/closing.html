@@ -9,7 +9,8 @@
 <div class="card">
   <p>Zeitraum {{ p.start|d }} – {{ p.last_day|d }}. Beim Jahresabschluss werden die <b>Mehrstunden</b> jeder Familie
     (geleistet + Übertrag − Jahressoll) als Übertrag ins Kita-Jahr <b>{{ next_label }}</b> gebucht{% if k.carry_limit %},
-    Rückstände <b>bis {{ k.carry_limit|hours }} h</b> als negativer Übertrag{% endif %}.</p>
+    Rückstände <b>bis {{ k.carry_limit|hours }} h</b> als negativer Übertrag (nicht bei Familien, die zum Ende des Kita-Jahres
+    ausscheiden oder inaktiv sind){% endif %}.</p>
   <ul class="small">
     <li>Vorher können Stunden noch korrigiert, nachgetragen oder freigegeben werden. Danach lässt sich der Abschluss
       jederzeit <b>erneut durchführen</b>; die Überträge werden dann neu berechnet.</li>

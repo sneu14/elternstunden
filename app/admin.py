@@ -467,10 +467,11 @@ def family_carry(fid):
         value = parse_decimal(request.form.get("carry"), required=True, allow_negative=True)
         if value > 1000:
             raise FormError("Der Übertrag darf höchstens 1000 Stunden betragen.")
-        if value < 0 and -value > f.kita.carry_limit:
-            raise FormError(f"Ein Rückstand (negativer Übertrag) ist höchstens bis {fmt_hours(f.kita.carry_limit)} h möglich "
-                            "(Grenze unter Kita einstellbar)." if f.kita.carry_limit else
-                            "Ein negativer Übertrag (Rückstand) ist nicht freigeschaltet – Grenze unter Kita einstellen.")
+        if value < -1000:
+            raise FormError("Ein Rückstand (negativer Übertrag) darf höchstens 1000 Stunden betragen.")
+        if value < 0 and not compute_status(f, start_year=year).member_days:
+            raise FormError(f"Ein Rückstand kann nicht übertragen werden: Die Familie ist im Kita-Jahr "
+                            f"{school_year_label(year)} nicht (mehr) dabei.")
         row = row or FamilyYear(family_id=f.id, start_year=year)
         row.carry_in, row.carry_manual = value, True
         row.note = (request.form.get("note") or "").strip()[:255] or None

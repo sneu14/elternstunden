@@ -219,10 +219,21 @@ class FamilyStatus:
         return max(0.0, round(self.total - self.yearly_target, 2))
 
     @property
+    def stays_next_year(self):
+        """Familie ist auch im nächsten Kita-Jahr dabei (aktiv und nicht zum Ende dieses Jahres ausgeschieden)."""
+        f = self.family
+        return bool(f.active) and not (f.exit_date and f.exit_date < self.period.end)
+
+    @property
+    def deficit_limit(self):
+        """Automatisch übertragbarer Rückstand: Grenze der Kita, 0 bei Familien, die ausscheiden."""
+        return self.carry_limit if self.stays_next_year else 0.0
+
+    @property
     def deficit_carry(self):
         """Rückstand (Stunden, positiv), der ins nächste Kita-Jahr übertragen wird und deshalb nicht abgerechnet wird.
         Gespeicherter Übertrag im Folgejahr hat Vorrang; sonst bis zur Grenze der Kita (Stand heute)."""
-        cap = self.carry_limit if self.carried_next is None else self.carried_next
+        cap = self.deficit_limit if self.carried_next is None else self.carried_next
         return round(min(max(0.0, cap), self.missing_to_date), 2)
 
     @property
@@ -230,7 +241,7 @@ class FamilyStatus:
         """Übertrag, den ein Jahresabschluss bildet: Mehrstunden (positiv) oder Rückstand bis zur Grenze (negativ)."""
         if self.carry_out:
             return self.carry_out
-        return -round(min(self.carry_limit, self.missing_to_date), 2) or 0.0
+        return -round(min(self.deficit_limit, self.missing_to_date), 2) or 0.0
 
     @property
     def diff(self):
@@ -282,7 +293,7 @@ class FamilyStatus:
     def amount_after_pending(self):
         """Betrag, falls alle eingereichten, noch offenen Stunden freigegeben werden."""
         missing = max(0.0, self.target_to_date - self.total - self.pending)
-        cap = self.carry_limit if self.carried_next is None else self.carried_next
+        cap = self.deficit_limit if self.carried_next is None else self.carried_next
         return round(max(0.0, missing - min(max(0.0, cap), missing)) * self.rate, 2)
 
     @property

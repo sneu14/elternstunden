@@ -139,10 +139,11 @@
   <h2>Überträge je Kita-Jahr</h2>
   <p class="small muted">Mehrstunden (geleistet + Übertrag − Jahressoll) werden beim <a href="{{ url_for('admin.kitas') }}#kita-{{ f.kita_id }}">Jahresabschluss</a>
     ins nächste Kita-Jahr übertragen. Ein Übertrag aus einem früheren System wird hier manuell eingetragen und hat immer Vorrang.
-    {% if f.kita.carry_limit %}Rückstände werden bis {{ f.kita.carry_limit|hours }} h als negativer Übertrag übernommen
-    (und im Vorjahr nicht abgerechnet), der Rest wird über den Betrag abgerechnet. Manuell sind negative Werte bis −{{ f.kita.carry_limit|hours }} h möglich.
-    {% else %}Rückstände werden nicht übertragen, sondern über den Betrag abgerechnet (Grenze für übertragbare Rückstände unter
-    <a href="{{ url_for('admin.kitas') }}">Kita</a>).{% endif %}</p>
+    {% if f.kita.carry_limit %}Rückstände werden beim Jahresabschluss bis {{ f.kita.carry_limit|hours }} h als negativer Übertrag übernommen
+    (und im Vorjahr nicht abgerechnet), der Rest wird über den Betrag abgerechnet – außer die Familie scheidet zum Ende des Kita-Jahres aus.
+    {% else %}Rückstände werden beim Jahresabschluss nicht übertragen, sondern über den Betrag abgerechnet (Grenze für übertragbare
+    Rückstände unter <a href="{{ url_for('admin.kitas') }}">Kita</a>).{% endif %}
+    Von Hand ist auch ein negativer Übertrag (Rückstand) möglich, unabhängig von dieser Grenze; er wird im Vorjahr nicht abgerechnet.</p>
   <div class="table-wrap"><table>
     <tr><th>Kita-Jahr</th><th class="num">Übertrag rein</th><th>Herkunft</th><th class="num">geleistet</th><th class="num">Jahressoll</th>
       <th class="num">Übertrag raus</th><th>Übertrag ändern</th></tr>
@@ -160,7 +161,7 @@
       <td>
         <form method="post" action="{{ url_for('admin.family_carry', fid=f.id) }}" class="row" style="flex-wrap:nowrap">
           {{ m.csrf() }}<input type="hidden" name="year" value="{{ r.period.year }}"><input type="hidden" name="jahr" value="{{ s.period.year }}">
-          <input type="text" inputmode="decimal" name="carry" placeholder="Stunden" style="width:6rem" title="{{ 'Negativ = Rückstand (bis −' ~ (f.kita.carry_limit|hours) ~ ' h)' if f.kita.carry_limit else 'Mehrstunden aus dem Vorjahr' }}"
+          <input type="text" inputmode="decimal" name="carry" placeholder="Stunden" style="width:6rem" title="Positiv = Mehrstunden, negativ = Rückstand aus dem Vorjahr"
                  value="{{ r.carry_in|hours if r.carry_source == 'manual' else '' }}" aria-label="Übertrag in Stunden">
           <input type="text" name="note" placeholder="Notiz (optional)" maxlength="255" style="min-width:9rem"
                  value="{{ notes.get(r.period.year) or '' if r.carry_source == 'manual' else '' }}">

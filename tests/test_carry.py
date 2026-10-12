@@ -182,7 +182,7 @@ def test_start_carry_when_creating_family(app, admin):
 
 def test_invalid_carry_rejected(app, admin):
     y = cur_year(app)
-    for v in ["abc", "-2", "5000"]:
+    for v in ["abc", "-5000", "5000"]:
         r = admin.post("/admin/familien/1/uebertrag", data={"year": y, "carry": v}, follow_redirects=True)
         assert any(("Ungültige" in f or "negativ" in f or "höchstens" in f) for f in flashes(r)), v
     assert admin.post("/admin/familien/1/uebertrag", data={"year": "1800", "carry": "1"}).status_code == 400
@@ -342,11 +342,12 @@ def test_no_deficit_carry_without_limit(app):
 
 def test_manual_negative_carry(app, admin):
     y = cur_year(app)
-    r = admin.post("/admin/familien/1/uebertrag", data={"year": y, "carry": "-3"}, follow_redirects=True)
-    assert any("nicht freigeschaltet" in f for f in flashes(r))
-    set_limit(app, 5)
-    r = admin.post("/admin/familien/1/uebertrag", data={"year": y, "carry": "-6"}, follow_redirects=True)
-    assert any("höchstens bis 5 h" in f for f in flashes(r))
+    set_limit(app, 2)
+    # von Hand auch über die Grenze der Kita hinaus (und ohne Grenze) möglich
+    admin.post("/admin/familien/1/uebertrag", data={"year": y, "carry": "-8"})
+    assert st(app, y).carry_in == -8
+    r = admin.post("/admin/familien/1/uebertrag", data={"year": y, "carry": "-1001"}, follow_redirects=True)
+    assert any("höchstens 1000" in f for f in flashes(r))
     admin.post("/admin/familien/1/uebertrag", data={"year": y, "carry": "-3,5"})
     s = st(app, y)
     assert (s.carry_in, s.carry_source) == (-3.5, "manual")
@@ -376,3 +377,29 @@ def test_kita_form_saves_limit(app, admin):
     admin.post("/admin/kitas", data={**data, "max_carry_deficit": "0"})
     with app.app_context():
         assert db.session.get(Kita, 1).max_carry_deficit is None
+
+
+def test_no_deficit_carry_for_leaving_family(app, admin):
+    y = cur_year(app) - 1
+    set_limit(app, 5)
+    with app.app_context():
+        add_hours(1, y, 20)
+        add_hours(2, y, 20)
+        p = period_for(db.session.get(Kita, 1), start_year=y)
+        db.session.get(Family, 1).exit_date = p.last_day     # scheidet zum Ende des Kita-Jahres aus
+        db.session.get(Family, 2).active = False             # inaktiv
+        db.session.commit()
+    a, b = st(app, y, 1), st(app, y, 2)
+    assert not a.stays_next_year and a.carry_result == 0 and a.amount_to_date == 40
+    assert b.carry_result == 0 and b.amount_to_date == 40
+    close(app, y)
+    assert st(app, y + 1, 1).carry_in == 0 and st(app, y + 1, 2).carry_in == 0
+    # von Hand: nicht für ein Kita-Jahr, in dem die Familie nicht mehr dabei ist
+    r = admin.post("/admin/familien/1/uebertrag", data={"year": y + 1, "carry": "-3"}, follow_redirects=True)
+    assert any("nicht (mehr) dabei" in f for f in flashes(r))
+    assert st(app, y + 1, 1).carry_in == 0
+    # Austritt erst im Folgejahr: Rückstand wird übertragen
+    with app.app_context():
+        db.session.get(Family, 1).exit_date = p.end + __import__("datetime").timedelta(days=30)
+        db.session.commit()
+    assert st(app, y, 1).carry_result == -4
