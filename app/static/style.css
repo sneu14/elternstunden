@@ -85,7 +85,8 @@ input[type=text], input[type=email], input[type=password], input[type=date], inp
 }
 textarea { min-height: 4rem; }
 /* Datumsfelder (v.a. iOS Safari) haben sonst eine feste Eigenbreite und ragen in die Nachbarspalte */
-input { min-width: 0; max-width: 100%; }
+input:not([type=checkbox]):not([type=radio]) { min-width: 0; max-width: 100%; }
+input[type=checkbox], input[type=radio] { flex-shrink: 0; }
 input[type=date], input[type=month] { -webkit-appearance: none; appearance: none; display: block; min-height: 2.85rem; }
 input::-webkit-date-and-time-value { text-align: left; }
 input:focus, select:focus, textarea:focus { outline: 2px solid color-mix(in srgb, var(--primary) 40%, #fff); border-color: var(--primary); }
