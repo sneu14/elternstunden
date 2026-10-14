@@ -9,10 +9,10 @@
   <h1 style="margin:0">Alle Stunden{% if tag %} {{ m.tag(tag) }}{% endif %}</h1>
   <span class="spacer"></span>
   {% if g.admin.is_full_admin %}<a class="btn" href="{{ url_for('admin.entry_new') }}">+ Stunden</a>{% endif %}
-  <a class="btn sec" href="{{ url_for('admin.entries_csv', **export_args) }}">CSV-Export</a>
+  {% if g.admin.is_full_admin %}<a class="btn sec" href="{{ url_for('admin.entries_csv', **export_args) }}">CSV-Export</a>{% endif %}
 </div>
 <p class="muted">Alle eingetragenen Stunden im Kita-Jahr {{ period.label }} – aus der Eltern-App, von der Kita, aus dem Import und
-  automatisch gebuchte feste Tätigkeiten. Der CSV-Export enthält genau die gefilterten Einträge.
+  automatisch gebuchte feste Tätigkeiten.{% if g.admin.is_full_admin %} Der CSV-Export enthält genau die gefilterten Einträge.{% endif %}
   {% if not g.admin.is_full_admin %}Angezeigt werden nur Familien der Gruppen {% for t in g.admin.tags %}{{ m.tag(t) }}{{ ' ' if not loop.last }}{% endfor %}.{% endif %}</p>
 
 <div class="filters">

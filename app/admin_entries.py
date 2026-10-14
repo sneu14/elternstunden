@@ -8,7 +8,8 @@ from datetime import date
 from flask import Response, g, render_template, request
 from sqlalchemy import func, or_
 
-from .admin import _csv_text, _current_year, _tag_filter, _year_filter, bp, reviewer_required, scope_entries
+from .admin import (_csv_text, _current_year, _tag_filter, _year_filter, bp, login_required, reviewer_required,
+                    scope_entries)
 from .calc import period_for
 from .models import Family, Tag, WorkEntry, db, the_kita
 from .utils import family_key, to_local
@@ -81,7 +82,7 @@ def entries():
 
 
 @bp.get("/stunden/export.csv")
-@reviewer_required
+@login_required  # nur volle Administration
 def entries_csv():
     q, period, f = _filtered()
     buf = io.StringIO()

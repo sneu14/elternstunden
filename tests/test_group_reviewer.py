@@ -70,8 +70,8 @@ def test_sees_and_approves_only_own_groups(app, admin, setup):
     h = c.get("/admin/stunden").data.decode()
     assert "Igel-Garten" in h and "Bären-Kuchen" not in h and "Schmidt" not in h
     assert "Bären" not in c.get(f"/admin/stunden?gruppe={setup['baer']}").data.decode().split("<table")[1]
-    csv = c.get("/admin/stunden/export.csv").data.decode("utf-8-sig")
-    assert "Igel-Garten" in csv and "Bären-Kuchen" not in csv
+    assert "CSV-Export" not in h
+    assert c.get("/admin/stunden/export.csv").status_code == 403      # Export nur für die Administration
     # fremde Gruppe: verboten
     assert c.post(f"/admin/eintraege/{setup['e_baer']}/status", data={"action": "approve"}).status_code == 403
     c.post("/admin/freigaben/sammel", data={"ids": [setup["e_igel"], setup["e_baer"]], "action": "approve"})
