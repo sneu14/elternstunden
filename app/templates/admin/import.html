@@ -3,6 +3,7 @@
 {% import "admin/_macros.html" as m with context %}
 {% block title %}CSV-Import{% endblock %}
 {% block content %}
+<p><a href="{{ url_for('admin.entries') }}">← Stunden</a></p>
 <h1>Stunden aus CSV importieren</h1>
 
 {% if not res %}

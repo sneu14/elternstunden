@@ -80,7 +80,7 @@ Unter **Einstellungen → Datensicherung** lassen sich **alle Daten** als JSON-D
 
 ### CSV-Import von Stunden
 
-Unter **Admin → Import** lassen sich viele Stunden auf einmal übernehmen, z. B. nach einem Aktionstag. Aufbau der Datei, eine Zeile pro Eintrag:
+Unter **Admin → Stunden → Import** lassen sich viele Stunden auf einmal übernehmen, z. B. nach einem Aktionstag. Aufbau der Datei, eine Zeile pro Eintrag:
 
 ```
 Familienname;Datum;Stunden;Tätigkeit

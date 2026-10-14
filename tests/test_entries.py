@@ -75,3 +75,15 @@ def test_requires_full_admin(app):
     c = app.test_client()
     assert c.get("/admin/stunden").status_code == 302
     assert c.get("/admin/stunden/export.csv").status_code == 302
+
+
+def test_navigation_simplified(app, admin):
+    nav = admin.get("/admin/").data.decode().split("</nav>")[0]
+    assert 'href="/admin/stunden"' in nav
+    assert 'href="/admin/eintraege/neu"' not in nav and 'href="/admin/import"' not in nav
+    h = admin.get("/admin/stunden").data.decode()
+    assert 'href="/admin/import"' in h and "/admin/eintraege/neu?back=" in h and "CSV-Export" in h
+    # Unterseiten markieren "Stunden" als aktiv und führen zurück
+    for url in ("/admin/import", "/admin/eintraege/neu"):
+        h = admin.get(url).data.decode()
+        assert 'href="/admin/stunden" class="active"' in h, url
