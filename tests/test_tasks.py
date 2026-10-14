@@ -198,7 +198,7 @@ def test_family_delete_reopens_booked_task(app, admin):
 def test_roles_management(app, admin):
     r = admin.post("/admin/benutzer", data={"action": "create", "username": "neu", "password": "neu-passwort-1",
                                             "role": "tasks"}, follow_redirects=True)
-    assert any("nur Tätigkeiten verwalten" in f for f in flashes(r))
+    assert any("Tätigkeiten (+ Stunden zugeordneter Gruppen)" in f for f in flashes(r))
     with app.app_context():
         u = AdminUser.query.filter_by(username="neu").one()
         assert u.role == "tasks" and not u.is_full_admin

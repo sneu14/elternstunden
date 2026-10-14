@@ -16,7 +16,20 @@
             <select name="role" onchange="this.form.submit()" aria-label="Rolle von {{ u.username }}">
               {% for key, label in roles.items() %}<option value="{{ key }}" {{ 'selected' if u.role == key }}>{{ label }}</option>{% endfor %}
             </select></form>
-          {% else %}<span class="small">{{ roles[u.role] }}</span>{% endif %}</td>
+          {% else %}<span class="small">{{ roles[u.role] }}</span>{% endif %}
+          {% if not u.is_full_admin %}
+          <div class="small" style="margin-top:.3rem">Gruppen: {% for t in u.tags %}{{ m.tag(t) }} {% else %}<span class="muted">keine</span>{% endfor %}
+            {% if all_tags %}<details style="display:inline-block">
+              <summary class="btn sec sm" style="list-style:none">ändern</summary>
+              <form method="post" class="card" style="position:absolute;z-index:5;width:260px;margin-top:.3rem;box-shadow:0 6px 24px rgba(0,0,0,.15)">
+                {{ m.csrf() }}<input type="hidden" name="id" value="{{ u.id }}">
+                <p class="small muted" style="margin-top:0">Stunden der Familien dieser Gruppen sehen und freigeben:</p>
+                {% for t in all_tags %}<label class="check"><input type="checkbox" name="tags" value="{{ t.id }}" {{ 'checked' if t in u.tags }}> {{ m.tag(t) }}</label>{% endfor %}
+                <p style="margin-bottom:0"><button class="sm" name="action" value="tags">Speichern</button></p>
+              </form>
+            </details>{% endif %}
+          </div>
+          {% endif %}</td>
         <td class="right nowrap">{% if u.id != g.admin.id %}
           <details class="pw-reset" style="display:inline-block;text-align:left">
             <summary class="btn sec sm" style="list-style:none">Passwort…</summary>
@@ -39,8 +52,13 @@
       <label>Passwort (mind. 10 Zeichen)</label><input type="password" name="password" minlength="10" autocomplete="new-password" required>
       <label>Rolle</label>
       <select name="role">{% for key, label in roles.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
-      <p class="small muted">„nur Tätigkeiten verwalten“: sieht ausschließlich die Tätigkeiten (anlegen, bearbeiten, löschen) und das eigene Konto –
-        keine Familien, Stunden oder Einstellungen.</p>
+      {% if all_tags %}
+      <label>Gruppen (nur für eingeschränkte Rolle)</label>
+      <div class="row">{% for t in all_tags %}<label class="check" style="margin:0"><input type="checkbox" name="tags" value="{{ t.id }}"> {{ m.tag(t) }}</label>{% endfor %}</div>
+      {% endif %}
+      <p class="small muted">„Tätigkeiten“: verwaltet die Tätigkeiten (anlegen, bearbeiten, löschen) und das eigene Konto. Sind Gruppen
+        zugeordnet, sieht der Benutzer zusätzlich unter <b>Freigaben</b> und <b>Stunden</b> die Einträge der Familien dieser Gruppen und kann sie
+        freigeben oder ablehnen. Familienansicht, Bearbeiten von Einträgen und Einstellungen bleiben der Administration vorbehalten.</p>
       <p><button name="action" value="create">Anlegen</button></p>
     </form>
   </div>

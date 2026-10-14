@@ -8,11 +8,12 @@
 <div class="row" style="margin-bottom:.75rem">
   <h1 style="margin:0">Alle Stunden{% if tag %} {{ m.tag(tag) }}{% endif %}</h1>
   <span class="spacer"></span>
-  <a class="btn" href="{{ url_for('admin.entry_new') }}">+ Stunden</a>
+  {% if g.admin.is_full_admin %}<a class="btn" href="{{ url_for('admin.entry_new') }}">+ Stunden</a>{% endif %}
   <a class="btn sec" href="{{ url_for('admin.entries_csv', **export_args) }}">CSV-Export</a>
 </div>
 <p class="muted">Alle eingetragenen Stunden im Kita-Jahr {{ period.label }} – aus der Eltern-App, von der Kita, aus dem Import und
-  automatisch gebuchte feste Tätigkeiten. Der CSV-Export enthält genau die gefilterten Einträge.</p>
+  automatisch gebuchte feste Tätigkeiten. Der CSV-Export enthält genau die gefilterten Einträge.
+  {% if not g.admin.is_full_admin %}Angezeigt werden nur Familien der Gruppen {% for t in g.admin.tags %}{{ m.tag(t) }}{{ ' ' if not loop.last }}{% endfor %}.{% endif %}</p>
 
 <div class="filters">
   {{ m.year_filter(years, year, cur_year) }}
@@ -52,7 +53,7 @@
     {% for e in items %}
     <tr>
       <td class="nowrap">{{ e.work_date|d }}</td>
-      <td><a href="{{ url_for('admin.family', fid=e.family.id) }}">{{ e.family.name }}</a></td>
+      <td>{% if g.admin.is_full_admin %}<a href="{{ url_for('admin.family', fid=e.family.id) }}">{{ e.family.name }}</a>{% else %}{{ e.family.name }}{% endif %}</td>
       {{ m.tags_td(e.family) }}
       <td class="num"><b>{{ e.hours|hours }}</b></td>
       <td>{{ e.description }}{% if e.person %}<div class="small muted">{{ e.person }}</div>{% endif %}
@@ -60,7 +61,7 @@
       <td>{{ m.entry_pill(e) }}{% if e.reviewed_by %}<div class="small muted">{{ e.reviewed_by }}</div>{% endif %}</td>
       <td class="small muted hide-sm">{{ sources.get(e.source, e.source) }}</td>
       <td class="small muted hide-sm nowrap">{{ e.created_at|dt('%d.%m.%y %H:%M') }}</td>
-      <td class="right"><a class="btn sec sm" href="{{ url_for('admin.entry_edit', eid=e.id, back=back) }}" title="bearbeiten">✎</a></td>
+      <td class="right">{% if g.admin.is_full_admin %}<a class="btn sec sm" href="{{ url_for('admin.entry_edit', eid=e.id, back=back) }}" title="bearbeiten">✎</a>{% endif %}</td>
     </tr>
     {% else %}
     <tr><td colspan="{{ 9 if has_tags else 8 }}" class="muted">Keine Einträge für diese Auswahl.</td></tr>

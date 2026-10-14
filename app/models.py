@@ -32,7 +32,10 @@ class AdminUser(db.Model):
 
     role_row = db.relationship("UserRole", uselist=False, cascade="all, delete-orphan", back_populates="user")
 
-    ROLES = {"admin": "Administration (alles)", "tasks": "nur Tätigkeiten verwalten"}
+    ROLES = {"admin": "Administration (alles)", "tasks": "Tätigkeiten (+ Stunden zugeordneter Gruppen)"}
+
+    # Gruppen, deren Stunden ein Benutzer mit eingeschränkter Rolle sehen und freigeben darf
+    tags = db.relationship("Tag", secondary="admin_user_tag", back_populates="admin_users", order_by="Tag.name")
 
     @property
     def role(self):
@@ -50,6 +53,16 @@ class AdminUser(db.Model):
     @property
     def is_full_admin(self):
         return self.role == "admin"
+
+    @property
+    def review_tag_ids(self):
+        """None = alle Familien (volle Administration); sonst die IDs der zugeordneten Gruppen (ggf. leer)."""
+        return None if self.is_full_admin else {t.id for t in self.tags}
+
+    @property
+    def can_review(self):
+        """Darf Stunden sehen und freigeben – volle Administration oder mindestens eine zugeordnete Gruppe."""
+        return self.is_full_admin or bool(self.tags)
 
 
 class UserRole(db.Model):
@@ -230,6 +243,12 @@ family_tag = db.Table(
     db.Column("tag_id", db.Integer, db.ForeignKey("tag.id", ondelete="CASCADE"), primary_key=True),
 )
 
+admin_user_tag = db.Table(
+    "admin_user_tag",
+    db.Column("user_id", db.Integer, db.ForeignKey("admin_user.id", ondelete="CASCADE"), primary_key=True),
+    db.Column("tag_id", db.Integer, db.ForeignKey("tag.id", ondelete="CASCADE"), primary_key=True),
+)
+
 # Farben für neu angelegte Gruppen (werden der Reihe nach vergeben)
 TAG_PALETTE = ["#1e88e5", "#43a047", "#fb8c00", "#8e24aa", "#e53935", "#00897b",
                "#6d4c41", "#3949ab", "#c0ca33", "#d81b60", "#546e7a", "#fdd835"]
@@ -244,6 +263,7 @@ class Tag(db.Model):
     description = db.Column(db.String(200))
 
     families = db.relationship("Family", secondary=family_tag, back_populates="tags")
+    admin_users = db.relationship("AdminUser", secondary=admin_user_tag, back_populates="tags")
 
     @property
     def text_color(self):

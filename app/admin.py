@@ -63,6 +63,33 @@ def login_required(view):
     return wrapped
 
 
+def reviewer_required(view):
+    """Stunden sehen und freigeben: volle Administration oder eingeschränkte Rolle mit zugeordneten Gruppen
+    (dann nur Familien dieser Gruppen, siehe scope_entries)."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        user = _load_user()
+        if not user:
+            return _to_login()
+        if not user.can_review:
+            abort(403)
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def scope_entries(q):
+    """Abfrage über WorkEntry (mit join(Family)) auf die Gruppen des angemeldeten Benutzers beschränken."""
+    ids = g.admin.review_tag_ids
+    if ids is None:
+        return q
+    return q.filter(Family.tags.any(Tag.id.in_(ids or [-1])))
+
+
+def may_review(entry):
+    ids = g.admin.review_tag_ids
+    return ids is None or any(t.id in ids for t in entry.family.tags)
+
+
 def staff_required(view):
     """Für alle angemeldeten Benutzer (Administration und Tätigkeiten-Verwaltung)."""
     @wraps(view)
@@ -89,6 +116,9 @@ def inject():
         ctx["has_tags"] = db.session.query(Tag.id).first() is not None
         ctx["runtime_form"] = _runtime_form
         ctx["pending_count"] = WorkEntry.query.filter_by(status=WorkEntry.PENDING).count()
+    elif getattr(g, "admin", None) and g.admin.can_review:
+        ctx["has_tags"] = True
+        ctx["pending_count"] = scope_entries(WorkEntry.query.filter_by(status=WorkEntry.PENDING).join(Family)).count()
     return ctx
 
 
@@ -116,8 +146,10 @@ def login():
             _start_session(u)
             current_app.logger.info("Admin-Login: %s (IP %s)", u.username, client_ip())
             nxt = safe_admin_path(request.args.get("next"))
-            if not u.is_full_admin:  # eingeschränkte Rolle: nur Tätigkeiten und eigenes Konto
-                nxt = nxt if nxt and nxt.startswith(("/admin/taetigkeiten", "/admin/konto")) else None
+            if not u.is_full_admin:  # eingeschränkte Rolle: Tätigkeiten, eigenes Konto, ggf. Stunden der Gruppen
+                allowed = ("/admin/taetigkeiten", "/admin/konto") + (("/admin/freigaben", "/admin/stunden")
+                                                                    if u.can_review else ())
+                nxt = nxt if nxt and nxt.startswith(allowed) else None
                 return redirect(nxt or url_for("admin.tasks"))
             return redirect(nxt or url_for("admin.dashboard"))
         record(ip_key, commit=False)
@@ -146,8 +178,12 @@ def _mail_allowed():
 # ---------------------------------------------------------------- Helfer
 
 def _tag_filter():
-    """Gruppenfilter (?gruppe=<id>) und Liste aller Gruppen für die Auswahl."""
+    """Gruppenfilter (?gruppe=<id>) und Liste aller Gruppen für die Auswahl – bei eingeschränkter Rolle nur
+    die zugeordneten Gruppen."""
     tags = Tag.query.order_by(Tag.name).all()
+    ids = g.admin.review_tag_ids if getattr(g, "admin", None) else None
+    if ids is not None:
+        tags = [t for t in tags if t.id in ids]
     tid = request.args.get("gruppe", type=int)
     tag = next((t for t in tags if t.id == tid), None)
     return (tag.id if tag else None), tag, tags
@@ -644,11 +680,12 @@ def _review(entries, status, note=None):
 
 
 @bp.get("/freigaben")
-@login_required
+@reviewer_required
 def approvals():
     tag_id, tag, tags = _tag_filter()
-    pending = WorkEntry.query.filter_by(status=WorkEntry.PENDING).join(Family)
-    recent = WorkEntry.query.filter(WorkEntry.status != WorkEntry.PENDING, WorkEntry.source == "family").join(Family)
+    pending = scope_entries(WorkEntry.query.filter_by(status=WorkEntry.PENDING).join(Family))
+    recent = scope_entries(WorkEntry.query.filter(WorkEntry.status != WorkEntry.PENDING,
+                                                  WorkEntry.source == "family").join(Family))
     total_pending = pending.count()
     if tag_id:
         pending = pending.filter(Family.tags.any(Tag.id == tag_id))
@@ -659,9 +696,11 @@ def approvals():
 
 
 @bp.post("/eintraege/<int:eid>/status")
-@login_required
+@reviewer_required
 def entry_status(eid):
     e = db.get_or_404(WorkEntry, eid)
+    if not may_review(e):
+        abort(403)
     action = request.form.get("action")
     status = {"approve": WorkEntry.APPROVED, "reject": WorkEntry.REJECTED, "reset": WorkEntry.PENDING}.get(action)
     if not status:
@@ -673,7 +712,7 @@ def entry_status(eid):
 
 
 @bp.post("/freigaben/sammel")
-@login_required
+@reviewer_required
 def approvals_bulk():
     ids = request.form.getlist("ids", type=int)
     action = request.form.get("action")
@@ -681,7 +720,8 @@ def approvals_bulk():
     if not ids or not status:
         flash("Keine Einträge ausgewählt.", "error")
         return _back(url_for("admin.approvals"))
-    entries = WorkEntry.query.filter(WorkEntry.id.in_(ids), WorkEntry.status == WorkEntry.PENDING).all()
+    entries = scope_entries(WorkEntry.query.join(Family).filter(WorkEntry.id.in_(ids),
+                                                                WorkEntry.status == WorkEntry.PENDING)).all()
     _review(entries, status, request.form.get("note") if status == WorkEntry.REJECTED else None)
     note = entries[0].review_note if entries and status == WorkEntry.REJECTED else None
     flash(f"{len(entries)} Einträge {'freigegeben' if status == WorkEntry.APPROVED else 'abgelehnt'}"
@@ -1125,6 +1165,8 @@ def users():
                 u = AdminUser(username=name)
                 u.set_password(pw)
                 u.role = role if role in AdminUser.ROLES else "admin"
+                if not u.is_full_admin:
+                    u.tags = _form_tags()
                 db.session.add(u)
                 db.session.commit()
                 flash(f"Benutzer {name} ({AdminUser.ROLES[u.role]}) angelegt.", "ok")
@@ -1147,6 +1189,14 @@ def users():
                 u.role = role
                 db.session.commit()
                 flash(f"Rolle von {u.username}: {AdminUser.ROLES[role]}.", "ok")
+        elif action == "tags":
+            u = db.session.get(AdminUser, request.form.get("id", type=int))
+            if u and not u.is_full_admin:
+                u.tags = _form_tags()
+                db.session.commit()
+                flash(f"Gruppen von {u.username}: " + (", ".join(t.name for t in u.tags) or "keine") +
+                      (" – sieht und gibt Stunden dieser Familien frei." if u.tags else
+                       " – sieht nur die Tätigkeiten."), "ok")
         elif action == "password":
             pw = request.form.get("password") or ""
             if not g.admin.check_password(request.form.get("old_password") or ""):
@@ -1166,7 +1216,12 @@ def users():
                 flash(f"Benutzer {u.username} gelöscht.", "ok")
         return redirect(url_for("admin.users"))
     return render_template("admin/users.html", users=AdminUser.query.order_by(AdminUser.username).all(),
-                           roles=AdminUser.ROLES)
+                           roles=AdminUser.ROLES, all_tags=Tag.query.order_by(Tag.name).all())
+
+
+def _form_tags():
+    ids = set(request.form.getlist("tags", type=int))
+    return Tag.query.filter(Tag.id.in_(ids)).order_by(Tag.name).all() if ids else []
 
 
 @bp.route("/konto", methods=["GET", "POST"])

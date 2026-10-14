@@ -10,6 +10,7 @@
   {{ m.tag_filter(tags, tag) }}
 </div>
 <p class="muted">Von Eltern eingetragene Stunden zählen erst nach Freigabe.
+  {% if not g.admin.is_full_admin %}Angezeigt werden nur Familien der Gruppen {% for t in g.admin.tags %}{{ m.tag(t) }}{{ ' ' if not loop.last }}{% endfor %}.{% endif %}
   {% if tag %}Angezeigt werden nur Familien der Gruppe „{{ tag.name }}“ ({{ entries|length }} von {{ total_pending }} offenen Einträgen).{% endif %}</p>
 
 <form method="post" action="{{ url_for('admin.approvals_bulk') }}" id="bulk">{{ m.csrf() }}<input type="hidden" name="back" value="{{ back }}"></form>
@@ -22,7 +23,7 @@
     {% for e in entries %}
     <tr>
       <td><input class="sel" type="checkbox" name="ids" value="{{ e.id }}" form="bulk"></td>
-      <td><a href="{{ url_for('admin.family', fid=e.family.id) }}">{{ e.family.name }}</a></td>
+      <td>{% if g.admin.is_full_admin %}<a href="{{ url_for('admin.family', fid=e.family.id) }}">{{ e.family.name }}</a>{% else %}{{ e.family.name }}{% endif %}</td>
       {{ m.tags_td(e.family) }}
       <td class="nowrap">{{ e.work_date|d }}</td>
       <td class="num"><b>{{ e.hours|hours }}</b></td>
@@ -34,7 +35,7 @@
           <button class="ok sm" name="action" value="approve">✓ Freigeben</button>
         </form>
         {{ m.reject_button(e, back) }}
-        <a class="btn sec sm" href="{{ url_for('admin.entry_edit', eid=e.id, back=back) }}" title="bearbeiten">✎</a>
+        {% if g.admin.is_full_admin %}<a class="btn sec sm" href="{{ url_for('admin.entry_edit', eid=e.id, back=back) }}" title="bearbeiten">✎</a>{% endif %}
       </td>
     </tr>
     {% else %}

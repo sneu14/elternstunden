@@ -5,16 +5,21 @@ import csv
 import io
 from datetime import date
 
-from flask import Response, render_template, request
+from flask import Response, g, render_template, request
 from sqlalchemy import func, or_
 
-from .admin import _csv_text, _current_year, _tag_filter, _year_filter, bp, login_required
+from .admin import _csv_text, _current_year, _tag_filter, _year_filter, bp, reviewer_required, scope_entries
 from .calc import period_for
 from .models import Family, Tag, WorkEntry, db, the_kita
 from .utils import family_key, to_local
 
 PER_PAGE = 100
 SOURCES = {"family": "Eltern-App", "admin": "Kita", "auto": "feste Tätigkeit", "import": "Import"}
+
+
+def scope_families(q):
+    ids = g.admin.review_tag_ids
+    return q if ids is None else q.filter(Family.tags.any(Tag.id.in_(ids or [-1])))
 
 
 def _filtered():
@@ -30,8 +35,8 @@ def _filtered():
     fid = request.args.get("familie", type=int)
     text = (request.args.get("q") or "").strip()[:100]
 
-    q = (WorkEntry.query.join(Family)
-         .filter(WorkEntry.work_date >= period.start, WorkEntry.work_date < period.end))
+    q = scope_entries(WorkEntry.query.join(Family)
+                      .filter(WorkEntry.work_date >= period.start, WorkEntry.work_date < period.end))
     if tag_id:
         q = q.filter(Family.tags.any(Tag.id == tag_id))
     if status:
@@ -59,7 +64,7 @@ def _sums(q):
 
 
 @bp.get("/stunden")
-@login_required
+@reviewer_required
 def entries():
     q, period, f = _filtered()
     sums = _sums(q)
@@ -68,7 +73,7 @@ def entries():
     page = min(max(1, request.args.get("seite", 1, type=int)), pages)
     items = (q.order_by(WorkEntry.work_date.desc(), WorkEntry.id.desc())
              .offset((page - 1) * PER_PAGE).limit(PER_PAGE).all())
-    families = sorted(Family.query.all(), key=family_key)
+    families = sorted(scope_families(Family.query).all(), key=family_key)
     return render_template("admin/entries.html", items=items, sums=sums, total=total, page=page, pages=pages,
                            period=period, families=families, sources=SOURCES, cur_year=_current_year(),
                            status_labels=WorkEntry.STATUS_LABELS,
@@ -76,7 +81,7 @@ def entries():
 
 
 @bp.get("/stunden/export.csv")
-@login_required
+@reviewer_required
 def entries_csv():
     q, period, f = _filtered()
     buf = io.StringIO()
