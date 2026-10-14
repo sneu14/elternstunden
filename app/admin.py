@@ -564,6 +564,9 @@ def family_mail_preview(fid):
 @login_required
 def family_mail(fid):
     f = db.get_or_404(Family, fid)
+    if not f.email_list:
+        flash("Für diese Familie ist keine E-Mail-Adresse hinterlegt.", "error")
+        return redirect(url_for("admin.family", fid=fid))
     if not _mail_allowed():
         return redirect(url_for("admin.family", fid=fid))
     if send_status_mail(compute_status(f), manual=True):

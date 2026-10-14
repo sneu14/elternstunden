@@ -201,3 +201,14 @@ def test_privacy_url_written_out_in_mail_and_print(app, admin):
     for doc in (html, page):
         assert 'Datenschutzhinweise: <a href="https://stunden.test/datenschutz"' in doc
         assert ">https://stunden.test/datenschutz</a>" in doc
+
+
+def test_send_mail_button_only_with_address(app, admin):
+    from conftest import FakeSMTP, flashes
+    h = admin.get("/admin/familien/1").data.decode()            # Müller: mit Adresse
+    assert "Jetzt senden" in h and "Keine E-Mail-Adresse hinterlegt" not in h
+    h = admin.get("/admin/familien/2").data.decode()            # Schmidt: ohne Adresse
+    assert "Jetzt senden" not in h and "Keine E-Mail-Adresse hinterlegt" in h and "/admin/familien/2/bearbeiten" in h
+    n = len(FakeSMTP.sent)
+    r = admin.post("/admin/familien/2/mail", follow_redirects=True)
+    assert any("keine E-Mail-Adresse" in f for f in flashes(r)) and len(FakeSMTP.sent) == n

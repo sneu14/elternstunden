@@ -73,9 +73,14 @@
     <h3>Status-Mail</h3>
     <div class="row">
       <a class="btn sec sm" href="{{ url_for('admin.family_mail_preview', fid=f.id) }}">Vorschau</a>
+      {% if f.email_list %}
       <form method="post" action="{{ url_for('admin.family_mail', fid=f.id) }}" class="inline">
-        {{ m.csrf() }}<button class="sm" {{ 'disabled' if not f.email_list }}>Jetzt senden</button>
+        {{ m.csrf() }}<button class="sm">Jetzt senden</button>
       </form>
+      {% else %}
+      <span class="small muted">Keine E-Mail-Adresse hinterlegt –
+        <a href="{{ url_for('admin.family_edit', fid=f.id) }}">Adresse eintragen</a></span>
+      {% endif %}
     </div>
     {% if mails %}
     <ul class="small muted">
