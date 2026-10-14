@@ -21,6 +21,7 @@
     <a href="{{ url_for('admin.families') }}" class="{{ 'active' if ep.startswith('admin.famil') }}">Familien</a>
     <a href="{{ url_for('admin.approvals') }}" class="{{ 'active' if ep == 'admin.approvals' }}">Freigaben
       {% if pending_count %}<span class="badge">{{ pending_count }}</span>{% endif %}</a>
+    <a href="{{ url_for('admin.entries') }}" class="{{ 'active' if ep.startswith('admin.entries') }}">Stunden</a>
     <a href="{{ url_for('admin.entry_new') }}" class="{{ 'active' if ep == 'admin.entry_new' }}">+ Stunden</a>
     {% endif %}
     <a href="{{ url_for('admin.tasks') }}" class="{{ 'active' if ep.startswith('admin.task') }}">Tätigkeiten</a>

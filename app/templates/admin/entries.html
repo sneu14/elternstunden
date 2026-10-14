@@ -1,0 +1,78 @@
+{# SPDX-License-Identifier: GPL-2.0-or-later · Copyright (C) 2026 Sebastian Neu -#}
+{% extends "admin/base.html" %}
+{% import "admin/_macros.html" as m with context %}
+{% block title %}Stunden{% endblock %}
+{% set args = request.args.to_dict() %}
+{% set back = request.full_path.rstrip('?') %}
+{% block content %}
+<div class="row" style="margin-bottom:.75rem">
+  <h1 style="margin:0">Alle Stunden{% if tag %} {{ m.tag(tag) }}{% endif %}</h1>
+  <span class="spacer"></span>
+  <a class="btn" href="{{ url_for('admin.entry_new') }}">+ Stunden</a>
+  <a class="btn sec" href="{{ url_for('admin.entries_csv', **export_args) }}">CSV-Export</a>
+</div>
+<p class="muted">Alle eingetragenen Stunden im Kita-Jahr {{ period.label }} – aus der Eltern-App, von der Kita, aus dem Import und
+  automatisch gebuchte feste Tätigkeiten. Der CSV-Export enthält genau die gefilterten Einträge.</p>
+
+<div class="filters">
+  {{ m.year_filter(years, year, cur_year) }}
+  {{ m.tag_filter(tags, tag) }}
+  <form method="get" class="row">
+    {% if year %}<input type="hidden" name="jahr" value="{{ year }}">{% endif %}
+    {% if tag %}<input type="hidden" name="gruppe" value="{{ tag.id }}">{% endif %}
+    <select name="familie" onchange="this.form.submit()" aria-label="Familie">
+      <option value="">Alle Familien</option>
+      {% for f in families %}<option value="{{ f.id }}" {{ 'selected' if fid == f.id }}>{{ f.name }}{{ ' (inaktiv)' if not f.active }}</option>{% endfor %}
+    </select>
+    <select name="status" onchange="this.form.submit()" aria-label="Status">
+      <option value="">Alle Status</option>
+      {% for k, v in status_labels.items() %}<option value="{{ k }}" {{ 'selected' if status == k }}>{{ v }}</option>{% endfor %}
+    </select>
+    <select name="herkunft" onchange="this.form.submit()" aria-label="Herkunft">
+      <option value="">Alle Herkünfte</option>
+      {% for k, v in sources.items() %}<option value="{{ k }}" {{ 'selected' if source == k }}>{{ v }}</option>{% endfor %}
+    </select>
+    <input type="search" name="q" value="{{ q }}" placeholder="Tätigkeit oder Person suchen" aria-label="Suche" maxlength="100">
+    <button class="sec">Suchen</button>
+    {% if fid or status or source or q or tag %}<a class="btn sec" href="{{ url_for('admin.entries', jahr=year) }}">Filter zurücksetzen</a>{% endif %}
+  </form>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="v">{{ total }}</div><div class="l">Einträge</div></div>
+  <div class="kpi"><div class="v" style="color:var(--green)">{{ sums.approved.h|hours }} h</div><div class="l">freigegeben ({{ sums.approved.n }})</div></div>
+  <div class="kpi"><div class="v">{{ sums.pending.h|hours }} h</div><div class="l">offen ({{ sums.pending.n }})</div></div>
+  <div class="kpi"><div class="v" style="color:var(--red)">{{ sums.rejected.h|hours }} h</div><div class="l">abgelehnt ({{ sums.rejected.n }})</div></div>
+</div>
+
+<div class="card" style="padding:0">
+  <div class="table-wrap"><table>
+    <tr><th>Datum</th><th>Familie</th>{{ m.tags_th() }}<th class="num">Std.</th><th>Tätigkeit</th><th>Status</th>
+      <th class="hide-sm">Herkunft</th><th class="hide-sm">eingetragen</th><th></th></tr>
+    {% for e in items %}
+    <tr>
+      <td class="nowrap">{{ e.work_date|d }}</td>
+      <td><a href="{{ url_for('admin.family', fid=e.family.id) }}">{{ e.family.name }}</a></td>
+      {{ m.tags_td(e.family) }}
+      <td class="num"><b>{{ e.hours|hours }}</b></td>
+      <td>{{ e.description }}{% if e.person %}<div class="small muted">{{ e.person }}</div>{% endif %}
+        {% if e.review_note %}<div class="small" style="color:var(--red)">Grund: {{ e.review_note }}</div>{% endif %}</td>
+      <td>{{ m.entry_pill(e) }}{% if e.reviewed_by %}<div class="small muted">{{ e.reviewed_by }}</div>{% endif %}</td>
+      <td class="small muted hide-sm">{{ sources.get(e.source, e.source) }}</td>
+      <td class="small muted hide-sm nowrap">{{ e.created_at|dt('%d.%m.%y %H:%M') }}</td>
+      <td class="right"><a class="btn sec sm" href="{{ url_for('admin.entry_edit', eid=e.id, back=back) }}" title="bearbeiten">✎</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="{{ 9 if has_tags else 8 }}" class="muted">Keine Einträge für diese Auswahl.</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+
+{% if pages > 1 %}
+<nav class="row" style="margin-top:1rem;justify-content:center" aria-label="Seiten">
+  {% if page > 1 %}<a class="btn sec sm" href="{{ url_for('admin.entries', **dict(args, seite=page - 1)) }}">← zurück</a>{% endif %}
+  <span class="small muted">Seite {{ page }} von {{ pages }} · {{ total }} Einträge</span>
+  {% if page < pages %}<a class="btn sec sm" href="{{ url_for('admin.entries', **dict(args, seite=page + 1)) }}">weiter →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

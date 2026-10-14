@@ -80,7 +80,7 @@ tr.inactive { opacity: .55; }
 
 /* Forms */
 label { display: block; font-weight: 600; font-size: .9rem; margin: .6rem 0 .2rem; }
-input[type=text], input[type=email], input[type=password], input[type=date], input[type=month], input[type=number], select, textarea {
+input[type=text], input[type=search], input[type=email], input[type=password], input[type=date], input[type=month], input[type=number], select, textarea {
   width: 100%; padding: .6rem .7rem; border: 1px solid var(--border); border-radius: 8px; font: inherit; background: #fff;
 }
 textarea { min-height: 4rem; }

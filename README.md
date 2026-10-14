@@ -6,7 +6,7 @@ Python/Flask-Anwendung mit PostgreSQL. Läuft komplett per Docker Compose inklus
 
 | Bereich | Inhalt |
 |---|---|
-| **Admin** `/admin` | Übersicht mit Diagrammen (Soll/Ist kumuliert, Stunden pro Monat, Statusverteilung), farbige Familienliste, Stunden erfassen (Tätigkeit mit Vorschlägen aus allen bisherigen Einträgen), Freigaben, Tätigkeiten, Kita-Einstellungen, E-Mail-Versand, Benutzer, CSV-Export |
+| **Admin** `/admin` | Übersicht mit Diagrammen (Soll/Ist kumuliert, Stunden pro Monat, Statusverteilung), farbige Familienliste, Stunden erfassen (Tätigkeit mit Vorschlägen aus allen bisherigen Einträgen), Freigaben, Übersicht aller Stunden mit CSV-Export, Tätigkeiten, Kita-Einstellungen, E-Mail-Versand, Benutzer, CSV-Export |
 | **Eltern-App** `/app` | Für Smartphones: Stand ansehen, Stunden einreichen (Tätigkeit mit Vorschlägen aus den eigenen bisherigen Einträgen), eigene Einträge sehen, noch offene Einträge zurückziehen |
 | **Login Eltern** | QR-Code mit persönlichem Token → Cookie (≈ 13 Monate). Der Code lässt sich im Admin neu setzen, dann ist der alte sofort ungültig. Einzeln oder gesammelt druckbar (A4, 2 Karten pro Zeile) |
 | **Monats-Mail** | Container `scheduler`, standardmäßig am 1. des Monats um 07:00. Die Zeitpläne für Versand und Buchung der festen Tätigkeiten stehen unter **Einstellungen → Zeitplan** (Cron-Ausdrücke, werden geprüft und vom Scheduler ohne Neustart übernommen); vor dem Versand werden fällige feste Tätigkeiten gebucht. Pro Monat höchstens eine Mail je Familie. Text- und HTML-Version mit Stand und Hinweis „vor/hinter dem Soll“. Der persönliche Link zur Eltern-App lässt sich unter Admin → E-Mail ausschalten – dann dienen die Mails nur zur Information, und die Eltern-App kann später freigegeben werden |
@@ -34,6 +34,12 @@ Die Kita kann anfallende Arbeiten als **Tätigkeiten** anbieten (Admin → **Tä
 * **Auf dem Aushang:** Der PDF-Aushang listet die offenen Tätigkeiten mit je einem QR-Code. Er öffnet die Tätigkeit direkt in der Eltern-App (`/app/taetigkeiten/<id>`). Wer noch nicht angemeldet ist, scannt zuerst seinen persönlichen QR-Code und landet danach direkt bei der Tätigkeit.
 * **Direkt buchen (Admins):** Bei einer übernommenen Tätigkeit bucht „⏱ buchen“ die Stunden gleich für die Familie – der Eintrag ist sofort freigegeben, die Tätigkeit gilt als erledigt. Praktisch, wenn die Kita die Erledigung selbst bestätigt.
 * „⧉“ legt eine neue Tätigkeit mit einer bestehenden als Vorlage an.
+
+### Übersicht aller Stunden
+
+* Unter **Stunden** stehen alle Einträge eines Kita-Jahres: aus der Eltern-App, von der Kita erfasst, importiert und automatisch gebuchte feste Tätigkeiten.
+* **Filter:** Kita-Jahr, Gruppe, Familie, Status (offen / freigegeben / abgelehnt), Herkunft und Suche in Tätigkeit und Person. Kacheln zeigen Anzahl und Stunden je Status für die aktuelle Auswahl. Bei vielen Einträgen wird seitenweise geblättert (100 pro Seite).
+* **CSV-Export** enthält genau die gefilterten Einträge (alle Seiten) mit Datum, Familie, Gruppen, Stunden, Tätigkeit, Person, Status, Herkunft, Zeitpunkt des Eintrags, Prüfung und Ablehnungsgrund. Format wie der Familien-Export (Semikolon, UTF-8 mit BOM für Excel).
 
 ### Feste Tätigkeiten
 
