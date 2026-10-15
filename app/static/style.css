@@ -192,6 +192,23 @@ body.app input, body.app select, body.app textarea { font-size: 16px; } /* verhi
   .hide-sm { display: none; }
 }
 
+/* Listen im Admin am Handy: jede Zeile als Block, Spaltenname links neben dem Wert (siehe admin-tables.js) */
+@media (max-width: 700px) {
+  table.stack, table.stack tbody, table.stack tr, table.stack td { display: block; width: auto; }
+  table.stack tr.stack-head { display: none; }
+  table.stack tr.stack-head:has(input) { display: block; border-bottom: 1px solid var(--border); }  /* "alle auswählen" */
+  table.stack tr.stack-head:has(input) th:not(:has(input)) { display: none; }
+  table.stack tr { border-bottom: 1px solid var(--border); padding: .5rem 0; }
+  table.stack td { border: 0; padding: .15rem .55rem; text-align: left; white-space: normal; min-width: 0; }
+  table.stack td[data-label] { position: relative; padding-left: calc(38% + .8rem); min-height: 1.6rem; }
+  table.stack td[data-label]::before { content: attr(data-label); position: absolute; left: .55rem; top: .2rem; width: 38%;
+    font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); font-weight: 600;
+    overflow-wrap: anywhere; }
+  table.stack td.hide-sm, table.stack td:empty { display: none; }
+  table.stack .tags-col, table.stack.tag-table td { width: auto; min-width: 0; }
+  table.stack form.inline, table.stack .row { flex-wrap: wrap !important; }  /* auch gegen style="flex-wrap:nowrap" */
+}
+
 /* Betragsanzeige Eltern-App */
 .amount-card .amount { font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .amount-card.due { border-left: 6px solid var(--yellow); }
