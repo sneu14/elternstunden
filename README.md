@@ -202,6 +202,28 @@ Stehen `SECRET_KEY`, `POSTGRES_PASSWORD` und `ADMIN_PASSWORD` bereits in `.env`,
 3. Familien anlegen, danach **Familien → QR-Codes drucken**.
 4. Unter **E-Mail** eine Testmail senden, um die SMTP-Einstellungen zu prüfen.
 
+### Beispieldaten zum Ausprobieren
+
+Für eine Test- oder Vorführ-Installation lassen sich Beispieldaten laden – **nur in eine Datenbank ohne Familien**,
+damit echte Daten nie mit Beispielen vermischt werden:
+
+* `DEMO_DATA=1` in der `.env` setzen (wird beim Start geladen, solange keine Familien vorhanden sind), oder
+* `docker compose exec web flask --app wsgi demo-data` (lokal: `flask --app wsgi init-db --demo`).
+
+Enthalten sind:
+* **16 Familien** in 5 Gruppen (Igel, Bären, Füchse, Gartengruppe, Vorstand; manche in mehreren, manche in keiner),
+  darunter Ein- und Austritte im Laufe des Jahres, eine inaktive Familie, ein halbes Kontingent und Familien ohne E-Mail.
+* **Stunden über drei Kita-Jahre** (vorletztes, letztes und aktuelles) in allen Varianten: von gar nichts geleistet
+  und deutlich im Rückstand über „im Plan“ bis weit über dem Soll; Einträge aus der Eltern-App, von der Kita und
+  aus dem Import, offene, freigegebene und abgelehnte.
+* Die beiden vergangenen Jahre sind **abgeschlossen**, mit einer Grenze von 5 h für Rückstände. Dadurch gibt es
+  **positive und negative Überträge** sowie einen manuell eingetragenen Übertrag. Beträge: 15 € bzw. 18 € pro Stunde.
+* **Tätigkeiten:** offene (auch nur für bestimmte Gruppen, mit Fälligkeit), eine erst später sichtbare, eine
+  übernommene und eine erledigte; dazu **drei feste Tätigkeiten** mit automatisch gebuchten Monatsstunden.
+
+Die Daten sind bei jedem Laden gleich und richten sich nach dem heutigen Datum. Für den Echtbetrieb mit einer neuen, leeren Datenbank
+starten (Gruppen, Tätigkeiten und Kita-Jahre der Beispiele blieben sonst erhalten) und `DEMO_DATA` wieder entfernen.
+
 ## Tests
 
 ```bash
@@ -217,6 +239,7 @@ Die Tests laufen mit SQLite im Speicher und fangen den Mailversand ab; Docker od
 ```bash
 docker compose exec web flask --app wsgi create-admin NAME        # Admin anlegen / Passwort zurücksetzen
 docker compose exec web flask --app wsgi send-monthly [--force]    # Monatsmail manuell auslösen
+docker compose exec web flask --app wsgi demo-data                 # Beispieldaten laden (nur ohne Familien)
 docker compose logs -f scheduler
 
 # Backup / Restore

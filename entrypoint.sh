@@ -4,7 +4,12 @@
 set -e
 case "$1" in
   web)
-    flask --app wsgi init-db
+    # DEMO_DATA=1: Beispieldaten laden, solange noch keine Familien vorhanden sind (zum Ausprobieren)
+    if [ "${DEMO_DATA:-0}" = "1" ]; then
+      flask --app wsgi init-db --demo
+    else
+      flask --app wsgi init-db
+    fi
     exec gunicorn wsgi:app --config /srv/gunicorn.conf.py
     ;;
   scheduler)

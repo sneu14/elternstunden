@@ -73,9 +73,35 @@ def migrate_columns():
 def register(app):
     @app.cli.command("init-db")
     @HELP
-    def init_db_cmd():
+    @click.option("--demo", is_flag=True,
+                  help="Zusätzlich Beispieldaten laden (nur, solange noch keine Familien vorhanden sind).")
+    def init_db_cmd(demo):
         """Tabellen anlegen und ersten Admin erstellen."""
         init_db(app)
+        if demo:
+            with app.app_context():
+                from .models import Family
+                if Family.query.first():
+                    click.echo("Beispieldaten: übersprungen, es sind bereits Familien vorhanden.")
+                else:
+                    _load_demo()
+
+    @app.cli.command("demo-data")
+    @HELP
+    def demo_data_cmd():
+        """Beispieldaten laden: Familien, Gruppen, Tätigkeiten und Stunden über drei Kita-Jahre.
+        Nur für eine Datenbank ohne Familien (zum Ausprobieren, nicht für den Echtbetrieb)."""
+        _load_demo()
+
+    def _load_demo():
+        from .demo import DemoError, load_demo
+        try:
+            r = load_demo()
+        except DemoError as e:
+            raise click.ClickException(str(e)) from None
+        click.echo(f"Beispieldaten geladen: {r['families']} Familien in {r['groups']} Gruppen, {r['entries']} Stundeneinträge "
+                   f"({', '.join(r['years'])}), {r['tasks']} Tätigkeiten, {r['fixed']} feste Tätigkeiten, "
+                   f"Überträge: {r['carry_pos']} positiv, {r['carry_neg']} negativ.")
 
     @app.cli.command("create-admin")
     @HELP
