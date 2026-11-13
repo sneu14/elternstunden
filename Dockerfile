@@ -20,9 +20,11 @@ digest = hashlib.sha256(data).hexdigest(); \
 digest == '${CHARTJS_SHA256}' or sys.exit('Chart.js: Pruefsumme stimmt nicht (' + digest + ')'); \
 open('app/static/chart.umd.min.js', 'wb').write(data)"
 
-# /secrets gehört "app" -> ein neues Docker-Volume übernimmt diese Rechte, der init-Container kann schreiben
+# /secrets und /backups gehören "app" -> ein neues Docker-Volume übernimmt diese Rechte (init-Container bzw.
+# nächtliche Sicherung können schreiben)
 RUN useradd --system --home /srv app && chmod 644 app/static/chart.umd.min.js && chown -R app /srv \
-    && mkdir -p /secrets && chown app /secrets && chmod 755 /secrets
+    && mkdir -p /secrets && chown app /secrets && chmod 755 /secrets \
+    && mkdir -p /backups && chown app /backups && chmod 700 /backups
 USER app
 
 EXPOSE 8000

@@ -84,12 +84,13 @@
     <p class="small muted">Cron-Ausdrücke mit fünf Feldern: <code>Minute Stunde Tag Monat Wochentag</code>
       (Zeitzone {{ config.TIMEZONE }}). Beispiel <code>0 7 1 * *</code> = am 1. jedes Monats um 07:00.
       Vor jedem Monatsversand werden die fälligen festen Tätigkeiten gebucht – die Mail enthält sie also immer.</p>
-    {% for key, label, name in [('mail', 'Monatsversand der Status-Mails', 'mail_cron'), ('fixed', 'Buchung der festen Tätigkeiten', 'fixed_cron')] %}
+    {% for key, label, name in [('mail', 'Monatsversand der Status-Mails', 'mail_cron'), ('fixed', 'Buchung der festen Tätigkeiten', 'fixed_cron'),
+                                ('backup', 'Automatische Sicherung ins Dateisystem („aus“ = abgeschaltet)', 'backup_cron')] %}
     <label for="{{ name }}">{{ label }}</label>
-    <input id="{{ name }}" type="text" name="{{ name }}" value="{{ schedule[key] }}" required spellcheck="false" autocomplete="off"
+    <input id="{{ name }}" type="text" name="{{ name }}" value="{{ schedule[key] }}" {{ 'required' if key != 'backup' }} spellcheck="false" autocomplete="off"
            style="font-family:ui-monospace,monospace">
     {% set runs = next_runs(schedule[key]) %}
-    <div class="small muted">{% if runs %}nächste Termine: {% for r in runs %}{{ r.strftime('%d.%m.%Y %H:%M') }}{{ ', ' if not loop.last }}{% endfor %}{% endif %}</div>
+    <div class="small muted">{% if runs %}nächste Termine: {% for r in runs %}{{ r.strftime('%d.%m.%Y %H:%M') }}{{ ', ' if not loop.last }}{% endfor %}{% elif schedule[key] == 'aus' %}abgeschaltet{% endif %}</div>
     {% endfor %}
     <p class="small muted">Feste Tätigkeiten werden pro Monat nur einmal gebucht; ein täglicher Lauf (Standard <code>5 0 * * *</code>)
       holt Buchungen auch nach, wenn der Server zum Monatswechsel aus war.</p>
@@ -104,11 +105,34 @@
     <p class="small" style="color:var(--red)">Die Datei enthält personenbezogene Daten und die Passwort-Hashes der Benutzer –
       bitte sicher aufbewahren und nicht weitergeben.</p>
     <p><a class="btn sec" href="{{ url_for('admin.backup_export') }}">Sicherung herunterladen</a></p>
+
+    <h3>Automatische Sicherung</h3>
+    {% set avail, files, n_files = backups %}
+    <p class="small">
+      {% if schedule.backup == 'aus' %}<b>Abgeschaltet</b> – im <a href="#schedule">Zeitplan</a> einschalten.
+      {% else %}Zeitplan <code>{{ schedule.backup }}</code>{% set runs = next_runs(schedule.backup) %}{% if runs %}, nächste: {{ runs[0].strftime('%d.%m.%Y %H:%M') }}{% endif %}.
+        Aufbewahrung {{ backup_keep }} Tage.{% endif %}
+      Verzeichnis <code>{{ config.BACKUP_DIR }}</code>{% if avail %} – {{ n_files }} Datei{{ 'en' if n_files != 1 }}{% endif %}.</p>
+    {% if not avail %}<p class="small" style="color:var(--red)">Das Sicherungsverzeichnis ist nicht vorhanden oder nicht lesbar –
+      bitte das Docker-Volume <code>backups</code> einbinden (siehe README).</p>{% endif %}
+    {% if last_backup %}
+    <p class="small" style="color:var({{ '--green' if last_backup.ok else '--red' }})">Letzte Sicherung
+      {{ last_backup.at|todt|dt }}: {% if last_backup.ok %}{{ last_backup.file }} ({{ (last_backup.size / 1024)|round|int }} KB){% else %}<b>fehlgeschlagen</b> – {{ last_backup.error }}{% endif %}</p>
+    {% endif %}
+    {% if files %}
+    <details class="small"><summary>Neueste Dateien</summary>
+      <ul style="margin:.3rem 0 0">{% for name, size, ts in files %}<li><code>{{ name }}</code> – {{ (size / 1024)|round|int }} KB</li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+    <form method="post" action="{{ url_for('admin.backup_now') }}">{{ m.csrf() }}
+      <p><button class="sec">Jetzt sichern</button></p></form>
+    <p class="small muted">Gesichert wird im selben Format wie der Download (gzip-komprimiert). Die Dateien lassen sich unten direkt wieder einspielen.</p>
+
     <form method="post" action="{{ url_for('admin.backup_import') }}" enctype="multipart/form-data"
           onsubmit="return confirm('Alle vorhandenen Daten werden durch die Sicherung ersetzt. Fortfahren?')">
       {{ m.csrf() }}
       <label for="backup-file">Sicherung einspielen (ersetzt <b>alle</b> vorhandenen Daten)</label>
-      <input id="backup-file" type="file" name="file" accept=".json,application/json" required>
+      <input id="backup-file" type="file" name="file" accept=".json,.gz,application/json,application/gzip" required>
       <label for="backup-confirm">Zur Bestätigung <b>WIEDERHERSTELLEN</b> eintippen</label>
       <input id="backup-confirm" type="text" name="confirm" autocomplete="off" required pattern="WIEDERHERSTELLEN">
       <p class="small muted">Das Einspielen läuft in einem Schritt: Schlägt etwas fehl, bleibt alles unverändert.

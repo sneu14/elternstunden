@@ -149,3 +149,121 @@ def _reset_sequences():
             db.session.execute(text(
                 f"SELECT setval(pg_get_serial_sequence('{t.name}', 'id'), "
                 f"COALESCE((SELECT MAX(id) FROM {t.name}), 1), (SELECT MAX(id) FROM {t.name}) IS NOT NULL)"))
+
+
+# ---------------------------------------------------------------- automatische Sicherung ins Dateisystem
+
+FILE_PREFIX = "elternstunden-sicherung-"
+FILE_SUFFIX = ".json.gz"
+LAST_KEY = "BACKUP_LAST"
+
+
+def backup_dir():
+    from flask import current_app
+    return current_app.config["BACKUP_DIR"]
+
+
+def write_backup(directory=None, keep_days=None, now=None):
+    """Sicherung als komprimierte JSON-Datei schreiben und alte Dateien löschen.
+
+    Die Datei ist nur für den Eigentümer lesbar (0600) und wird erst nach vollständigem Schreiben unter ihrem
+    endgültigen Namen sichtbar. Gibt (Pfad, Größe in Bytes, Anzahl gelöschter alter Dateien) zurück; OSError,
+    falls das Verzeichnis fehlt oder nicht beschreibbar ist. Ergebnis bzw. Fehler wird für die Anzeige gespeichert.
+    """
+    import gzip
+    import json
+    import os
+
+    from .settings import runtime
+    from .utils import now_local
+    directory = directory or backup_dir()
+    keep_days = keep_days if keep_days is not None else runtime("BACKUP_KEEP_DAYS")
+    now = now or now_local()
+    try:
+        if not os.path.isdir(directory):
+            raise OSError(f"Sicherungsverzeichnis {directory} existiert nicht")
+        name = f"{FILE_PREFIX}{now.strftime('%Y-%m-%d_%H%M%S')}{FILE_SUFFIX}"
+        path = os.path.join(directory, name)
+        tmp = os.path.join(directory, f".{name}.tmp")
+        data = json.dumps(export_data(), ensure_ascii=False).encode("utf-8")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            with os.fdopen(fd, "wb") as fh, gzip.GzipFile(filename=name[:-3], mode="wb", fileobj=fh, mtime=0) as gz:
+                gz.write(data)
+            os.replace(tmp, path)
+        except BaseException:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            raise
+        size = os.path.getsize(path)
+        removed = prune_backups(directory, keep_days, now)
+    except OSError as e:
+        _remember({"ok": False, "at": utcnow().isoformat(), "error": str(e)})
+        raise
+    _remember({"ok": True, "at": utcnow().isoformat(), "file": name, "size": size, "removed": removed})
+    return path, size, removed
+
+
+def prune_backups(directory, keep_days, now=None):
+    """Sicherungsdateien löschen, die älter als keep_days sind (nur Dateien mit dem eigenen Namensschema)."""
+    import os
+    import time
+    cutoff = time.time() - keep_days * 86400
+    removed = 0
+    for entry in os.scandir(directory):
+        if entry.is_file() and entry.name.startswith(FILE_PREFIX) and entry.name.endswith(FILE_SUFFIX) \
+                and entry.stat().st_mtime < cutoff:
+            os.remove(entry.path)
+            removed += 1
+    return removed
+
+
+def list_backups(directory=None, limit=10):
+    """Vorhandene Sicherungsdateien, neueste zuerst: (verfügbar?, [(name, größe, zeitpunkt)], anzahl gesamt)."""
+    import os
+    directory = directory or backup_dir()
+    try:
+        files = [e for e in os.scandir(directory)
+                 if e.is_file() and e.name.startswith(FILE_PREFIX) and e.name.endswith(FILE_SUFFIX)]
+    except OSError:
+        return False, [], 0
+    files.sort(key=lambda e: e.stat().st_mtime, reverse=True)
+    rows = [(e.name, e.stat().st_size, datetime.fromtimestamp(e.stat().st_mtime)) for e in files[:limit]]
+    return True, rows, len(files)
+
+
+def last_backup():
+    """Ergebnis der letzten automatischen bzw. manuell ausgelösten Sicherung (dict) oder None."""
+    import json
+
+    from .models import Setting
+    row = db.session.get(Setting, LAST_KEY)
+    try:
+        return json.loads(row.value) if row and row.value else None
+    except ValueError:
+        return None
+
+
+def _remember(info):
+    import json
+
+    from .models import Setting
+    try:
+        db.session.rollback()
+        db.session.merge(Setting(key=LAST_KEY, value=json.dumps(info)))
+        db.session.commit()
+    except Exception:  # noqa: BLE001 – Protokoll ist nur Anzeige, die Sicherung selbst ist wichtiger
+        db.session.rollback()
+
+
+def read_backup_file(raw, max_bytes):
+    """Hochgeladene Sicherung (.json oder .json.gz) lesen; entpackt höchstens max_bytes (Schutz vor gzip-Bomben)."""
+    import gzip
+    import io
+    import json
+    if raw[:2] == b"\x1f\x8b":
+        with gzip.GzipFile(fileobj=io.BytesIO(raw)) as gz:
+            raw = gz.read(max_bytes + 1)
+        if len(raw) > max_bytes:
+            raise ValueError("Die entpackte Sicherung ist zu groß.")
+    return json.loads(raw.decode("utf-8-sig"))

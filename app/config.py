@@ -49,6 +49,9 @@ class Config:
     SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
     MAX_CONTENT_LENGTH = 2 * 1024 * 1024  # Uploads (Logo) max. 2 MB
     BACKUP_MAX_BYTES = 50 * 1024 * 1024   # Datensicherung (JSON) einspielen: max. 50 MB
+    # Automatische (nächtliche) Sicherung: Verzeichnis im Container (Docker-Volume "backups")
+    BACKUP_DIR = os.environ.get("BACKUP_DIR", "/backups")
+    BACKUP_KEEP_DAYS = int(os.environ.get("BACKUP_KEEP_DAYS", "14"))
     SLIDES_MAX_BYTES = 100 * 1024 * 1024  # Fotos für die Diashow hochladen (mehrere auf einmal)
 
     # Öffentliche Basis-URL (für QR-Codes und Links in E-Mails) – normalerweise aus DOMAIN abgeleitet

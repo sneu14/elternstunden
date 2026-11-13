@@ -91,7 +91,7 @@ def test_confirm_word_required(app, admin):
 def test_invalid_files_change_nothing(app, admin):
     seed(app)
     before = export(admin)
-    assert any("keine gültige JSON-Datei" in f for f in flashes(upload(admin, b"kein json")))
+    assert any("keine gültige Sicherung" in f for f in flashes(upload(admin, b"kein json")))
     assert any("keine Elternstunden-Datensicherung" in f for f in flashes(upload(admin, {"a": 1})))
     newer = dict(before, version=99)
     assert any("neueren Programmversion" in f for f in flashes(upload(admin, newer)))

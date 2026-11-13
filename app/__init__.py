@@ -122,6 +122,8 @@ def create_app(config=Config):
     app.jinja_env.filters["tags_json"] = lambda f: _json.dumps(
         [{"n": t.name, "c": t.color, "t": t.text_color} for t in (f.tags if f else [])], ensure_ascii=False)
     app.jinja_env.filters["todate"] = lambda s: date.fromisoformat(s) if s else None
+    from datetime import datetime as _dt
+    app.jinja_env.filters["todt"] = lambda s: _dt.fromisoformat(s) if s else None
     from .utils import now_local, to_local
     app.jinja_env.globals["now_local"] = now_local
     from .calc import STATUS as _STATUS

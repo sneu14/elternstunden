@@ -24,6 +24,7 @@ from .security import (RateLimited, check_and_record, clear, client_ip, dummy_pa
 from .settings import (dashboard_config, save_dashboard_options, set_dashboard_token,
                        COLORS, HEX, LOGO_MAX_BYTES, PRIVACY_FIELDS, PRIVACY_MAX, privacy, save_privacy, LOGO_TYPES, colors, delete_logo, detect_image_type,
                        logo_info, logo_url, mail_app_link, mail_log_limit, reset_colors, save_mail_app_link, save_mail_log_limit, save_colors, save_logo, save_thresholds, thresholds, next_runs, schedule_config, runtime, runtime_config, runtime_source, RUNTIME_FIELDS, save_runtime)
+from .backup import last_backup, list_backups
 from .slides import slide_list
 from .utils import FormError, check_work_date, family_key, parse_date, parse_decimal, parse_hours
 
@@ -1071,7 +1072,8 @@ def settings():
             elif action == "schedule":
                 from .settings import save_schedule
                 try:
-                    save_schedule(request.form.get("mail_cron"), request.form.get("fixed_cron"))
+                    save_schedule(request.form.get("mail_cron"), request.form.get("fixed_cron"),
+                                  request.form.get("backup_cron"))
                     save_runtime("schedule", request.form)
                 except ValueError as e:
                     raise FormError(str(e)) from None
@@ -1091,7 +1093,8 @@ def settings():
                            privacy_fields=PRIVACY_FIELDS, privacy_max=PRIVACY_MAX,
                            all_tags=Tag.query.order_by(Tag.name).all(), next_tag_color=_next_tag_color(),
                            board=dashboard_config(), schedule=schedule_config(), next_runs=next_runs,
-                           slides=slide_list())
+                           slides=slide_list(), backups=list_backups(), last_backup=last_backup(),
+                           backup_keep=runtime("BACKUP_KEEP_DAYS"))
 
 
 # ---------------------------------------------------------------- Mail

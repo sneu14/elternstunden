@@ -246,8 +246,10 @@ def save_dashboard_options(note, tasks, slide_seconds=None):
 
 
 # ---- Zeitplan (Container "scheduler"): Monatsversand und Buchung der festen Tätigkeiten
-SCHEDULE_KEYS = {"mail": "SCHEDULE_MAIL_CRON", "fixed": "SCHEDULE_FIXED_CRON"}
-FIXED_CRON_DEFAULT = "5 0 * * *"  # täglich 00:05 (pro Monat nur einmal gebucht)
+SCHEDULE_KEYS = {"mail": "SCHEDULE_MAIL_CRON", "fixed": "SCHEDULE_FIXED_CRON", "backup": "SCHEDULE_BACKUP_CRON"}
+FIXED_CRON_DEFAULT = "5 0 * * *"   # täglich 00:05 (pro Monat nur einmal gebucht)
+BACKUP_CRON_DEFAULT = "30 2 * * *"  # täglich 02:30
+OFF = "aus"                          # automatische Sicherung abgeschaltet
 
 
 def cron_trigger(expr):
@@ -260,8 +262,8 @@ def cron_trigger(expr):
 
 
 def schedule_config():
-    """Aktueller Zeitplan: {'mail': cron, 'fixed': cron}; Voreinstellung aus MAIL_CRON bzw. täglich 00:05."""
-    defaults = {"mail": current_app.config["MAIL_CRON"], "fixed": FIXED_CRON_DEFAULT}
+    """Aktueller Zeitplan: {'mail': cron, 'fixed': cron, 'backup': cron oder "aus"}."""
+    defaults = {"mail": current_app.config["MAIL_CRON"], "fixed": FIXED_CRON_DEFAULT, "backup": BACKUP_CRON_DEFAULT}
     out = {}
     for k, key in SCHEDULE_KEYS.items():
         row = db.session.get(Setting, key)
@@ -269,11 +271,18 @@ def schedule_config():
     return out
 
 
-def save_schedule(mail, fixed):
-    """Prüft und speichert beide Ausdrücke; ValueError mit verständlicher Meldung bei ungültigen Angaben."""
+def save_schedule(mail, fixed, backup=None):
+    """Prüft und speichert die Ausdrücke; ValueError mit verständlicher Meldung bei ungültigen Angaben.
+    Sicherung: leer oder "aus" schaltet die automatische Sicherung ab; None = unverändert."""
     values = {}
-    for k, label, expr in (("mail", "Monatsversand", mail), ("fixed", "Buchung feste Tätigkeiten", fixed)):
+    items = [("mail", "Monatsversand", mail), ("fixed", "Buchung feste Tätigkeiten", fixed)]
+    if backup is not None:
+        items.append(("backup", "Automatische Sicherung", backup))
+    for k, label, expr in items:
         expr = " ".join((expr or "").split())
+        if k == "backup" and expr.lower() in ("", OFF):
+            values[k] = OFF
+            continue
         try:
             cron_trigger(expr)
         except ValueError as e:
@@ -290,6 +299,8 @@ def save_schedule(mail, fixed):
 def next_runs(expr, n=3):
     """Die nächsten n Ausführungszeitpunkte (für die Anzeige in den Einstellungen)."""
     from datetime import datetime
+    if expr == OFF:
+        return []
     try:
         trig = cron_trigger(expr)
     except ValueError:
@@ -350,6 +361,9 @@ RUNTIME_FIELDS = {
                           "kind": "int", "min": 0, "max": 28,
                           "help": "Lief der Server zum Versandtermin nicht, wird beim Start bis zu so vielen Tagen "
                                   "danach nachgeholt."},
+    "BACKUP_KEEP_DAYS": {"group": "schedule", "label": "Automatische Sicherungen aufbewahren (Tage)",
+                         "kind": "int", "min": 1, "max": 3650,
+                         "help": "Ältere Sicherungsdateien im Sicherungsverzeichnis werden nach jeder Sicherung gelöscht."},
 }
 
 

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Sebastian Neu
-"""Eigener Prozess (Container 'scheduler') für den monatlichen Mailversand und die Buchung fester Tätigkeiten.
+"""Eigener Prozess (Container 'scheduler') für den monatlichen Mailversand, die Buchung fester Tätigkeiten und
+die nächtliche Sicherung ins Dateisystem.
 
 Der Zeitplan (Cron-Ausdrücke) wird in den Einstellungen gepflegt; der Scheduler prüft jede Minute,
 ob er sich geändert hat, und übernimmt ihn ohne Neustart.
@@ -30,6 +31,16 @@ def fixed_job():
         book_fixed()
 
 
+def backup_job():
+    from .backup import write_backup
+    with app.app_context():
+        try:
+            path, size, removed = write_backup()
+            logging.info("Sicherung geschrieben: %s (%s Bytes, %s alte gelöscht)", path, size, removed)
+        except OSError as e:
+            logging.error("Sicherung fehlgeschlagen: %s", e)
+
+
 def cleanup_job():
     from .security import cleanup
     with app.app_context():
@@ -55,8 +66,15 @@ def apply_schedule(sched, current):
     except Exception:  # noqa: BLE001 – z.B. Datenbank kurz nicht erreichbar
         logging.exception("Zeitplan konnte nicht gelesen werden")
         return current
-    for key, func, name in (("mail", job, "Monatsversand"), ("fixed", fixed_job, "Buchung feste Tätigkeiten")):
+    from .settings import OFF
+    for key, func, name in (("mail", job, "Monatsversand"), ("fixed", fixed_job, "Buchung feste Tätigkeiten"),
+                            ("backup", backup_job, "Sicherung")):
         if current.get(key) == wanted[key]:
+            continue
+        if wanted[key] == OFF:
+            if sched.get_job(key):
+                sched.remove_job(key)
+            logging.info("Zeitplan %s: aus", name)
             continue
         try:
             trig = _trigger(wanted[key])

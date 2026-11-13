@@ -7,7 +7,7 @@ from datetime import date
 from flask import Response, current_app, flash, g, redirect, request, url_for
 
 from .admin import bp, login_required
-from .backup import export_data, import_data
+from .backup import export_data, import_data, read_backup_file, write_backup
 
 CONFIRM_WORD = "WIEDERHERSTELLEN"
 
@@ -35,9 +35,12 @@ def backup_import():
         flash("Bitte eine Sicherungsdatei (.json) auswählen.", "error")
         return redirect(back)
     try:
-        data = json.loads(upload.read().decode("utf-8-sig"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        flash("Die Datei ist keine gültige JSON-Datei.", "error")
+        data = read_backup_file(upload.read(), current_app.config["BACKUP_MAX_BYTES"])
+    except (UnicodeDecodeError, json.JSONDecodeError, OSError, EOFError):
+        flash("Die Datei ist keine gültige Sicherung (.json oder .json.gz).", "error")
+        return redirect(back)
+    except ValueError as e:
+        flash(str(e), "error")
         return redirect(back)
     user = g.admin.username
     try:
@@ -53,4 +56,21 @@ def backup_import():
     flash(f"Datensicherung eingespielt: {counts.get('family', 0)} Familien, {counts.get('work_entry', 0)} Einträge, "
           f"{counts.get('admin_user', 0)} Benutzer. Falls Sie abgemeldet werden: bitte mit den Zugangsdaten aus der "
           "Sicherung anmelden.", "ok")
+    return redirect(back)
+
+
+@bp.post("/sicherung/jetzt")
+@login_required
+def backup_now():
+    """Automatische Sicherung sofort auslösen (z.B. zum Prüfen des Sicherungsverzeichnisses)."""
+    back = url_for("admin.settings") + "#sicherung"
+    try:
+        path, size, removed = write_backup()
+    except OSError as e:
+        current_app.logger.error("Sicherung ins Dateisystem fehlgeschlagen: %s", e)
+        flash(f"Sicherung fehlgeschlagen: {e}", "error")
+        return redirect(back)
+    current_app.logger.info("Sicherung %s geschrieben von %s (%s Bytes)", path, g.admin.username, size)
+    flash(f"Sicherung geschrieben: {path} ({size / 1024:.0f} KB)" +
+          (f", {removed} alte Datei{'en' if removed != 1 else ''} gelöscht." if removed else "."), "ok")
     return redirect(back)

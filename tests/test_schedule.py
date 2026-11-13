@@ -18,7 +18,7 @@ def test_schedule_defaults_and_save(app, admin):
     assert any("Zeitplan gespeichert" in f for f in flashes(r))
     with app.app_context():
         from app.settings import schedule_config
-        assert schedule_config() == {"mail": "30 6 2 * *", "fixed": "0 1 1 * *"}
+        assert schedule_config() == {"mail": "30 6 2 * *", "fixed": "0 1 1 * *", "backup": "30 2 * * *"}
     assert "<code>30 6 2 * *</code>" in admin.get("/admin/mail").data.decode()
 
 
@@ -72,11 +72,15 @@ class FakeSched:
     def reschedule_job(self, jid, trigger):
         self.jobs[jid] = trigger
 
+    def remove_job(self, jid):
+        del self.jobs[jid]
+
 
 def test_scheduler_applies_changed_schedule(app, scheduler_mod):
     sched = FakeSched()
     cur = scheduler_mod.apply_schedule(sched, {})
-    assert cur == {"mail": "0 7 1 * *", "fixed": "5 0 * * *"} and set(sched.jobs) == {"mail", "fixed"}
+    assert cur == {"mail": "0 7 1 * *", "fixed": "5 0 * * *", "backup": "30 2 * * *"}
+    assert set(sched.jobs) == {"mail", "fixed", "backup"}
     first = sched.jobs["mail"]
     with app.app_context():
         from app.models import Setting
@@ -84,7 +88,7 @@ def test_scheduler_applies_changed_schedule(app, scheduler_mod):
         db.session.merge(Setting(key="SCHEDULE_FIXED_CRON", value="kaputt"))   # z.B. von Hand in der DB
         db.session.commit()
     cur = scheduler_mod.apply_schedule(sched, cur)
-    assert cur == {"mail": "15 8 3 * *", "fixed": "5 0 * * *"}                  # ungültiger bleibt beim alten
+    assert cur == {"mail": "15 8 3 * *", "fixed": "5 0 * * *", "backup": "30 2 * * *"}  # ungültiger bleibt beim alten
     assert sched.jobs["mail"] is not first
 
 

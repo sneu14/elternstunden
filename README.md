@@ -61,6 +61,24 @@ Unter **Einstellungen → Datensicherung** lassen sich **alle Daten** als JSON-D
 * Die Datei enthält personenbezogene Daten und Passwort-Hashes – sicher aufbewahren. Größe bis 50 MB (`BACKUP_MAX_BYTES`).
 * Für eine vollständige Sicherung des Servers (inkl. Geheimnissen) bleibt zusätzlich `docker compose exec db pg_dump …` sinnvoll.
 
+**Automatische Sicherung ins Dateisystem:** Der Scheduler schreibt jede Nacht (Standard 02:30, unter
+**Einstellungen → Zeitplan** änderbar, „aus“ schaltet sie ab) eine Sicherung im selben Format, gzip-komprimiert, nach
+`/backups` im Container: `elternstunden-sicherung-JJJJ-MM-TT_HHMMSS.json.gz`.
+
+* Ältere Dateien werden nach jeder Sicherung gelöscht (Standard: nach 14 Tagen, ebenfalls im Zeitplan einstellbar).
+  Andere Dateien im Verzeichnis bleiben unangetastet.
+* Die Dateien sind nur für den Container-Benutzer lesbar (Rechte 600) und erscheinen erst vollständig geschrieben unter
+  ihrem Namen.
+* Unter **Einstellungen → Datensicherung** stehen Zeitpunkt und Ergebnis der letzten Sicherung (auch Fehler) sowie die
+  neuesten Dateien; **„Jetzt sichern“** schreibt sofort eine Sicherung, z.B. um das Verzeichnis zu prüfen.
+* **Wiederherstellen:** Die `.json.gz`-Datei direkt unter „Sicherung einspielen“ hochladen (oder vorher entpacken).
+* **Wo liegen die Dateien?** Im Docker-Volume `backups`; den Pfad auf dem Host zeigt
+  `docker volume inspect elternstunden_backups` (Name = Projektordner + `_backups`). Zum Kopieren:
+  `docker compose cp scheduler:/backups ./sicherungen`.
+* **Eigenes Verzeichnis auf dem Host** (z.B. für ein bestehendes Server-Backup): in `docker-compose.override.yml`
+  für `web` und `scheduler` `- /pfad/auf/dem/host:/backups` eintragen. Das Verzeichnis muss dem Container-Benutzer
+  gehören: `sudo chown $(docker compose run --rm --no-deps --entrypoint id web -u) /pfad/auf/dem/host`.
+
 ### PDF-Ausgaben
 
 * **Aushang für alle Eltern** (Übersicht → „PDF-Aushang“): eine A4-Seite mit dem Stand der ganzen Kita – vor oder hinter dem Plan, Kennzahlen, Fortschritt zum Jahresziel, Verlauf und eine anonyme Verteilung der Familien nach Ampel. Optional mit eigenem Hinweistext (z. B. nächste Aktion) und – standardmäßig – mit den offenen Tätigkeiten als **Abreißzettel** im Querformat (sechs pro Seite): jede Tätigkeit ist ein senkrecht nach unten hängender Streifen mit QR-Code; an den gestrichelten Linien von unten (mit Schere) bis zur gepunkteten Linie einschneiden, dann kann man sich die Tätigkeit abreißen und mitnehmen. Die Kopfleiste mit der Anleitung bleibt am Aushang. Jeder Streifen trägt den Hinweis, den QR-Code noch am selben Tag zu scannen – nicht übernommene Aufgaben werden am nächsten Tag wieder ausgehängt. Der Aushang enthält **keine Angaben zu einzelnen Familien**.

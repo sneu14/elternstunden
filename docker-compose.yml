@@ -20,6 +20,8 @@ x-app: &app
     DOMAIN: ${DOMAIN:?Bitte DOMAIN in .env setzen, z.B. DOMAIN=stunden.meine-kita.de}
   volumes:
     - secrets:/secrets:ro
+    # Nächtliche Sicherungen (Einstellungen → Zeitplan). Auf dem Host: docker volume inspect <projekt>_backups
+    - backups:/backups
   # Härtung: schreibgeschütztes Dateisystem, keine Rechteausweitung, keine Linux-Capabilities
   read_only: true
   tmpfs:
@@ -117,5 +119,6 @@ services:
 volumes:
   pgdata:
   secrets:
+  backups:        # automatische Sicherungen (JSON, gzip)
   caddy_data:     # Zertifikate – bitte nicht löschen (Let's-Encrypt-Limits)
   caddy_config:
