@@ -200,6 +200,7 @@ def load_demo(ref=None):
     for title, desc, hours, groups, opt in task_specs:
         t = Task(title=title, description=desc, kita_id=k.id, estimated_hours=hours, created_by="admin",
                  tags=[tags[g] for g in groups])
+        db.session.add(t)
         if "due" in opt:
             t.due_date = ref + timedelta(days=opt["due"])
         if "visible" in opt:
@@ -214,7 +215,6 @@ def load_demo(ref=None):
             t.status, t.family_id, t.booked_at, t.done_at, t.work_entry = (Task.DONE, e.family_id, utcnow(),
                                                                            utcnow(), e)
             n_entries += 1
-        db.session.add(t)
 
     set_first_year(years[0].year)  # alle drei Kita-Jahre anzeigen (committet auch alles bisher Angelegte)
     db.session.commit()
