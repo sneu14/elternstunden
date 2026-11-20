@@ -58,8 +58,10 @@ Unter **Einstellungen → Datensicherung** lassen sich **alle Daten** als JSON-D
 
 * **Einspielen ersetzt den gesamten Datenbestand** – nach Eingabe von „WIEDERHERSTELLEN“. Es läuft in einer Transaktion: Schlägt etwas fehl (ungültige Datei, falsches Format, fehlerhafter Wert), bleibt alles unverändert. Danach gelten die Benutzer und Passwörter aus der Sicherung.
 * Export und Import lesen den Aufbau aus dem Datenmodell; Sicherungen älterer Programmversionen lassen sich einspielen (fehlende Spalten erhalten ihren Standardwert), Sicherungen neuerer Versionen werden abgelehnt.
-* Die Datei enthält personenbezogene Daten, Passwort-Hashes, die QR-Zugangscodes der Familien und das SMTP-Passwort –
-  sicher aufbewahren. Größe bis 50 MB (`BACKUP_MAX_BYTES`).
+* Die Datei enthält personenbezogene Daten, Passwort-Hashes und die QR-Zugangscodes der Familien – sicher aufbewahren.
+  Größe bis 50 MB (`BACKUP_MAX_BYTES`).
+* **Das SMTP-Passwort wird nicht gesichert.** Beim Einspielen bleibt das auf dem Server gespeicherte Passwort erhalten;
+  auf einem neuen Server muss es unter **E-Mail** neu eingetragen werden.
 * **Nur für die volle Administration:** Herunterladen und Einspielen verlangen zusätzlich das **eigene Passwort**
   (nach 5 Fehlversuchen 15 Minuten gesperrt). Benutzer der Rolle „Tätigkeiten“ – auch mit Gruppen – haben keinen
   Zugriff auf Sicherungen und Einstellungen.

@@ -18,9 +18,14 @@ from .models import db, utcnow
 FORMAT = "elternstunden-backup"
 VERSION = 1
 SKIP_TABLES = {"rate_event"}
+# Einstellungen, die nicht in die Sicherung gehören: das SMTP-Passwort steht im Klartext in der Datenbank.
+# Beim Einspielen bleibt der auf diesem Server gespeicherte Wert erhalten.
+SECRET_SETTINGS = {"CFG_SMTP_PASSWORD"}
 
 
 def _skip_row(table, row):
+    if table.name == "setting" and row.get("key") in SECRET_SETTINGS:
+        return True
     return table.name == "asset" and str(row.get("key", "")).startswith("import-")
 
 
@@ -126,6 +131,13 @@ def _prepare(data):
 def import_data(data):
     """Ersetzt alle Daten durch den Inhalt der Sicherung. Gibt die Anzahl der Zeilen je Tabelle zurück."""
     prepared, counts = _prepare(data)
+    setting = db.metadata.tables["setting"]
+    kept = {k: v for k, v in db.session.execute(select(setting.c.key, setting.c.value)
+                                                .where(setting.c.key.in_(SECRET_SETTINGS)))}
+    for t, rows in prepared:  # ältere Sicherungen enthalten das Passwort noch: nicht übernehmen
+        if t.name == "setting":
+            rows[:] = [r for r in rows if r["key"] not in SECRET_SETTINGS]
+            rows.extend({"key": k, "value": v} for k, v in kept.items())
     try:
         for t in reversed(db.metadata.sorted_tables):  # erst abhängige Tabellen leeren
             db.session.execute(t.delete())

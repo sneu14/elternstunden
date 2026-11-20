@@ -184,3 +184,21 @@ def test_logo_with_foreign_type_is_not_served(app):
         db.session.commit()
     r = app.test_client().get("/logo")
     assert r.status_code == 200 and "sandbox" in r.headers["Content-Security-Policy"]
+
+
+def test_smtp_password_not_in_backup_and_kept_on_restore(app, admin):
+    with app.app_context():
+        db.session.merge(Setting(key="CFG_SMTP_PASSWORD", value="geheim-smtp"))
+        db.session.merge(Setting(key="CFG_SMTP_USER", value="kita"))
+        db.session.commit()
+    d = export(admin)
+    keys = {r["key"] for r in d["tables"]["setting"]}
+    assert "CFG_SMTP_USER" in keys and "CFG_SMTP_PASSWORD" not in keys
+    assert "geheim-smtp" not in json.dumps(d)
+    # ältere Sicherung mit Passwort: wird nicht übernommen, das Passwort dieses Servers bleibt
+    d["tables"]["setting"].append({"key": "CFG_SMTP_PASSWORD", "value": "aus-der-sicherung"})
+    r = upload(admin, d)
+    assert any("Datensicherung eingespielt" in f for f in flashes(r))
+    with app.app_context():
+        assert db.session.get(Setting, "CFG_SMTP_PASSWORD").value == "geheim-smtp"
+        assert db.session.get(Setting, "CFG_SMTP_USER").value == "kita"
