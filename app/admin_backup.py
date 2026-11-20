@@ -8,16 +8,38 @@ from flask import Response, current_app, flash, g, redirect, request, url_for
 
 from .admin import bp, login_required
 from .backup import export_data, import_data, read_backup_file, write_backup
+from .security import client_ip, is_limited, minutes, record
 
 CONFIRM_WORD = "WIEDERHERSTELLEN"
+PW_FAILS = 5            # falsche Passwörter beim Sichern/Einspielen ...
+PW_WINDOW = 15 * 60     # ... je Benutzer in 15 Minuten
 
 
-@bp.get("/sicherung.json")
+def _password_ok():
+    """Download und Einspielen enthalten bzw. ersetzen alle Daten (inkl. Passwort-Hashes und Zugangscodes):
+    zusätzlich zum Login das eigene Passwort verlangen – schützt bei offener Sitzung am fremden Rechner,
+    gestohlenem Sitzungs-Cookie oder eingeschleustem Skript. Fehlversuche sind begrenzt."""
+    key = f"backup-pw:{g.admin.id}"
+    wait = is_limited(key, PW_FAILS, PW_WINDOW)
+    if wait:
+        flash(f"Zu viele falsche Passwörter – bitte in {minutes(wait)} erneut versuchen.", "error")
+        return False
+    if g.admin.check_password((request.form.get("password") or "")[:1024]):
+        return True
+    record(key)
+    current_app.logger.warning("Datensicherung: falsches Passwort von %s (IP %s)", g.admin.username, client_ip())
+    flash("Passwort falsch – zur Sicherheit wird für die Datensicherung Ihr eigenes Passwort benötigt.", "error")
+    return False
+
+
+@bp.post("/sicherung.json")
 @login_required
 def backup_export():
+    if not _password_ok():
+        return redirect(url_for("admin.settings") + "#sicherung")
     data = export_data()
     n = sum(len(rows) for rows in data["tables"].values())
-    current_app.logger.info("Datensicherung exportiert von %s (%s Zeilen)", g.admin.username, n)
+    current_app.logger.info("Datensicherung exportiert von %s (IP %s, %s Zeilen)", g.admin.username, client_ip(), n)
     return Response(json.dumps(data, ensure_ascii=False, indent=1), mimetype="application/json",
                     headers={"Content-Disposition": f"attachment; filename=elternstunden-sicherung-{date.today()}.json",
                              "Cache-Control": "no-store"})
@@ -29,6 +51,8 @@ def backup_import():
     back = url_for("admin.settings") + "#sicherung"
     if (request.form.get("confirm") or "").strip() != CONFIRM_WORD:
         flash(f"Zum Einspielen bitte „{CONFIRM_WORD}“ eintippen – alle vorhandenen Daten werden ersetzt.", "error")
+        return redirect(back)
+    if not _password_ok():
         return redirect(back)
     upload = request.files.get("file")
     if not upload or not upload.filename:
@@ -64,6 +88,12 @@ def backup_import():
 def backup_now():
     """Automatische Sicherung sofort auslösen (z.B. zum Prüfen des Sicherungsverzeichnisses)."""
     back = url_for("admin.settings") + "#sicherung"
+    key = f"backup-now:{g.admin.id}"
+    wait = is_limited(key, 10, 3600)          # Platte nicht per Dauerklick füllen
+    if wait:
+        flash(f"Bitte in {minutes(wait)} erneut versuchen (höchstens 10 Sicherungen pro Stunde).", "error")
+        return redirect(back)
+    record(key)
     try:
         path, size, removed = write_backup()
     except OSError as e:

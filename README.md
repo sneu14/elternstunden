@@ -58,7 +58,11 @@ Unter **Einstellungen → Datensicherung** lassen sich **alle Daten** als JSON-D
 
 * **Einspielen ersetzt den gesamten Datenbestand** – nach Eingabe von „WIEDERHERSTELLEN“. Es läuft in einer Transaktion: Schlägt etwas fehl (ungültige Datei, falsches Format, fehlerhafter Wert), bleibt alles unverändert. Danach gelten die Benutzer und Passwörter aus der Sicherung.
 * Export und Import lesen den Aufbau aus dem Datenmodell; Sicherungen älterer Programmversionen lassen sich einspielen (fehlende Spalten erhalten ihren Standardwert), Sicherungen neuerer Versionen werden abgelehnt.
-* Die Datei enthält personenbezogene Daten und Passwort-Hashes – sicher aufbewahren. Größe bis 50 MB (`BACKUP_MAX_BYTES`).
+* Die Datei enthält personenbezogene Daten, Passwort-Hashes, die QR-Zugangscodes der Familien und das SMTP-Passwort –
+  sicher aufbewahren. Größe bis 50 MB (`BACKUP_MAX_BYTES`).
+* **Nur für die volle Administration:** Herunterladen und Einspielen verlangen zusätzlich das **eigene Passwort**
+  (nach 5 Fehlversuchen 15 Minuten gesperrt). Benutzer der Rolle „Tätigkeiten“ – auch mit Gruppen – haben keinen
+  Zugriff auf Sicherungen und Einstellungen.
 * Für eine vollständige Sicherung des Servers (inkl. Geheimnissen) bleibt zusätzlich `docker compose exec db pg_dump …` sinnvoll.
 
 **Automatische Sicherung ins Dateisystem:** Der Scheduler schreibt jede Nacht (Standard 02:30, unter
@@ -77,7 +81,10 @@ Unter **Einstellungen → Datensicherung** lassen sich **alle Daten** als JSON-D
   `docker compose cp scheduler:/backups ./sicherungen`.
 * **Eigenes Verzeichnis auf dem Host** (z.B. für ein bestehendes Server-Backup): in `docker-compose.override.yml`
   für `web` und `scheduler` `- /pfad/auf/dem/host:/backups` eintragen. Das Verzeichnis muss dem Container-Benutzer
-  gehören: `sudo chown $(docker compose run --rm --no-deps --entrypoint id web -u) /pfad/auf/dem/host`.
+  gehören: `sudo chown $(docker compose run --rm --no-deps --entrypoint id web -u) /pfad/auf/dem/host` und
+  `sudo chmod 700 /pfad/auf/dem/host`. **Wichtig:** Die Benutzer-ID des Containers kann auf dem Host einem anderen
+  Konto gehören – das Verzeichnis deshalb unter einem Ordner anlegen, den nur root betreten darf (z.B. `/root/…`
+  oder ein Ordner mit `chmod 700`), damit kein anderes Konto auf dem Server die Sicherungen lesen kann.
 
 ### PDF-Ausgaben
 

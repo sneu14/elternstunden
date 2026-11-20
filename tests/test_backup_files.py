@@ -12,7 +12,7 @@ import pytest
 
 from app.backup import FILE_PREFIX, last_backup, list_backups, write_backup
 from app.models import Family, Setting, db
-from conftest import flashes
+from conftest import ADMIN_PW, flashes
 from test_schedule import FakeSched, scheduler_mod  # noqa: F401 – Fixture
 
 
@@ -75,7 +75,7 @@ def test_written_backup_can_be_restored(app, admin, bdir):
         path, _s, _r = write_backup()
         Family.query.filter_by(name="Schmidt").delete()
         db.session.commit()
-    r = admin.post("/admin/sicherung/import", data={"confirm": "WIEDERHERSTELLEN",
+    r = admin.post("/admin/sicherung/import", data={"confirm": "WIEDERHERSTELLEN", "password": ADMIN_PW,
                                                     "file": (io.BytesIO(open(path, "rb").read()), "s.json.gz")},
                    content_type="multipart/form-data", follow_redirects=True)
     assert any("Datensicherung eingespielt: 2 Familien" in f for f in flashes(r))
@@ -83,7 +83,7 @@ def test_written_backup_can_be_restored(app, admin, bdir):
 
 def test_gzip_bomb_rejected(app, admin):
     bomb = gzip.compress(b"{" + b" " * (app.config["BACKUP_MAX_BYTES"] + 10))
-    r = admin.post("/admin/sicherung/import", data={"confirm": "WIEDERHERSTELLEN", "file": (io.BytesIO(bomb), "b.json.gz")},
+    r = admin.post("/admin/sicherung/import", data={"confirm": "WIEDERHERSTELLEN", "password": ADMIN_PW, "file": (io.BytesIO(bomb), "b.json.gz")},
                    content_type="multipart/form-data", follow_redirects=True)
     assert any("zu groß" in f for f in flashes(r))
 
@@ -111,3 +111,10 @@ def test_scheduler_removes_backup_job_when_off(app, scheduler_mod):  # noqa: F81
         db.session.commit()
     cur = sm.apply_schedule(sched, cur)
     assert cur["backup"] == "aus" and "backup" not in sched.jobs
+
+
+def test_backup_now_is_rate_limited(app, admin, bdir):
+    for _ in range(10):
+        admin.post("/admin/sicherung/jetzt")
+    r = admin.post("/admin/sicherung/jetzt", follow_redirects=True)
+    assert any("höchstens 10 Sicherungen pro Stunde" in f for f in flashes(r))

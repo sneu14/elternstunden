@@ -5,9 +5,11 @@ import io
 import json
 from datetime import date
 
-from app.models import (Asset, Family, FixedAssignment, FixedTask, KitaYear, RateEvent, Setting, Tag, Task,
+import pytest
+
+from app.models import (AdminUser, Asset, Family, FixedAssignment, FixedTask, KitaYear, RateEvent, Setting, Tag, Task,
                         WorkEntry, db, utcnow)
-from conftest import flashes
+from conftest import ADMIN_PW, flashes
 
 
 def seed(app):
@@ -31,14 +33,15 @@ def seed(app):
 
 
 def export(admin):
-    r = admin.get("/admin/sicherung.json")
+    r = admin.post("/admin/sicherung.json", data={"password": ADMIN_PW})
     assert r.status_code == 200 and "attachment" in r.headers["Content-Disposition"]
     return json.loads(r.data)
 
 
 def upload(admin, data, confirm="WIEDERHERSTELLEN"):
     raw = data if isinstance(data, bytes) else json.dumps(data).encode()
-    return admin.post("/admin/sicherung/import", data={"confirm": confirm, "file": (io.BytesIO(raw), "s.json")},
+    return admin.post("/admin/sicherung/import", data={"confirm": confirm, "password": ADMIN_PW,
+                                                       "file": (io.BytesIO(raw), "s.json")},
                       content_type="multipart/form-data", follow_redirects=True)
 
 
@@ -126,8 +129,47 @@ def test_large_backup_above_general_upload_limit(app, admin):
 
 def test_backup_requires_full_admin(app):
     c = app.test_client()
-    assert c.get("/admin/sicherung.json").status_code in (302, 401, 403)
+    assert c.post("/admin/sicherung.json").status_code in (302, 401, 403)
     assert c.post("/admin/sicherung/import").status_code in (302, 400, 401, 403)
+    assert c.post("/admin/sicherung/jetzt").status_code in (302, 401, 403)
+
+
+@pytest.mark.parametrize("role, tags", [("tasks", False), ("tasks", True)])
+def test_backup_forbidden_for_restricted_roles(app, role, tags, tmp_path):
+    """Benutzer der Rolle "Tätigkeiten" (auch mit Gruppen) kommen an keine Sicherung – auch mit richtigem Passwort."""
+    app.config["BACKUP_DIR"] = str(tmp_path)
+    with app.app_context():
+        u = AdminUser(username="helfer")
+        u.set_password("helfer-passwort")
+        u.role = role
+        if tags:
+            u.tags = [Tag(name="Igel", color="#336699")]
+        db.session.add(u)
+        db.session.commit()
+    c = app.test_client()
+    c.environ_base["HTTP_X_FORWARDED_FOR"] = "10.6.6.6"
+    c.post("/admin/login", data={"username": "helfer", "password": "helfer-passwort"})
+    assert c.post("/admin/sicherung.json", data={"password": "helfer-passwort"}).status_code == 403
+    assert c.post("/admin/sicherung/jetzt").status_code == 403
+    assert c.post("/admin/sicherung/import", data={"confirm": "WIEDERHERSTELLEN", "password": "helfer-passwort"}
+                  ).status_code == 403
+    assert c.get("/admin/einstellungen").status_code == 403
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_backup_needs_own_password(app, admin):
+    assert admin.get("/admin/sicherung.json").status_code == 405           # kein Download per Link
+    r = admin.post("/admin/sicherung.json", data={"password": "falsch"}, follow_redirects=True)
+    assert r.mimetype == "text/html" and any("Passwort falsch" in f for f in flashes(r))
+    upload_pw = admin.post("/admin/sicherung/import", data={"confirm": "WIEDERHERSTELLEN", "password": "falsch",
+                                                                "file": (io.BytesIO(b"{}"), "s.json")},
+                               content_type="multipart/form-data", follow_redirects=True)
+    assert any("Passwort falsch" in f for f in flashes(upload_pw))
+    # nach 5 Fehlversuchen gesperrt – auch mit richtigem Passwort
+    for _ in range(4):
+        admin.post("/admin/sicherung.json", data={"password": "falsch"})
+    r = admin.post("/admin/sicherung.json", data={"password": ADMIN_PW}, follow_redirects=True)
+    assert r.mimetype == "text/html" and any("Zu viele falsche Passwörter" in f for f in flashes(r))
 
 
 def test_logo_with_foreign_type_is_not_served(app):
