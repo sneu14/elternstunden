@@ -51,6 +51,8 @@ Dauerhafte Aufgaben mit **festem Stundensatz pro Monat** (z. B. Hausmeisterdiens
 * **Gebucht wird nur**, solange die feste Tätigkeit aktiv ist (Pausieren möglich) und die Familie aktiv und im jeweiligen Monat Mitglied ist.
 * **Änderungen** (Stunden, Zuordnung entfernen, Tätigkeit löschen) wirken nur auf künftige Monate; gebuchte Einträge bleiben erhalten und lassen sich bei der Familie bearbeiten oder löschen. Ein gelöschter Monat wird nicht erneut gebucht.
 * Familienansicht, Eltern-App und Datenblatt zeigen die zugeordneten festen Tätigkeiten.
+* **Beim Erfassen von Stunden** (Admin → Stunden → + Stunden) erscheinen rechts neben dem Formular, sobald eine Familie
+  gewählt ist, ihre festen Tätigkeiten und die letzten 10 automatischen Buchungen – so lassen sich doppelte Einträge vermeiden.
 
 ### Datensicherung (JSON)
 
@@ -139,7 +141,7 @@ Unter **Admin → Einstellungen**:
 ### Betrag für fehlende Stunden
 * Unter **Kita** wird je **Kita-Jahr** ein Betrag pro fehlender Stunde festgelegt. Ist für ein Jahr nichts eingetragen, gilt der Betrag des letzten Vorjahres.
 * **Hochrechnung:** Übersicht, Info-Dashboard und Aushang schreiben die kumulierten Ist-Stunden im Diagramm bis zum Ende des Kita-Jahres fort (bisheriges Tempo = Ist ÷ vergangene Tage einschließlich heute). Eine Kachel in Übersicht und Aushang zeigt, wie viel Prozent des Jahressolls (abzgl. Übertrag) damit bis zum Jahresende erreicht würden. Die Hochrechnung erscheint ab dem 14. Tag des Kita-Jahres.
-* **Betrag nach bisherigem Stand** = (Soll bis heute − freigegebene Stunden) × Betrag. Er bezieht sich also nur auf die bereits vergangenen Tage des Kita-Jahres. Am Jahresende entspricht er dem endgültig fälligen Betrag. Wurde ein Rückstand als negativer Übertrag ins Folgejahr gebucht, zählen diese Stunden nicht mehr mit (siehe „Übertrag von Mehrstunden und Jahresabschluss“). Eltern sehen ihn in App und Monats-Mail im laufenden Kita-Jahr erst **ab der Hälfte des Kita-Jahres** (bei Beginn am 1.9. also ab dem 1.3.) und nur, wenn sie **mehr als 1 Stunde** hinter dem Soll liegen; nach Ende des Kita-Jahres wird der endgültige Betrag immer angezeigt.
+* **Betrag nach bisherigem Stand** = (Soll bis heute − freigegebene Stunden) × Betrag. Er bezieht sich also nur auf die bereits vergangenen Tage des Kita-Jahres. Am Jahresende entspricht er dem endgültig fälligen Betrag. Wurde ein Rückstand als negativer Übertrag ins Folgejahr gebucht, zählen diese Stunden nicht mehr mit (siehe „Übertrag von Mehrstunden und Jahresabschluss“). Ab wann Eltern ihn sehen (Status-Mail, Ausdruck „Stand drucken“, Eltern-App), legt **Einstellungen → Betrag für Eltern** fest: **„nicht anzeigen“** (Beträge ganz ausgeschaltet, auch nach Ende des Kita-Jahres) oder **ab einem Monat** des Kita-Jahres. Standard ist die **Hälfte des Kita-Jahres** (bei Beginn am 1.9. also ab dem 1.3.). Angezeigt wird er nur, wenn die Familie **mehr als 1 Stunde** hinter dem Soll liegt; nach Ende des Kita-Jahres wird der endgültige Betrag immer angezeigt, solange die Anzeige nicht ausgeschaltet ist. Im Admin sind die Beträge immer sichtbar.
 * Angezeigt wird der Betrag in der Eltern-App, in der Monats-Mail, in der Familienliste, in der Familienansicht, im Dashboard (Summe) und im CSV-Export. Ist das Kita-Jahr vorbei, heißt er „fälliger Betrag“.
 * Sind noch eingereichte Stunden offen, wird zusätzlich der Betrag nach deren Freigabe angezeigt.
 

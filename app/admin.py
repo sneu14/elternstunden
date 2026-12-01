@@ -991,6 +991,13 @@ def settings():
                     raise FormError("Die Grenzen müssen aufsteigend sein: grün ≤ gelb ≤ rot.")
                 save_thresholds(float(green), float(yellow), float(red))
                 flash("Farbgrenzen gespeichert.", "ok")
+            elif action == "amount":
+                from .settings import save_amount_from
+                try:
+                    save_amount_from(request.form.get("amount_from"))
+                except ValueError as e:
+                    raise FormError(str(e)) from None
+                flash("Anzeige der Beträge gespeichert.", "ok")
             elif action == "colors":
                 values = {k: (request.form.get("color_" + k) or "").strip() for k in COLORS}
                 bad = [COLORS[k][0] for k, v in values.items() if not HEX.match(v)]
@@ -1094,7 +1101,7 @@ def settings():
                            all_tags=Tag.query.order_by(Tag.name).all(), next_tag_color=_next_tag_color(),
                            board=dashboard_config(), schedule=schedule_config(), next_runs=next_runs,
                            slides=slide_list(), backups=list_backups(), last_backup=last_backup(),
-                           backup_keep=runtime("BACKUP_KEEP_DAYS"))
+                           backup_keep=runtime("BACKUP_KEEP_DAYS"), amount_choices=_amount_choices())
 
 
 # ---------------------------------------------------------------- Mail
@@ -1220,6 +1227,17 @@ def users():
         return redirect(url_for("admin.users"))
     return render_template("admin/users.html", users=AdminUser.query.order_by(AdminUser.username).all(),
                            roles=AdminUser.ROLES, all_tags=Tag.query.order_by(Tag.name).all())
+
+
+def _amount_choices():
+    """Auswahl "Betrag für Eltern": (Wert, Bezeichnung, ausgewählt?) – Standard ist die Hälfte des Kita-Jahres."""
+    from .settings import amount_from, amount_from_choices
+    k = the_kita()
+    mode = amount_from()
+    half = str(len(period_for(k).months) // 2) if k else "6"
+    current = "off" if mode == "off" else (half if mode is None else str(mode))
+    return [(v, label + (" (Standard: Hälfte des Kita-Jahres)" if v == half else ""), v == current)
+            for v, label in amount_from_choices(k.year_start_month if k else 9)]
 
 
 def _form_tags():

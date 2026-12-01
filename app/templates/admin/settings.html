@@ -282,6 +282,19 @@
       <a href="{{ url_for('admin.kitas') }}">Kita</a> fest.</p>
   </form>
 
+  <form method="post" class="card" id="amount" style="align-self:start">
+    {{ m.csrf() }}
+    <h2>Betrag für Eltern</h2>
+    <p class="small muted">Ab wann Eltern den Betrag für fehlende Stunden sehen – in der <b>Status-Mail</b>, im <b>Ausdruck</b>
+      („Stand drucken“) und in der <b>Eltern-App</b>. Angezeigt wird er erst bei mehr als 1 h Rückstand; nach Ende des Kita-Jahres
+      immer (endgültiger Betrag), außer die Anzeige ist ausgeschaltet. Im Admin sind die Beträge immer sichtbar.</p>
+    <label for="amount_from">Betrag anzeigen</label>
+    <select id="amount_from" name="amount_from">
+      {% for v, label, sel in amount_choices %}<option value="{{ v }}" {{ 'selected' if sel }}>{{ label }}</option>{% endfor %}
+    </select>
+    <p style="margin-bottom:0"><button name="action" value="amount">Speichern</button></p>
+  </form>
+
   <form method="post" class="card" id="privacy">
     {{ m.csrf() }}
     <h2>Datenschutzhinweise</h2>

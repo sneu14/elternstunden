@@ -127,3 +127,31 @@ def test_datasheet_lists_fixed_tasks(app, admin):
     pdf = admin.get("/admin/familien/1/daten.pdf").data
     text = " ".join(" ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(pdf)).pages).split())
     assert "6. Feste Tätigkeiten (1)" in text and "Hausmeister" in text and "September 2025" in text
+
+
+def test_entry_form_shows_fixed_tasks_and_auto_bookings(app, admin):
+    from datetime import date
+
+    from app.models import Family, FixedAssignment, FixedTask, WorkEntry, db
+    with app.app_context():
+        t = FixedTask(title="Hausmeisterdienst", hours_per_month=1.5, active=True)
+        db.session.add(t)
+        db.session.flush()
+        db.session.add(FixedAssignment(fixed_task_id=t.id, family_id=1, start_month=date.today().replace(day=1)))
+        for i in range(12):
+            db.session.add(WorkEntry(family_id=1, work_date=date(2026, 1, 1 + i), hours=1.5, source="auto",
+                                     description=f"Hausmeisterdienst <b>{i}</b>", status="approved"))
+        db.session.add(WorkEntry(family_id=1, work_date=date.today(), hours=3, source="admin", description="Garten",
+                                 status="approved"))
+        db.session.commit()
+    h = admin.get("/admin/eintraege/neu").data.decode()
+    assert 'id="family-fixed"' in h and "entry-form.js" in h and "/admin/familien/0/feste.json" in h
+    d = admin.get("/admin/familien/1/feste.json").get_json()
+    assert [f["title"] for f in d["fixed"]] == ["Hausmeisterdienst"] and d["fixed"][0]["hours"] == "1,5"
+    assert len(d["auto"]) == 10 and d["auto"][0]["date"] == "12.01.2026"        # neueste zuerst, nur automatische
+    assert all("Garten" not in a["text"] for a in d["auto"])
+    d = admin.get("/admin/familien/2/feste.json").get_json()
+    assert d["fixed"] == [] and d["auto"] == []
+    assert admin.get("/admin/familien/999/feste.json").status_code == 404
+    c = app.test_client()
+    assert c.get("/admin/familien/1/feste.json").status_code == 302              # nur angemeldet

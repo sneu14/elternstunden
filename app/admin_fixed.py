@@ -3,12 +3,12 @@
 """Verwaltung der festen Tätigkeiten (fester Stundensatz pro Monat, automatische Buchung)."""
 from datetime import date
 
-from flask import flash, redirect, render_template, request, url_for
+from flask import flash, jsonify, redirect, render_template, request, url_for
 
 from . import fmt_hours
 from .admin import bp, login_required
 from .fixed import book_fixed, first_of_month, month_label
-from .models import Family, FixedAssignment, FixedBooking, FixedTask, db
+from .models import Family, FixedAssignment, FixedBooking, FixedTask, WorkEntry, db
 from .utils import FormError, family_key, parse_hours
 
 
@@ -124,3 +124,19 @@ def fixed_task_unassign(fid, aid):
     db.session.commit()
     flash(f"Zuordnung von {name} entfernt. Bereits gebuchte Monate bleiben erhalten.", "ok")
     return redirect(url_for("admin.fixed_task", fid=fid))
+
+
+@bp.get("/familien/<int:fid>/feste.json")
+@login_required
+def family_fixed_json(fid):
+    """Für die Stundenerfassung: feste Tätigkeiten der Familie und die letzten 10 automatischen Buchungen."""
+    f = db.get_or_404(Family, fid)
+    fixed = [{"title": a.fixed_task.title, "hours": fmt_hours(a.fixed_task.hours_per_month),
+              "since": month_label(a.start_month), "active": a.fixed_task.active,
+              "url": url_for("admin.fixed_task", fid=a.fixed_task.id)}
+             for a in sorted(f.fixed_assignments, key=lambda a: a.fixed_task.title.lower())]
+    auto = (WorkEntry.query.filter_by(family_id=f.id, source="auto")
+            .order_by(WorkEntry.work_date.desc(), WorkEntry.id.desc()).limit(10).all())
+    return jsonify({"name": f.name, "fixed": fixed,
+                    "auto": [{"date": e.work_date.strftime("%d.%m.%Y"), "hours": fmt_hours(e.hours),
+                              "text": e.description} for e in auto]})

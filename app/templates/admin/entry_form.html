@@ -6,7 +6,8 @@
 {% if not e.id %}<p><a href="{{ safe_back(request.args.get('back'), url_for('admin.entries')) }}">← zurück</a></p>{% endif %}
 <div class="row" style="margin-bottom:.75rem"><h1 style="margin:0">{{ 'Eintrag bearbeiten' if e.id else 'Stunden erfassen' }}</h1>
   <span class="spacer"></span>{% if not e.id %}<a class="btn sec sm" href="{{ url_for('admin.csv_import') }}">Mehrere Einträge per CSV importieren</a>{% endif %}</div>
-<form method="post" class="card" style="max-width:640px">
+<div class="entry-layout">
+<form method="post" class="card">
   {{ m.csrf() }}
   <input type="hidden" name="back" value="{{ safe_back(request.args.get('back'), '') }}">
   {% if families is not none %}
@@ -36,6 +37,13 @@
     {% if not e.id %}<button class="sec" name="again" value="1">Speichern &amp; weiter erfassen</button>{% endif %}
   </p>
 </form>
+<aside class="card family-fixed" id="family-fixed" hidden aria-live="polite"
+       data-url="{{ url_for('admin.family_fixed_json', fid=0) }}" data-family="{{ e.family_id or '' }}">
+  <div data-body></div>
+  <p class="small" style="margin-bottom:0"><a href="{{ url_for('admin.fixed_tasks') }}">Feste Tätigkeiten verwalten</a></p>
+</aside>
+</div>
+<script src="{{ url_for('static', filename='entry-form.js') }}" defer></script>
 {% if e.id %}
 <form method="post" action="{{ url_for('admin.entry_delete', eid=e.id) }}" onsubmit="return confirm('Eintrag löschen?')">
   {{ m.csrf() }}<input type="hidden" name="back" value="{{ safe_back(request.args.get('back'), '') }}">

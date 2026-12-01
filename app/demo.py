@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from .calc import add_months, close_year, period_for, set_first_year
+from .fixed import month_label
 from .models import (FamilyYear, Family, FixedAssignment, FixedBooking, FixedTask, KitaYear, Tag, Task, WorkEntry,
                      db, the_kita, utcnow)
 
@@ -134,7 +135,7 @@ def load_demo(ref=None):
             m = start if yi == from_year else p.start.replace(day=1)
             while m < p.end:
                 db.session.add(WorkEntry(family_id=fams[fam].id, work_date=max(m, p.start), hours=hpm,
-                                         description=f"{title} (feste Tätigkeit, {m.strftime('%m/%Y')})",
+                                         description=f"{title} (feste Tätigkeit, {month_label(m)})",
                                          status=WorkEntry.APPROVED, source="auto", reviewed_by="automatisch",
                                          reviewed_at=utcnow()))
                 db.session.add(FixedBooking(fixed_task_id=t.id, family_id=fams[fam].id, month=m, hours=hpm))

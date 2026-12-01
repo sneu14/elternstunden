@@ -184,6 +184,41 @@ def save_mail_app_link(enabled):
     db.session.commit()
 
 
+# ---------------------------------------------------------------- Betrag für Eltern
+
+AMOUNT_FROM_KEY = "AMOUNT_FROM"
+MONTH_NAMES = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
+               "November", "Dezember"]
+
+
+def amount_from():
+    """Ab wann Eltern den Betrag sehen (Eltern-App, Status-Mail, Ausdruck):
+    "off" = nie, None = ab der Hälfte des Kita-Jahres (Standard), 0–11 = ab diesem Monat des Kita-Jahres."""
+    if "amount_from" not in g:
+        row = db.session.get(Setting, AMOUNT_FROM_KEY)
+        v = row.value if row else None
+        g.amount_from = "off" if v == "off" else (int(v) if v and v.isdigit() and int(v) < 12 else None)
+    return g.amount_from
+
+
+def save_amount_from(value):
+    value = (value or "").strip()
+    if value != "off" and not (value.isdigit() and int(value) < 12):
+        raise ValueError("Ungültige Auswahl.")
+    db.session.merge(Setting(key=AMOUNT_FROM_KEY, value=value))
+    db.session.commit()
+    g.pop("amount_from", None)
+
+
+def amount_from_choices(start_month):
+    """Auswahlliste: [(Wert, Bezeichnung)] – "nicht anzeigen" und die zwölf Monate ab Beginn des Kita-Jahres."""
+    out = [("off", "nicht anzeigen (Beträge ausgeschaltet)")]
+    for i in range(12):
+        name = MONTH_NAMES[(start_month - 1 + i) % 12]
+        out.append((str(i), f"von Beginn an ({name})" if i == 0 else f"ab {name}"))
+    return out
+
+
 # ---------------------------------------------------------------- Datenschutz
 
 # Schlüssel -> (Bezeichnung, Vorgabe, mehrzeilig?)

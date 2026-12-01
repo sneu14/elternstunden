@@ -267,13 +267,17 @@ class FamilyStatus:
 
     @property
     def show_amount(self):
-        """Betrag für Eltern anzeigen: im laufenden Jahr erst ab der Hälfte des Kita-Jahres und bei mehr als
-        AMOUNT_MIN_DEFICIT Stunden Rückstand, nach Ende des Kita-Jahres immer (endgültig fälliger Betrag)."""
-        if not self.rate:
+        """Betrag für Eltern anzeigen (Eltern-App, Status-Mail, Ausdruck). Einstellung "Betrag für Eltern":
+        aus = nie; sonst im laufenden Jahr erst ab dem eingestellten Monat (Standard: Hälfte des Kita-Jahres) und
+        bei mehr als AMOUNT_MIN_DEFICIT Stunden Rückstand, nach Ende des Kita-Jahres immer (endgültiger Betrag)."""
+        from .settings import amount_from
+        mode = amount_from()
+        if not self.rate or mode == "off":
             return False
         if self.period.is_over:
             return True
-        return self.period.past_half and self.deficit > AMOUNT_MIN_DEFICIT and self.amount_to_date > 0
+        started = self.period.past_half if mode is None else date.today() >= shift_months(self.period.start, mode)
+        return started and self.deficit > AMOUNT_MIN_DEFICIT and self.amount_to_date > 0
 
     @property
     def missing_to_date(self):

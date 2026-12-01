@@ -413,3 +413,11 @@ body.board { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   .ticker-text { animation: none; padding-left: 1rem; white-space: normal; }
 }
+
+/* Stunden erfassen: rechts feste Tätigkeiten und automatische Buchungen der gewählten Familie */
+.entry-layout { display: grid; grid-template-columns: minmax(0, 640px) minmax(260px, 1fr); gap: 1rem; align-items: start; margin-bottom: 1rem; }
+.entry-layout > .card { margin-bottom: 0; }
+.family-fixed[hidden] { display: none; }
+.family-fixed h2 { margin-top: 0; }
+.family-fixed .fixed-list { margin: 0 0 .5rem; padding-left: 1.1rem; }
+@media (max-width: 900px) { .entry-layout { grid-template-columns: minmax(0, 1fr); } }
