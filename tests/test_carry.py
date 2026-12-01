@@ -313,10 +313,11 @@ def test_deficit_carried_up_to_limit(app, admin):
         add_hours(1, y, 20)       # 4 h Rückstand -> komplett übertragen
         add_hours(2, y, 14)       # 10 h Rückstand -> 5 h übertragen, 5 h abgerechnet
         db.session.commit()
-    # vor dem Abschluss: Grenze ändert den Betrag nicht (nur fehlende Stunden des Jahres)
-    assert st(app, y, 1).amount_to_date == 40 and st(app, y, 2).amount_to_date == 100
+    # vor dem Abschluss: übertragbarer Rückstand (bis zur Grenze) wird schon vom Betrag abgezogen
+    assert st(app, y, 1).amount_to_date == 0 and st(app, y, 2).amount_to_date == 50
+    assert not st(app, y, 2).deficit_carry_booked
     set_limit(app, 8)
-    assert st(app, y, 2).amount_to_date == 100
+    assert st(app, y, 2).amount_to_date == 20
     set_limit(app, 5)
     assert (st(app, y, 1).carry_result, st(app, y, 2).carry_result) == (-4, -5)
     r = admin.post(f"/admin/kitas/1/jahre/{y}/abschluss", follow_redirects=True)
@@ -406,3 +407,27 @@ def test_no_deficit_carry_for_leaving_family(app, admin):
         db.session.get(Family, 1).exit_date = p.end + __import__("datetime").timedelta(days=30)
         db.session.commit()
     assert st(app, y, 1).carry_result == -4
+
+
+def test_running_year_amount_minus_carryable_deficit(app, admin):
+    """Laufendes Jahr: übertragbarer Rückstand wird überall abgezogen – nicht bei Familien, die ausscheiden."""
+    from conftest import FakeSMTP
+    y = cur_year(app)
+    set_limit(app, 5)
+    with app.app_context():
+        from app.models import KitaYear, Setting
+        db.session.add(KitaYear(kita_id=1, start_year=y, hourly_rate=10))
+        db.session.merge(Setting(key="AMOUNT_FROM", value="0"))                # Betrag für Eltern von Beginn an
+        for fid in (1, 2):
+            db.session.get(Family, fid).hours_override = 2000         # sicher mehr als 5 h Rückstand
+        p = period_for(db.session.get(Kita, 1), start_year=y)
+        db.session.get(Family, 2).exit_date = p.last_day              # scheidet zum Ende des Kita-Jahres aus
+        db.session.commit()
+    a, b = st(app, y, 1), st(app, y, 2)
+    assert a.missing_to_date > 5 and a.deficit_carry == 5 and not a.deficit_carry_booked
+    assert a.amount_to_date == round((a.missing_to_date - 5) * 10, 2)
+    assert b.deficit_carry == 0 and b.amount_to_date == round(b.missing_to_date * 10, 2)
+    admin.post("/admin/familien/1/mail")
+    text = FakeSMTP.sent[-1].get_body(("plain",)).get_content()
+    assert "ohne 5 h, die ins nächste Kita-Jahr übertragen werden können" in text
+    assert "übertragen werden kann" in admin.get("/admin/familien/1").data.decode()

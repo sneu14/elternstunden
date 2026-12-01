@@ -34,7 +34,7 @@
       {% if s.carry_out %}<tr><td style="border-top:1px solid #dde1e6">Übertrag ins nächste Kita-Jahr</td><td align="right" style="border-top:1px solid #dde1e6;color:{{ c.green }}"><b>{{ s.carry_out|hours(digits=1) }} h</b></td></tr>
       {% else %}<tr><td style="border-top:1px solid #dde1e6">Offen bis Jahressoll</td><td align="right" style="border-top:1px solid #dde1e6"><b>{{ s.remaining_year|hours(digits=1) }} h</b></td></tr>{% endif %}
       {% if s.show_amount and s.amount_to_date %}
-      <tr><td>Betrag nach bisherigem Stand<br><span style="font-size:12px;color:#6b7785">{{ s.billable_missing|hours(digits=1) }} fehlende h gegenüber dem Soll bis heute{% if s.deficit_carry %} (ohne {{ s.deficit_carry|hours(digits=1) }} h, die ins nächste Kita-Jahr übertragen wurden){% endif %} × {{ s.rate|euro }}; abgerechnet wird am {{ s.period.last_day|d }}</span></td>
+      <tr><td>Betrag nach bisherigem Stand<br><span style="font-size:12px;color:#6b7785">{{ s.billable_missing|hours(digits=1) }} fehlende h gegenüber dem Soll bis heute{% if s.deficit_carry %} (ohne {{ s.deficit_carry|hours(digits=1) }} h, die ins nächste Kita-Jahr {{ 'übertragen wurden' if s.deficit_carry_booked else 'übertragen werden können' }}){% endif %} × {{ s.rate|euro }}; abgerechnet wird am {{ s.period.last_day|d }}</span></td>
         <td align="right" style="white-space:nowrap"><b>{{ s.amount_to_date|euro }}</b></td></tr>
       {% endif %}
     </table>
