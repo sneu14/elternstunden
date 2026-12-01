@@ -420,4 +420,7 @@ body.board { margin: 0; }
 .family-fixed[hidden] { display: none; }
 .family-fixed h2 { margin-top: 0; }
 .family-fixed .fixed-list { margin: 0 0 .5rem; padding-left: 1.1rem; }
+.family-fixed table { table-layout: fixed; }
+.family-fixed td:nth-child(1) { width: 6.2rem; }
+.family-fixed td:nth-child(2) { width: 3.6rem; }
 @media (max-width: 900px) { .entry-layout { grid-template-columns: minmax(0, 1fr); } }

@@ -52,7 +52,8 @@ Dauerhafte Aufgaben mit **festem Stundensatz pro Monat** (z. B. Hausmeisterdiens
 * **Änderungen** (Stunden, Zuordnung entfernen, Tätigkeit löschen) wirken nur auf künftige Monate; gebuchte Einträge bleiben erhalten und lassen sich bei der Familie bearbeiten oder löschen. Ein gelöschter Monat wird nicht erneut gebucht.
 * Familienansicht, Eltern-App und Datenblatt zeigen die zugeordneten festen Tätigkeiten.
 * **Beim Erfassen von Stunden** (Admin → Stunden → + Stunden) erscheinen rechts neben dem Formular, sobald eine Familie
-  gewählt ist, ihre festen Tätigkeiten und die letzten 10 automatischen Buchungen – so lassen sich doppelte Einträge vermeiden.
+  gewählt ist, ihre festen Tätigkeiten, die letzten 5 automatischen Buchungen und die letzten 5 sonst eingetragenen
+  Stunden (mit Status, falls noch offen oder abgelehnt) – so lassen sich doppelte Einträge vermeiden.
 
 ### Datensicherung (JSON)
 

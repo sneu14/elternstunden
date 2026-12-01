@@ -148,10 +148,25 @@ def test_entry_form_shows_fixed_tasks_and_auto_bookings(app, admin):
     assert 'id="family-fixed"' in h and "entry-form.js" in h and "/admin/familien/0/feste.json" in h
     d = admin.get("/admin/familien/1/feste.json").get_json()
     assert [f["title"] for f in d["fixed"]] == ["Hausmeisterdienst"] and d["fixed"][0]["hours"] == "1,5"
-    assert len(d["auto"]) == 10 and d["auto"][0]["date"] == "12.01.2026"        # neueste zuerst, nur automatische
+    assert len(d["auto"]) == 5 and d["auto"][0]["date"] == "12.01.2026"         # neueste zuerst, nur automatische
     assert all("Garten" not in a["text"] for a in d["auto"])
+    assert [o["text"] for o in d["other"]] == ["Garten"] and d["other"][0]["status_label"] == "freigegeben"
     d = admin.get("/admin/familien/2/feste.json").get_json()
-    assert d["fixed"] == [] and d["auto"] == []
+    assert d["fixed"] == [] and d["auto"] == [] and d["other"] == []
     assert admin.get("/admin/familien/999/feste.json").status_code == 404
     c = app.test_client()
     assert c.get("/admin/familien/1/feste.json").status_code == 302              # nur angemeldet
+
+
+def test_entry_form_other_entries_limited_to_five(app, admin):
+    from datetime import date
+
+    from app.models import WorkEntry, db
+    with app.app_context():
+        for i in range(7):
+            db.session.add(WorkEntry(family_id=1, work_date=date(2026, 2, 1 + i), hours=1, source="family",
+                                     description=f"Eintrag {i}", status="pending" if i == 6 else "approved"))
+        db.session.commit()
+    d = admin.get("/admin/familien/1/feste.json").get_json()
+    assert [o["text"] for o in d["other"]] == [f"Eintrag {i}" for i in (6, 5, 4, 3, 2)]
+    assert d["other"][0]["status"] == "pending" and d["other"][0]["status_label"] == "offen"

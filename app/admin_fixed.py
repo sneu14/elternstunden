@@ -129,14 +129,18 @@ def fixed_task_unassign(fid, aid):
 @bp.get("/familien/<int:fid>/feste.json")
 @login_required
 def family_fixed_json(fid):
-    """Für die Stundenerfassung: feste Tätigkeiten der Familie und die letzten 10 automatischen Buchungen."""
+    """Für die Stundenerfassung: feste Tätigkeiten der Familie, die letzten 5 automatischen Buchungen und die letzten
+    5 anderweitig eingetragenen Stunden (Eltern-App, Kita, Import)."""
     f = db.get_or_404(Family, fid)
     fixed = [{"title": a.fixed_task.title, "hours": fmt_hours(a.fixed_task.hours_per_month),
               "since": month_label(a.start_month), "active": a.fixed_task.active,
               "url": url_for("admin.fixed_task", fid=a.fixed_task.id)}
              for a in sorted(f.fixed_assignments, key=lambda a: a.fixed_task.title.lower())]
-    auto = (WorkEntry.query.filter_by(family_id=f.id, source="auto")
-            .order_by(WorkEntry.work_date.desc(), WorkEntry.id.desc()).limit(10).all())
-    return jsonify({"name": f.name, "fixed": fixed,
-                    "auto": [{"date": e.work_date.strftime("%d.%m.%Y"), "hours": fmt_hours(e.hours),
-                              "text": e.description} for e in auto]})
+    recent = WorkEntry.query.filter_by(family_id=f.id).order_by(WorkEntry.work_date.desc(), WorkEntry.id.desc())
+    auto = recent.filter(WorkEntry.source == "auto").limit(5).all()
+    other = recent.filter(WorkEntry.source != "auto").limit(5).all()
+
+    def row(e):
+        return {"date": e.work_date.strftime("%d.%m.%Y"), "hours": fmt_hours(e.hours), "text": e.description,
+                "status": e.status, "status_label": e.status_label}
+    return jsonify({"name": f.name, "fixed": fixed, "auto": [row(e) for e in auto], "other": [row(e) for e in other]})

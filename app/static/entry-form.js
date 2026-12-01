@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Sebastian Neu
 //
-// Stunden erfassen: Sobald eine Familie gewählt ist, zeigt die Seitenleiste ihre festen Tätigkeiten und die
-// letzten automatischen Buchungen (geladen von /admin/familien/<id>/feste.json). Texte nur per textContent.
+// Stunden erfassen: Sobald eine Familie gewählt ist, zeigt die Seitenleiste ihre festen Tätigkeiten, die letzten
+// 5 automatischen Buchungen und die letzten 5 sonst eingetragenen Stunden (geladen von
+// /admin/familien/<id>/feste.json). Texte nur per textContent.
 (function () {
   "use strict";
 
@@ -11,6 +12,20 @@
     if (cls) n.className = cls;
     if (text !== undefined) n.textContent = text;
     return n;
+  }
+
+  function entries(body, title, rows, empty) {
+    body.append(el("h3", null, title));
+    if (!rows.length) { body.append(el("p", "small muted", empty)); return; }
+    const table = el("table", "small no-stack");
+    rows.forEach(e => {
+      const tr = el("tr");
+      const text = el("td", null, e.text);
+      if (e.status !== "approved") text.append(" ", el("span", `pill ${e.status}`, e.status_label));
+      tr.append(el("td", "nowrap", e.date), el("td", "num", `${e.hours} h`), text);
+      table.append(tr);
+    });
+    body.append(table);
   }
 
   function render(panel, d) {
@@ -31,18 +46,8 @@
     } else {
       body.append(el("p", "small muted", "Dieser Familie ist keine feste Tätigkeit zugeordnet."));
     }
-    body.append(el("h3", null, "Zuletzt automatisch gebucht"));
-    if (d.auto.length) {
-      const table = el("table", "small no-stack");
-      d.auto.forEach(e => {
-        const tr = el("tr");
-        tr.append(el("td", "nowrap", e.date), el("td", "num", `${e.hours} h`), el("td", null, e.text));
-        table.append(tr);
-      });
-      body.append(table);
-    } else {
-      body.append(el("p", "small muted", "Noch keine automatischen Buchungen."));
-    }
+    entries(body, "Zuletzt automatisch gebucht", d.auto, "Noch keine automatischen Buchungen.");
+    entries(body, "Zuletzt eingetragen", d.other, "Noch keine weiteren Einträge.");
     panel.hidden = false;
   }
 
