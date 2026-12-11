@@ -10,8 +10,11 @@
 # Alle Geheimnisse werden beim ersten Start automatisch erzeugt (Volume "secrets").
 
 x-app: &app
+  # Fertiges Image von GitHub (wird bei jedem Push auf main automatisch gebaut). Update:
+  #   docker compose pull && docker compose up -d
+  # Selbst bauen statt herunterladen: docker compose build (nutzt den Quellcode in diesem Ordner)
+  image: ${ELTERNSTUNDEN_IMAGE:-ghcr.io/sneu14/elternstunden:latest}
   build: .
-  image: elternstunden:latest
   restart: unless-stopped
   env_file:
     - path: .env

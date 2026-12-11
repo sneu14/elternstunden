@@ -177,9 +177,13 @@ Mehrere Installationen auf **einem** Server: jede in einem eigenen Verzeichnis (
 git clone https://github.com/sneu14/elternstunden.git
 cd elternstunden
 echo "DOMAIN=stunden.meine-kita.de" > .env
-docker compose up -d --build
+docker compose pull               # fertiges Image von ghcr.io/sneu14/elternstunden laden
+docker compose up -d
 docker compose logs init          # zeigt Benutzername und Passwort des ersten Admins
 ```
+
+Das Repository liefert nur die Compose-Dateien und das Caddyfile; die Anwendung selbst kommt als fertiges
+**Docker-Image** aus der GitHub Container Registry. Wer lieber selbst baut: `docker compose up -d --build`.
 
 Danach ist die App unter `https://stunden.meine-kita.de/admin` erreichbar. Mehr ist nicht nötig:
 
@@ -197,9 +201,27 @@ docker compose run --rm init cat /secrets/admin_password
 **Update:**
 
 ```bash
-git pull
-docker compose up -d --build
+git pull                          # nur nötig, wenn sich Compose-Datei oder Caddyfile geändert haben
+docker compose pull
+docker compose up -d
 ```
+
+Selbst gebaut statt heruntergeladen: `git pull && docker compose up -d --build`.
+
+### Automatisch gebautes Docker-Image
+
+Bei jedem Push auf `main` baut GitHub Actions (`.github/workflows/docker.yml`) das Image und lädt es nach
+`ghcr.io/sneu14/elternstunden` hoch – aber nur, wenn vorher alle Tests bestanden sind. Tags:
+
+* `latest` – Stand von `main`
+* `sha-<commit>` – jeder einzelne Stand von `main` (z.B. zum Zurückgehen auf eine frühere Version)
+* `1.2.0` und `1.2` – bei einem Versions-Tag wie `v1.2.0` (`git tag v1.2.0 && git push origin v1.2.0`)
+
+Eine bestimmte Version verwenden: in der `.env` z.B. `ELTERNSTUNDEN_IMAGE=ghcr.io/sneu14/elternstunden:1.2.0`.
+
+Das Paket ist nach dem ersten Bau zunächst **privat**. Entweder auf GitHub unter *Packages → elternstunden → Package
+settings → Change visibility* auf **Public** stellen, oder auf dem Server einmalig anmelden:
+`docker login ghcr.io -u <github-name>` mit einem Personal Access Token, das `read:packages` darf.
 
 ### Bereits vorhandener Reverse-Proxy
 
