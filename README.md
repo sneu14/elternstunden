@@ -174,7 +174,7 @@ Mehrere Installationen auf **einem** Server: jede in einem eigenen Verzeichnis (
 **Voraussetzungen:** ein Server mit Docker (Compose ≥ 2.24), ein DNS-Eintrag (A/AAAA) der gewünschten Domain auf diesen Server und freie Ports 80 und 443.
 
 ```bash
-git clone https://codeberg.org/sneu/elternstunden.git
+git clone https://github.com/sneu14/elternstunden.git
 cd elternstunden
 echo "DOMAIN=stunden.meine-kita.de" > .env
 docker compose up -d --build
