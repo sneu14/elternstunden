@@ -139,6 +139,7 @@ def create_app(config=Config):
     from . import admin_backup  # noqa: F401 – Datensicherung (JSON)
     from . import admin_slides  # noqa: F401 – Fotos für die Diashow
     from . import admin_entries  # noqa: F401 – Übersicht aller Stunden mit Export
+    from . import admin_passkeys  # noqa: F401 – Passkeys (WebAuthn) für die Admin-Anmeldung
     from .family import bp as family_bp
     app.register_blueprint(admin_bp)
     app.register_blueprint(family_bp)

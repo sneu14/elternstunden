@@ -13,4 +13,36 @@
     <p><button>Ändern</button></p>
   </form>
 </div>
+
+<div class="card" id="passkeys" style="max-width:480px">
+  <h2>Passkeys</h2>
+  <p class="small muted">Mit einem Passkey melden Sie sich ohne Passwort an – per Fingerabdruck, Gesichtserkennung, Geräte-PIN
+    oder Sicherheitsschlüssel. Der Passkey bleibt auf Ihrem Gerät bzw. in Ihrem Passwortmanager; hier wird nur ein
+    öffentlicher Schlüssel gespeichert. Das Passwort bleibt zusätzlich gültig.</p>
+  {% if passkeys %}
+  <table class="small no-stack">
+    {% for pk in passkeys %}
+    <tr><td><b>{{ pk.name }}</b><div class="muted">eingerichtet {{ pk.created_at|dt('%d.%m.%Y') }}{% if pk.last_used_at %} ·
+        zuletzt verwendet {{ pk.last_used_at|dt }}{% endif %}</div></td>
+      <td class="right"><form method="post" action="{{ url_for('admin.passkey_delete', pid=pk.id) }}" class="inline"
+            onsubmit="return confirm({{ ('Passkey „' ~ pk.name ~ '“ entfernen?')|tojson|forceescape }})">{{ m.csrf() }}
+          <button class="danger sm">Entfernen</button></form></td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="small">Noch kein Passkey eingerichtet.</p>{% endif %}
+  <form id="passkey-add" method="post" action="{{ url_for('admin.passkey_register_options') }}"
+        data-verify="{{ url_for('admin.passkey_register') }}" data-passkey-supported hidden>
+    {{ m.csrf() }}
+    <h3>Passkey hinzufügen</h3>
+    <label for="pk-name">Bezeichnung</label>
+    <input id="pk-name" type="text" name="name" maxlength="80" placeholder="z.B. Handy, Laptop, YubiKey" required>
+    <label for="pk-pw">Ihr Passwort (zur Bestätigung)</label>
+    <input id="pk-pw" type="password" name="password" autocomplete="current-password" required>
+    <p style="margin-bottom:0"><button>Passkey einrichten</button></p>
+    <p class="small" id="passkey-add-msg" role="alert" style="color:var(--red)" hidden></p>
+  </form>
+  <p class="small" data-passkey-unsupported hidden>Dieser Browser unterstützt keine Passkeys.</p>
+  <p class="small muted" style="margin-bottom:0">Passkeys funktionieren nur unter der Adresse {{ config.PUBLIC_BASE_URL }}.</p>
+</div>
+<script src="{{ url_for('static', filename='passkeys.js') }}" defer></script>
 {% endblock %}

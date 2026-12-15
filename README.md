@@ -158,6 +158,17 @@ Die Grenzen werden im Admin unter **Einstellungen** festgelegt.
 
 Der Bereich zwischen der Grenze für grün und der für gelb wird als eigene Stufe „grau / leicht im Rückstand“ angezeigt. Wer das nicht möchte, setzt beide Grenzen auf denselben Wert.
 
+### Passkeys für die Admin-Anmeldung
+
+* Unter **Mein Konto** (für Administratoren auch über **Benutzer → Eigene Passkeys verwalten**) richtet jeder Benutzer
+  beliebig viele Passkeys ein – z.B. Handy, Laptop, Sicherheitsschlüssel oder Passwortmanager. Zur Bestätigung ist das
+  eigene Passwort nötig.
+* Auf der Anmeldeseite meldet **„Mit Passkey anmelden“** ohne Benutzernamen und Passwort an. Rolle und Rechte bleiben
+  dieselben wie beim Passwort-Login; das Passwort bleibt zusätzlich gültig.
+* Passkeys gelten nur für die Adresse aus `DOMAIN`. Ändert sich die Domain, müssen sie neu eingerichtet werden.
+* Geht ein Gerät verloren: den Passkey unter Mein Konto entfernen, oder als Administrator unter **Benutzer →
+  Passkeys entfernen** alle Passkeys eines Benutzers löschen.
+
 ## Eine Kita pro Installation
 
 Jede Installation verwaltet **genau eine Kita**. Sie wird beim ersten Start automatisch angelegt (Name später unter **Admin → Kita** änderbar). Für mehrere Kitas wird jeweils eine eigene Installation aufgesetzt – mit eigener Domain, eigener Datenbank und eigenen Zugängen. Die Daten der Kitas sind damit vollständig getrennt.
@@ -331,6 +342,7 @@ Alles andere wird im Admin eingestellt: **Einstellungen → E-Mail → Versand (
 | Bereich | Schutz |
 |---|---|
 | Admin-Login | Sperre nach 10 Fehlversuchen pro IP (15 min) und 20 pro Benutzername (1 h), zählt über alle Worker hinweg (PostgreSQL). Gleiche Laufzeit bei unbekanntem Benutzer (keine Ermittlung von Benutzernamen). |
+| Passkeys | Anmeldung ohne Passwort per WebAuthn (Fingerabdruck, Gesicht, Geräte-PIN, Sicherheitsschlüssel). Gebunden an die Domain aus `DOMAIN` (schützt vor Phishing), Benutzerverifikation Pflicht, gespeichert wird nur der öffentliche Schlüssel. Einrichten nur mit dem eigenen Passwort; fehlgeschlagene Passkey-Anmeldungen zählen zur Sperre pro IP. |
 | Admin-Session | `__Host-`-Cookie (Secure, HttpOnly, SameSite=Lax), 12 h gültig. An das Passwort gebunden: Nach Passwortänderung oder Löschen eines Admins sind alle anderen Sessions ungültig. |
 | QR-Login | 256-Bit-Token. Nach 20 ungültigen Tokens pro IP und Stunde wird gesperrt. Ungültige Cookies (z. B. nach „QR-Code neu setzen“) werden gelöscht und als Fehlversuch gezählt. Tokens werden im Zugriffslog geschwärzt. |
 | Eltern-App | max. 20 Einreichungen pro Stunde, max. 50 offene Einträge, max. 24 h pro Tag, max. 12 h pro Eintrag |
@@ -361,6 +373,6 @@ Den vollständigen Text der GPL Version 2 enthält die Datei [`LICENSE`](LICENSE
 
 Verwendete Komponenten und ihre Lizenzen:
 
-* **Permissiv (MIT, BSD, PSF):** Flask, Werkzeug, Jinja2, MarkupSafe, click, itsdangerous, blinker (BSD-3-Clause/MIT), Flask-WTF, WTForms (BSD-3-Clause), Flask-SQLAlchemy (BSD-3-Clause), SQLAlchemy (MIT), qrcode (BSD), Pillow (MIT-CMU), reportlab (BSD), charset-normalizer (MIT), APScheduler, tzlocal, gunicorn (MIT), typing_extensions (PSF-2.0), packaging (BSD-2-Clause oder Apache-2.0), Chart.js (MIT, wird beim Build heruntergeladen und lokal ausgeliefert).
-* **psycopg2-binary** (LGPL-3.0-or-later mit Ausnahmen; das Wheel enthält u. a. OpenSSL 3 unter Apache-2.0) und **tzdata** (Apache-2.0): mit der GPL Version 3 vereinbar – deshalb steht das Projekt unter „GPLv2 oder später“.
+* **Permissiv (MIT, BSD, PSF):** Flask, Werkzeug, Jinja2, MarkupSafe, click, itsdangerous, blinker (BSD-3-Clause/MIT), Flask-WTF, WTForms (BSD-3-Clause), Flask-SQLAlchemy (BSD-3-Clause), SQLAlchemy (MIT), qrcode (BSD), Pillow (MIT-CMU), reportlab (BSD), charset-normalizer (MIT), APScheduler, tzlocal, gunicorn (MIT), typing_extensions (PSF-2.0), packaging (BSD-2-Clause oder Apache-2.0), Chart.js (MIT, wird beim Build heruntergeladen und lokal ausgeliefert), webauthn (BSD-3-Clause), cbor2 (MIT), cryptography (Apache-2.0 oder BSD-3-Clause), pyasn1, pyasn1-modules (BSD), cffi (MIT-0), pycparser (BSD-3-Clause).
+* **psycopg2-binary** (LGPL-3.0-or-later mit Ausnahmen; das Wheel enthält u. a. OpenSSL 3 unter Apache-2.0) , **tzdata** und **pyOpenSSL** (Apache-2.0): mit der GPL Version 3 vereinbar – deshalb steht das Projekt unter „GPLv2 oder später“.
 * **PostgreSQL** (PostgreSQL License) und **Caddy** (Apache-2.0) laufen als eigene Programme in eigenen Containern und sind nicht Teil des Programms.

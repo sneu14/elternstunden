@@ -31,6 +31,8 @@ class AdminUser(db.Model):
         return check_password_hash(self.password_hash, pw)
 
     role_row = db.relationship("UserRole", uselist=False, cascade="all, delete-orphan", back_populates="user")
+    passkeys = db.relationship("AdminPasskey", cascade="all, delete-orphan", back_populates="user",
+                               order_by="AdminPasskey.created_at")
 
     ROLES = {"admin": "Administration (alles)", "tasks": "Tätigkeiten (+ Stunden zugeordneter Gruppen)"}
 
@@ -63,6 +65,22 @@ class AdminUser(db.Model):
     def can_review(self):
         """Darf Stunden sehen und freigeben – volle Administration oder mindestens eine zugeordnete Gruppe."""
         return self.is_full_admin or bool(self.tags)
+
+
+class AdminPasskey(db.Model):
+    """Passkey (WebAuthn-Zugangsschlüssel) eines Admin-Benutzers. Gespeichert wird nur der öffentliche Schlüssel."""
+    __tablename__ = "admin_passkey"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("admin_user.id", ondelete="CASCADE"), nullable=False, index=True)
+    credential_id = db.Column(db.LargeBinary, unique=True, nullable=False)
+    public_key = db.Column(db.LargeBinary, nullable=False)
+    sign_count = db.Column(db.Integer, nullable=False, default=0)
+    transports = db.Column(db.String(200))
+    name = db.Column(db.String(80), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=utcnow)
+    last_used_at = db.Column(db.DateTime(timezone=True))
+
+    user = db.relationship("AdminUser", back_populates="passkeys")
 
 
 class UserRole(db.Model):

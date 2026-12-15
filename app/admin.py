@@ -123,6 +123,17 @@ def inject():
     return ctx
 
 
+def login_target(u, nxt):
+    """Ziel nach der Anmeldung: ?next= (nur sichere /admin-Pfade, bei eingeschränkter Rolle nur erlaubte)."""
+    nxt = safe_admin_path(nxt)
+    if not u.is_full_admin:  # eingeschränkte Rolle: Tätigkeiten, eigenes Konto, ggf. Stunden der Gruppen
+        allowed = ("/admin/taetigkeiten", "/admin/konto") + (("/admin/freigaben", "/admin/stunden")
+                                                            if u.can_review else ())
+        nxt = nxt if nxt and nxt.startswith(allowed) else None
+        return nxt or url_for("admin.tasks")
+    return nxt or url_for("admin.dashboard")
+
+
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
@@ -146,13 +157,7 @@ def login():
             clear(user_key)
             _start_session(u)
             current_app.logger.info("Admin-Login: %s (IP %s)", u.username, client_ip())
-            nxt = safe_admin_path(request.args.get("next"))
-            if not u.is_full_admin:  # eingeschränkte Rolle: Tätigkeiten, eigenes Konto, ggf. Stunden der Gruppen
-                allowed = ("/admin/taetigkeiten", "/admin/konto") + (("/admin/freigaben", "/admin/stunden")
-                                                                    if u.can_review else ())
-                nxt = nxt if nxt and nxt.startswith(allowed) else None
-                return redirect(nxt or url_for("admin.tasks"))
-            return redirect(nxt or url_for("admin.dashboard"))
+            return redirect(login_target(u, request.args.get("next")))
         record(ip_key, commit=False)
         record(user_key)
         current_app.logger.warning("Admin-Login fehlgeschlagen: Benutzer %r, IP %s", username, client_ip())
@@ -1209,6 +1214,14 @@ def users():
                 u.role = role
                 db.session.commit()
                 flash(f"Rolle von {u.username}: {AdminUser.ROLES[role]}.", "ok")
+        elif action == "passkeys_clear":
+            u = db.session.get(AdminUser, request.form.get("id", type=int))
+            if u and u.passkeys:
+                n = len(u.passkeys)
+                u.passkeys.clear()
+                db.session.commit()
+                current_app.logger.info("Passkeys von %s entfernt durch %s", u.username, g.admin.username)
+                flash(f"{n} Passkey{'s' if n != 1 else ''} von {u.username} entfernt.", "ok")
         elif action == "tags":
             u = db.session.get(AdminUser, request.form.get("id", type=int))
             if u and not u.is_full_admin:
@@ -1271,4 +1284,4 @@ def account():
             _start_session(g.admin)
             flash("Passwort geändert. Andere angemeldete Geräte wurden abgemeldet.", "ok")
         return redirect(url_for("admin.account"))
-    return render_template("admin/account.html")
+    return render_template("admin/account.html", passkeys=g.admin.passkeys)

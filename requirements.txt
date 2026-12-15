@@ -12,3 +12,5 @@ reportlab==4.*
 pillow
 # Zeitzonendaten für zoneinfo (im schlanken Docker-Image nicht garantiert vorhanden)
 tzdata
+# Passkeys (WebAuthn) für die Admin-Anmeldung
+webauthn==2.*

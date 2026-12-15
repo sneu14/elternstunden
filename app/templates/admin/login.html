@@ -13,5 +13,13 @@
     <input id="p" type="password" name="password" autocomplete="current-password" required>
     <p><button class="block">Anmelden</button></p>
   </form>
+  <div data-passkey-supported hidden>
+    <p class="small muted" style="text-align:center;margin:.25rem 0">oder</p>
+    <button type="button" class="sec block" id="passkey-login"
+            data-options="{{ url_for('admin.passkey_login_options') }}" data-verify="{{ url_for('admin.passkey_login') }}"
+            data-next="{{ request.args.get('next', '') }}">🔑 Mit Passkey anmelden</button>
+    <p class="small" id="passkey-login-msg" role="alert" style="color:var(--red)" hidden></p>
+  </div>
 </div>
+<script src="{{ url_for('static', filename='passkeys.js') }}" defer></script>
 {% endblock %}

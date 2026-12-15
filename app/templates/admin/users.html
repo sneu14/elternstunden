@@ -9,7 +9,8 @@
     <table>
       <tr><th>Benutzer</th><th>Rolle</th><th></th></tr>
       {% for u in users %}
-      <tr><td><b>{{ u.username }}</b>{% if u.id == g.admin.id %} <span class="muted">(du)</span>{% endif %}</td>
+      <tr><td><b>{{ u.username }}</b>{% if u.id == g.admin.id %} <span class="muted">(du)</span>{% endif %}
+        {% if u.passkeys %}<div class="small muted">🔑 {{ u.passkeys|length }} Passkey{{ 's' if u.passkeys|length != 1 }}</div>{% endif %}</td>
         <td>{% if u.id != g.admin.id %}
           <form class="inline" method="post">{{ m.csrf() }}<input type="hidden" name="id" value="{{ u.id }}">
             <input type="hidden" name="action" value="role">
@@ -41,6 +42,8 @@
               <button class="sm" name="action" value="set_password">Passwort setzen</button>
             </form>
           </details>
+          {% if u.passkeys %}<form class="inline" method="post" onsubmit="return confirm({{ ('Alle Passkeys von ' ~ u.username ~ ' entfernen? Die Anmeldung per Passwort bleibt möglich.')|tojson|forceescape }})">{{ m.csrf() }}
+            <input type="hidden" name="id" value="{{ u.id }}"><button class="sec sm" name="action" value="passkeys_clear" title="z.B. bei verlorenem Gerät">Passkeys entfernen</button></form>{% endif %}
           <form class="inline" method="post" onsubmit="return confirm({{ ('Benutzer ' ~ u.username ~ ' löschen?')|tojson|forceescape }})">{{ m.csrf() }}
             <input type="hidden" name="id" value="{{ u.id }}"><button class="danger sm" name="action" value="delete">Löschen</button></form>
         {% endif %}</td></tr>
@@ -63,6 +66,7 @@
     </form>
   </div>
   <div class="card">
+    <p class="small"><a href="{{ url_for('admin.account') }}#passkeys">🔑 Eigene Passkeys verwalten</a></p>
     <h2>Eigenes Passwort ändern</h2>
     <form method="post">{{ m.csrf() }}
       <label>Aktuelles Passwort</label><input type="password" name="old_password" autocomplete="current-password" required>
