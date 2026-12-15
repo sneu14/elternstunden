@@ -263,6 +263,7 @@ Stehen `SECRET_KEY`, `POSTGRES_PASSWORD` und `ADMIN_PASSWORD` bereits in `.env`,
 1. Unter `https://…/admin` mit den Zugangsdaten aus `docker compose logs init` anmelden und unter **Admins** ein eigenes Passwort setzen.
 2. Unter **Kita** das Kontingent, den Start des Kita-Jahres und den Betrag pro fehlender Stunde einstellen. Unter **Einstellungen** bei Bedarf die Farbgrenzen anpassen.
 3. Familien anlegen, danach **Familien → QR-Codes drucken**.
+   Für die Eltern gibt es eine bebilderte [Anleitung](docs/eltern/anleitung.md) – auch als [PDF zum Ausdrucken oder Verschicken](docs/eltern/anleitung-eltern.pdf). Sie erklärt Anmeldung per QR-Code, App-Symbol auf dem Handy (iPhone/Android), Stunden eintragen und Tätigkeiten.
 4. Unter **Einstellungen → E-Mail** eine Testmail senden, um die SMTP-Einstellungen zu prüfen.
 
 ### Beispieldaten zum Ausprobieren
