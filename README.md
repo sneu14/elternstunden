@@ -6,7 +6,7 @@ Python/Flask-Anwendung mit PostgreSQL. Läuft komplett per Docker Compose inklus
 
 | Bereich | Inhalt |
 |---|---|
-| **Admin** `/admin` | Übersicht mit Diagrammen (Soll/Ist kumuliert, Stunden pro Monat, Statusverteilung), farbige Familienliste, Stunden erfassen (Tätigkeit mit Vorschlägen aus allen bisherigen Einträgen), Freigaben, Übersicht aller Stunden mit CSV-Export, Tätigkeiten, Kita-Einstellungen, E-Mail-Versand, Benutzer, CSV-Export |
+| **Admin** `/admin` | Übersicht mit Diagrammen (Soll/Ist kumuliert, Stunden pro Monat, Statusverteilung), farbige Familienliste, Stunden erfassen (Tätigkeit mit Vorschlägen aus allen bisherigen Einträgen), Freigaben, Übersicht aller Stunden mit CSV-Export, Tätigkeiten, Kita-Einstellungen, Benutzer, CSV-Export, **Einstellungen** in Gruppen mit Sprungleiste (Darstellung, Gruppen & Beträge, E-Mail inkl. Monatsversand und Protokoll, Info-Dashboard, Zeitplan & Datensicherung, Sicherheit & Datenschutz) |
 | **Eltern-App** `/app` | Für Smartphones: Stand ansehen, Stunden einreichen (Tätigkeit mit Vorschlägen aus den eigenen bisherigen Einträgen), eigene Einträge sehen, noch offene Einträge zurückziehen |
 | **Login Eltern** | QR-Code mit persönlichem Token → Cookie (≈ 13 Monate). Der Code lässt sich im Admin neu setzen, dann ist der alte sofort ungültig. Einzeln oder gesammelt druckbar (A4, 2 Karten pro Zeile) |
 | **Monats-Mail** | Container `scheduler`, standardmäßig am 1. des Monats um 07:00. Die Zeitpläne für Versand und Buchung der festen Tätigkeiten stehen unter **Einstellungen → Zeitplan** (Cron-Ausdrücke, werden geprüft und vom Scheduler ohne Neustart übernommen); vor dem Versand werden fällige feste Tätigkeiten gebucht. Pro Monat höchstens eine Mail je Familie. Text- und HTML-Version mit Stand und Hinweis „vor/hinter dem Soll“. Der persönliche Link zur Eltern-App lässt sich unter Admin → E-Mail ausschalten – dann dienen die Mails nur zur Information, und die Eltern-App kann später freigegeben werden |
@@ -64,7 +64,7 @@ Unter **Einstellungen → Datensicherung** lassen sich **alle Daten** als JSON-D
 * Die Datei enthält personenbezogene Daten, Passwort-Hashes und die QR-Zugangscodes der Familien – sicher aufbewahren.
   Größe bis 50 MB (`BACKUP_MAX_BYTES`).
 * **Das SMTP-Passwort wird nicht gesichert.** Beim Einspielen bleibt das auf dem Server gespeicherte Passwort erhalten;
-  auf einem neuen Server muss es unter **E-Mail** neu eingetragen werden.
+  auf einem neuen Server muss es unter **Einstellungen → E-Mail** neu eingetragen werden.
 * **Nur für die volle Administration:** Herunterladen und Einspielen verlangen zusätzlich das **eigene Passwort**
   (nach 5 Fehlversuchen 15 Minuten gesperrt). Benutzer der Rolle „Tätigkeiten“ – auch mit Gruppen – haben keinen
   Zugriff auf Sicherungen und Einstellungen.
@@ -190,7 +190,7 @@ Danach ist die App unter `https://stunden.meine-kita.de/admin` erreichbar. Mehr 
 * **Caddy** holt und erneuert das HTTPS-Zertifikat automatisch (Konfiguration in `Caddyfile`).
 * **Geheimnisse** (`SECRET_KEY`, Datenbank-Passwort, erstes Admin-Passwort) erzeugt der Container `init` beim ersten Start und legt sie im Volume `secrets` ab. Sie bleiben bei Updates erhalten.
 * Die Links in QR-Codes und Mails werden aus `DOMAIN` gebildet.
-* Für die monatlichen **Status-Mails** im Admin unter **E-Mail → Versand (SMTP)** die Zugangsdaten des Postfachs eintragen und mit einer Testmail prüfen.
+* Für die monatlichen **Status-Mails** im Admin unter **Einstellungen → E-Mail → Versand (SMTP)** die Zugangsdaten des Postfachs eintragen und mit einer Testmail prüfen.
 
 Admin-Passwort später erneut anzeigen (solange es nicht geändert wurde):
 
@@ -252,7 +252,7 @@ Stehen `SECRET_KEY`, `POSTGRES_PASSWORD` und `ADMIN_PASSWORD` bereits in `.env`,
 1. Unter `https://…/admin` mit den Zugangsdaten aus `docker compose logs init` anmelden und unter **Admins** ein eigenes Passwort setzen.
 2. Unter **Kita** das Kontingent, den Start des Kita-Jahres und den Betrag pro fehlender Stunde einstellen. Unter **Einstellungen** bei Bedarf die Farbgrenzen anpassen.
 3. Familien anlegen, danach **Familien → QR-Codes drucken**.
-4. Unter **E-Mail** eine Testmail senden, um die SMTP-Einstellungen zu prüfen.
+4. Unter **Einstellungen → E-Mail** eine Testmail senden, um die SMTP-Einstellungen zu prüfen.
 
 ### Beispieldaten zum Ausprobieren
 
@@ -324,7 +324,7 @@ In der `.env` stehen nur noch Dinge, die vor dem Start feststehen müssen:
 | `SECRET_KEY`, `POSTGRES_PASSWORD`, `ADMIN_PASSWORD`, `ADMIN_USERNAME` | Geheimnisse bzw. erstes Admin-Konto – werden sonst automatisch erzeugt |
 | `TZ`, `WEB_WORKERS`, `WEB_THREADS`, `CADDY_NETWORK` | Zeitzone des Containers, Prozesse, Docker-Netz eines vorhandenen Reverse-Proxys |
 
-Alles andere wird im Admin eingestellt: **E-Mail → Versand (SMTP)**, **Einstellungen → Sicherheit & Limits**, **Zeitplan**, **Info-Dashboard**, **Ampel**, **Kita**. Ältere Installationen: Stehen solche Werte noch in der `.env`, gelten sie weiter, bis sie in der Oberfläche gespeichert werden (das Feld ist dort mit „aus .env“ markiert); danach können sie aus der `.env` entfernt werden.
+Alles andere wird im Admin eingestellt: **Einstellungen → E-Mail → Versand (SMTP)**, **Einstellungen → Sicherheit & Limits**, **Zeitplan**, **Info-Dashboard**, **Ampel**, **Kita**. Ältere Installationen: Stehen solche Werte noch in der `.env`, gelten sie weiter, bis sie in der Oberfläche gespeichert werden (das Feld ist dort mit „aus .env“ markiert); danach können sie aus der `.env` entfernt werden.
 
 ## Sicherheit
 

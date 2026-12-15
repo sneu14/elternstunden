@@ -424,3 +424,24 @@ body.board { margin: 0; }
 .family-fixed td:nth-child(1) { width: 6.2rem; }
 .family-fixed td:nth-child(2) { width: 3.6rem; }
 @media (max-width: 900px) { .entry-layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* Einstellungen: Gruppen mit Sprungleiste */
+.settings-nav { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: .35rem;
+  margin: 0 0 1.25rem; padding: .55rem 0; background: var(--bg); border-bottom: 1px solid var(--border); }
+.settings-nav a { padding: .3rem .75rem; border-radius: 999px; border: 1px solid var(--border); background: var(--card);
+  font-size: .9rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.settings-nav a:hover, .settings-nav a.current { background: var(--primary); border-color: var(--primary); color: #fff; }
+.settings-group { margin-bottom: 2rem; }
+.settings-group > .grid { align-items: start; }      /* Karten nicht auf die Höhe der Nachbarn strecken */
+.settings-group .group-head { border-bottom: 2px solid var(--primary); margin-bottom: .9rem; padding-bottom: .35rem; }
+.settings-group .group-head h2 { margin: 0; }
+.settings-group .group-head p { margin: .2rem 0 0; }
+.settings-group .group-links { white-space: normal; }
+.settings-group, .settings-group .card { scroll-margin-top: 4.25rem; }   /* nicht unter der Sprungleiste verstecken */
+.settings-group .card h3 { margin-top: 0; }
+.settings-group .to-top { display: none; }
+@media (max-width: 700px) {
+  .settings-nav { position: static; }        /* am Handy nicht mitlaufen – würde zu viel Platz belegen */
+  .settings-group .to-top { display: inline-block; margin-top: .2rem; }
+  .settings-group, .settings-group .card { scroll-margin-top: .5rem; }
+}

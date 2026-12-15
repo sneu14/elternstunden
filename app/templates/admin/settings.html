@@ -3,11 +3,26 @@
 {% import "admin/_macros.html" as m with context %}
 {% block title %}Einstellungen{% endblock %}
 {% block content %}
-<h1>Einstellungen</h1>
+<h1 id="einstellungen">Einstellungen</h1>
 
-<div class="grid grid-2">
+<nav class="settings-nav" aria-label="Bereiche der Einstellungen">
+  <a href="#g-darstellung">Darstellung</a>
+  <a href="#g-familien">Gruppen &amp; Beträge</a>
+  <a href="#g-email">E-Mail</a>
+  <a href="#g-anzeige">Info-Dashboard &amp; Anzeigen</a>
+  <a href="#g-betrieb">Zeitplan &amp; Datensicherung</a>
+  <a href="#g-sicherheit">Sicherheit &amp; Datenschutz</a>
+</nav>
+
+<section class="settings-group" id="g-darstellung" aria-labelledby="g-darstellung-h">
+  <div class="group-head">
+    <h2 id="g-darstellung-h">Darstellung</h2>
+    <p class="small muted">Farben, Logo und Ampel-Grenzen für Admin, Eltern-App, Mails und Aushang. <span class="group-links"><a href="#colors">Farben</a> · <a href="#logo">Logo</a> · <a href="#thresholds">Ampel</a></span></p>
+    <a class="small to-top" href="#einstellungen">↑ nach oben</a>
+  </div>
+  <div class="grid grid-2">
   <div class="card wide" id="colors">
-    <h2>Farben</h2>
+    <h3>Farben</h3>
     <p class="small muted">Die Änderungen sind hier sofort als Vorschau zu sehen und gelten nach dem Speichern für alle Seiten und Mails.
       Hellere und dunklere Varianten, etwa für Hintergründe oder Hover-Effekte, werden automatisch abgeleitet.
       Buttons und Kopfzeilen haben weiße Schrift, daher sollten Haupt- und Kopfzeilenfarbe eher dunkel sein.</p>
@@ -32,7 +47,7 @@
       </p>
     </form>
     <div>
-    <h3 style="margin-top:0">Vorschau</h3>
+    <h4 style="margin-top:0">Vorschau</h4>
     <div class="row" style="margin-bottom:.5rem">
       <button type="button">Button</button><button type="button" class="sec">Zweitbutton</button>
       <a href="#colors">Link</a><span class="pill pending">offen</span>
@@ -43,8 +58,65 @@
     </div>
   </div>
 
+  <div class="card" id="logo">
+    <h3>Logo</h3>
+    <p class="small muted">Wird im Admin, in der Eltern-App, auf den QR-Karten, auf der Anmeldeseite und in der Monats-Mail angezeigt.
+      Erlaubt sind PNG, JPEG, GIF, WebP und SVG bis 1 MB. Ideal ist ein PNG mit transparentem Hintergrund und etwa 400 px Breite.</p>
+    {% if logo %}
+      <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:1rem;text-align:center;margin-bottom:.75rem">
+        <img src="{{ logo_url() }}" alt="Aktuelles Logo" style="max-height:120px;max-width:100%">
+      </div>
+      {% if logo[0] in ('image/svg+xml', 'image/webp') %}
+        <p class="small" style="color:var(--yellow)">Hinweis: Viele Mailprogramme können {{ 'SVG' if logo[0] == 'image/svg+xml' else 'WebP' }} nicht anzeigen.
+          In der Monats-Mail wird das Logo deshalb weggelassen. Für die Mail bitte PNG oder JPEG verwenden.</p>
+      {% endif %}
+    {% else %}
+      <p class="muted">Noch kein Logo hochgeladen.</p>
+    {% endif %}
+    <form method="post" enctype="multipart/form-data">
+      {{ m.csrf() }}
+      <input type="file" name="logo" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml,.svg" required>
+      <p class="row"><button name="action" value="logo_upload">{{ 'Logo ersetzen' if logo else 'Logo hochladen' }}</button></p>
+    </form>
+    {% if logo %}
+    <form method="post" onsubmit="return confirm('Logo entfernen?')">
+      {{ m.csrf() }}<button class="danger sm" name="action" value="logo_delete">Logo entfernen</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <form method="post" class="card" id="thresholds">
+    {{ m.csrf() }}
+    <h3>Farbliche Markierung (Ampel)</h3>
+    <p class="small muted">Maßgeblich ist der Rückstand gegenüber dem Soll bis heute (Soll bis heute − geleistete Stunden).
+      Die Grenzen gelten für die Familienliste, das Dashboard, die Eltern-App und die Monats-Mail.</p>
+    <div class="form-grid">
+      <div><label><span class="pill green">grün</span> wenn Rückstand kleiner oder gleich (h)</label>
+        <input type="text" inputmode="decimal" name="green" value="{{ t.green|hours }}" required></div>
+      <div><label><span class="pill yellow">gelb</span> wenn Rückstand größer als (h)</label>
+        <input type="text" inputmode="decimal" name="yellow" value="{{ t.yellow|hours }}" required></div>
+      <div><label><span class="pill red">rot</span> wenn Rückstand größer als (h)</label>
+        <input type="text" inputmode="decimal" name="red" value="{{ t.red|hours }}" required></div>
+    </div>
+    <p class="small muted">Liegt der Rückstand über der Grenze für grün, aber nicht über der für gelb, wird die Familie
+      <span class="pill neutral">grau</span> markiert. Soll es keinen grauen Bereich geben, beide Werte gleich setzen.
+      Vorgabe aus der Konfiguration: {{ defaults.green|hours }} / {{ defaults.yellow|hours }} / {{ defaults.red|hours }} h.</p>
+    <p><button name="action" value="thresholds">Speichern</button></p>
+    <p class="small muted" style="margin-bottom:0">Den Betrag pro fehlender Stunde legen Sie je Kita-Jahr unter
+      <a href="{{ url_for('admin.kitas') }}">Kita</a> fest.</p>
+  </form>
+  </div>
+</section>
+
+<section class="settings-group" id="g-familien" aria-labelledby="g-familien-h">
+  <div class="group-head">
+    <h2 id="g-familien-h">Gruppen &amp; Beträge</h2>
+    <p class="small muted">Gruppen der Familien und was Eltern vom Betrag für fehlende Stunden sehen. <span class="group-links"><a href="#gruppen">Gruppen</a> · <a href="#amount">Betrag für Eltern</a></span></p>
+    <a class="small to-top" href="#einstellungen">↑ nach oben</a>
+  </div>
+  <div class="grid grid-2">
   <div class="card wide" id="gruppen">
-    <h2>Gruppen</h2>
+    <h3>Gruppen</h3>
     <p class="small muted">Familien lassen sich einer oder mehreren Gruppen zuordnen (z.B. „Gartengruppe“, „Vorstand“, „Elternbeirat“).
       Die Farbe erscheint in allen Listen. Familienliste, Übersicht, Freigaben, Tätigkeiten und CSV-Export lassen sich nach Gruppe filtern.</p>
     <div class="table-wrap"><table class="tag-table">
@@ -78,105 +150,106 @@
     </table></div>
   </div>
 
-  <form method="post" class="card" id="schedule">
+  <form method="post" class="card" id="amount">
     {{ m.csrf() }}
-    <h2>Zeitplan</h2>
-    <p class="small muted">Cron-Ausdrücke mit fünf Feldern: <code>Minute Stunde Tag Monat Wochentag</code>
-      (Zeitzone {{ config.TIMEZONE }}). Beispiel <code>0 7 1 * *</code> = am 1. jedes Monats um 07:00.
-      Vor jedem Monatsversand werden die fälligen festen Tätigkeiten gebucht – die Mail enthält sie also immer.</p>
-    {% for key, label, name in [('mail', 'Monatsversand der Status-Mails', 'mail_cron'), ('fixed', 'Buchung der festen Tätigkeiten', 'fixed_cron'),
-                                ('backup', 'Automatische Sicherung ins Dateisystem („aus“ = abgeschaltet)', 'backup_cron')] %}
-    <label for="{{ name }}">{{ label }}</label>
-    <input id="{{ name }}" type="text" name="{{ name }}" value="{{ schedule[key] }}" {{ 'required' if key != 'backup' }} spellcheck="false" autocomplete="off"
-           style="font-family:ui-monospace,monospace">
-    {% set runs = next_runs(schedule[key]) %}
-    <div class="small muted">{% if runs %}nächste Termine: {% for r in runs %}{{ r.strftime('%d.%m.%Y %H:%M') }}{{ ', ' if not loop.last }}{% endfor %}{% elif schedule[key] == 'aus' %}abgeschaltet{% endif %}</div>
-    {% endfor %}
-    <p class="small muted">Feste Tätigkeiten werden pro Monat nur einmal gebucht; ein täglicher Lauf (Standard <code>5 0 * * *</code>)
-      holt Buchungen auch nach, wenn der Server zum Monatswechsel aus war.</p>
-    {{ m.runtime_fields('schedule') }}
-    <p style="margin-bottom:0"><button name="action" value="schedule">Speichern</button></p>
+    <h3>Betrag für Eltern</h3>
+    <p class="small muted">Ab wann Eltern den Betrag für fehlende Stunden sehen – in der <b>Status-Mail</b>, im <b>Ausdruck</b>
+      („Stand drucken“) und in der <b>Eltern-App</b>. Angezeigt wird er erst bei mehr als 1 h Rückstand; nach Ende des Kita-Jahres
+      immer (endgültiger Betrag), außer die Anzeige ist ausgeschaltet. Im Admin sind die Beträge immer sichtbar.</p>
+    <label for="amount_from">Betrag anzeigen</label>
+    <select id="amount_from" name="amount_from">
+      {% for v, label, sel in amount_choices %}<option value="{{ v }}" {{ 'selected' if sel }}>{{ label }}</option>{% endfor %}
+    </select>
+    <p style="margin-bottom:0"><button name="action" value="amount">Speichern</button></p>
+  </form>
+  </div>
+</section>
+
+<section class="settings-group" id="g-email" aria-labelledby="g-email-h">
+  <div class="group-head">
+    <h2 id="g-email-h">E-Mail</h2>
+    <p class="small muted">Monatliche Status-Mails: Versand, Inhalt, Postfach und Protokoll. <span class="group-links"><a href="#monatsversand">Monatsversand</a> · <a href="#inhalt">Inhalt</a> · <a href="#smtp">SMTP</a> · <a href="#testmail">Testmail</a> · <a href="#protokoll">Protokoll</a></span></p>
+    <a class="small to-top" href="#einstellungen">↑ nach oben</a>
+  </div>
+  <div class="grid grid-2">
+  <div class="card" id="monatsversand">
+    <h3>Monatsversand</h3>
+    <p class="small">Automatisch nach Zeitplan <code>{{ schedule.mail }}</code> (änderbar unter <a href="#schedule">Zeitplan</a>).
+      Vorher werden die fälligen festen Tätigkeiten gebucht. Pro Monat wird jede Familie höchstens einmal angeschrieben.</p>
+    <p class="small muted">SMTP: {% if smtp_host %}{{ smtp_host }}{% else %}<a href="#smtp">nicht konfiguriert</a>{% endif %} · Absender: {{ mail_from }}</p>
+    <form method="post" action="{{ url_for('admin.mail') }}" onsubmit="return confirm('Status-Mails jetzt an alle aktiven Familien senden?')">
+      {{ m.csrf() }}
+      <label class="check"><input type="checkbox" name="force" value="1"> auch an Familien, die diesen Monat schon eine Mail bekommen haben</label>
+      <p style="margin-bottom:0"><button name="action" value="monthly">Jetzt an alle senden</button></p>
+    </form>
+  </div>
+
+  <div class="card" id="inhalt">
+    <h3>Inhalt der Status-Mail</h3>
+    <form method="post" action="{{ url_for('admin.mail') }}">{{ m.csrf() }}
+      <input type="hidden" name="app_link" value="0">
+      <label class="check"><input type="checkbox" name="app_link" value="1" {{ 'checked' if app_link }}>
+        persönlichen Link zur Eltern-App anzeigen („Stunden eintragen &amp; Stand ansehen“)</label>
+      <p class="small muted">Ohne Link dienen die Mails nur zur Information über den Stand – z.B. solange die Kita die Stunden
+        selbst erfasst. Die Eltern-App lässt sich später durch Einschalten freigeben. Der Link zu den Datenschutzhinweisen bleibt immer enthalten.
+        Ob Beträge erscheinen, steht unter <a href="#amount">Betrag für Eltern</a>.</p>
+      <p style="margin-bottom:0"><button class="sec" name="action" value="app_link">Speichern</button>
+        {% if not app_link %}<span class="pill neutral">aktuell ohne App-Link</span>{% endif %}</p>
+    </form>
+  </div>
+
+  <form method="post" action="{{ url_for('admin.mail') }}" class="card" id="smtp">{{ m.csrf() }}
+    <h3>Versand (SMTP)</h3>
+    <p class="small muted">Zugangsdaten des Postfachs, über das die Status-Mails verschickt werden. Nach dem Speichern mit
+      einer Testmail prüfen.</p>
+    {{ m.runtime_fields('mail') }}
+    <p style="margin-bottom:0"><button name="action" value="smtp">Speichern</button></p>
   </form>
 
-  <div class="card" id="sicherung">
-    <h2>Datensicherung</h2>
-    <p class="small muted">Alle Daten als JSON-Datei: Familien, Einträge, Überträge, Tätigkeiten, feste Tätigkeiten, Gruppen,
-      Einstellungen, Logo, Mail-Protokoll und Benutzer. Die QR-Zugänge der Familien bleiben beim Wiederherstellen gültig.</p>
-    <p class="small" style="color:var(--red)">Die Datei enthält personenbezogene Daten und die Passwort-Hashes der Benutzer –
-      bitte sicher aufbewahren und nicht weitergeben.</p>
-    <form method="post" action="{{ url_for('admin.backup_export') }}" class="row" style="align-items:flex-end">
-      {{ m.csrf() }}
-      <div style="flex:1;min-width:12rem"><label for="backup-pw" style="margin-top:0">Ihr Passwort (zur Bestätigung)</label>
-        <input id="backup-pw" type="password" name="password" autocomplete="current-password" required></div>
-      <button class="sec">Sicherung herunterladen</button>
-    </form>
-
-    <h3>Automatische Sicherung</h3>
-    {% set avail, files, n_files = backups %}
-    <p class="small">
-      {% if schedule.backup == 'aus' %}<b>Abgeschaltet</b> – im <a href="#schedule">Zeitplan</a> einschalten.
-      {% else %}Zeitplan <code>{{ schedule.backup }}</code>{% set runs = next_runs(schedule.backup) %}{% if runs %}, nächste: {{ runs[0].strftime('%d.%m.%Y %H:%M') }}{% endif %}.
-        Aufbewahrung {{ backup_keep }} Tage.{% endif %}
-      Verzeichnis <code>{{ config.BACKUP_DIR }}</code>{% if avail %} – {{ n_files }} Datei{{ 'en' if n_files != 1 }}{% endif %}.</p>
-    {% if not avail %}<p class="small" style="color:var(--red)">Das Sicherungsverzeichnis ist nicht vorhanden oder nicht lesbar –
-      bitte das Docker-Volume <code>backups</code> einbinden (siehe README).</p>{% endif %}
-    {% if last_backup %}
-    <p class="small" style="color:var({{ '--green' if last_backup.ok else '--red' }})">Letzte Sicherung
-      {{ last_backup.at|todt|dt }}: {% if last_backup.ok %}{{ last_backup.file }} ({{ (last_backup.size / 1024)|round|int }} KB){% else %}<b>fehlgeschlagen</b> – {{ last_backup.error }}{% endif %}</p>
-    {% endif %}
-    {% if files %}
-    <details class="small"><summary>Neueste Dateien</summary>
-      <ul style="margin:.3rem 0 0">{% for name, size, ts in files %}<li><code>{{ name }}</code> – {{ (size / 1024)|round|int }} KB</li>{% endfor %}</ul>
-    </details>
-    {% endif %}
-    <form method="post" action="{{ url_for('admin.backup_now') }}">{{ m.csrf() }}
-      <p><button class="sec">Jetzt sichern</button></p></form>
-    <p class="small muted">Gesichert wird im selben Format wie der Download (gzip-komprimiert). Die Dateien lassen sich unten direkt wieder einspielen.</p>
-
-    <form method="post" action="{{ url_for('admin.backup_import') }}" enctype="multipart/form-data"
-          onsubmit="return confirm('Alle vorhandenen Daten werden durch die Sicherung ersetzt. Fortfahren?')">
-      {{ m.csrf() }}
-      <label for="backup-file">Sicherung einspielen (ersetzt <b>alle</b> vorhandenen Daten)</label>
-      <input id="backup-file" type="file" name="file" accept=".json,.gz,application/json,application/gzip" required>
-      <label for="backup-confirm">Zur Bestätigung <b>WIEDERHERSTELLEN</b> eintippen</label>
-      <input id="backup-confirm" type="text" name="confirm" autocomplete="off" required pattern="WIEDERHERSTELLEN">
-      <label for="restore-pw">Ihr Passwort</label>
-      <input id="restore-pw" type="password" name="password" autocomplete="current-password" required>
-      <p class="small muted">Das Einspielen läuft in einem Schritt: Schlägt etwas fehl, bleibt alles unverändert.
-        Danach gelten die Benutzer und Passwörter aus der Sicherung.</p>
-      <p style="margin-bottom:0"><button class="danger">Sicherung einspielen</button></p>
+  <div class="card" id="testmail">
+    <h3>Testmail</h3>
+    <form method="post" action="{{ url_for('admin.mail') }}">{{ m.csrf() }}
+      <label for="test-to">Empfänger</label><input id="test-to" type="email" name="to" required>
+      <p style="margin-bottom:0"><button class="sec" name="action" value="test">Testmail senden</button></p>
     </form>
   </div>
 
-  <div class="card" id="logo">
-    <h2>Logo</h2>
-    <p class="small muted">Wird im Admin, in der Eltern-App, auf den QR-Karten, auf der Anmeldeseite und in der Monats-Mail angezeigt.
-      Erlaubt sind PNG, JPEG, GIF, WebP und SVG bis 1 MB. Ideal ist ein PNG mit transparentem Hintergrund und etwa 400 px Breite.</p>
-    {% if logo %}
-      <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:1rem;text-align:center;margin-bottom:.75rem">
-        <img src="{{ logo_url() }}" alt="Aktuelles Logo" style="max-height:120px;max-width:100%">
-      </div>
-      {% if logo[0] in ('image/svg+xml', 'image/webp') %}
-        <p class="small" style="color:var(--yellow)">Hinweis: Viele Mailprogramme können {{ 'SVG' if logo[0] == 'image/svg+xml' else 'WebP' }} nicht anzeigen.
-          In der Monats-Mail wird das Logo deshalb weggelassen. Für die Mail bitte PNG oder JPEG verwenden.</p>
-      {% endif %}
-    {% else %}
-      <p class="muted">Noch kein Logo hochgeladen.</p>
-    {% endif %}
-    <form method="post" enctype="multipart/form-data">
-      {{ m.csrf() }}
-      <input type="file" name="logo" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml,.svg" required>
-      <p class="row"><button name="action" value="logo_upload">{{ 'Logo ersetzen' if logo else 'Logo hochladen' }}</button></p>
-    </form>
-    {% if logo %}
-    <form method="post" onsubmit="return confirm('Logo entfernen?')">
-      {{ m.csrf() }}<button class="danger sm" name="action" value="logo_delete">Logo entfernen</button>
-    </form>
-    {% endif %}
+  <div class="card wide" id="protokoll" style="padding:0">
+    <div class="row" style="padding:1rem 1rem .75rem">
+      <h3 style="margin:0">Versandprotokoll</h3>
+      <span class="small muted">{{ mail_logs|length }} von {{ mail_total }} Einträgen</span>
+      <span class="spacer"></span>
+      <form method="post" action="{{ url_for('admin.mail') }}" class="row">
+        {{ m.csrf() }}
+        <label for="limit" style="margin:0;font-weight:normal">Anzahl anzeigen</label>
+        <input id="limit" type="number" name="limit" min="0" max="100000" step="1" value="{{ mail_limit }}" style="width:6.5rem"
+               title="0 = alle Einträge anzeigen">
+        <button class="sec sm" name="action" value="log_limit">Übernehmen</button>
+      </form>
+    </div>
+    <p class="small muted" style="margin:0 1rem .5rem">0 = alle Einträge anzeigen.</p>
+    <div class="table-wrap"><table class="small">
+      <tr><th>Zeit</th><th>Familie</th>{{ m.tags_th() }}<th>Empfänger</th><th>Monat</th><th>Ergebnis</th></tr>
+      {% for l in mail_logs %}
+      <tr><td class="nowrap">{{ l.sent_at|dt }}</td>
+        <td>{% if l.family %}<a href="{{ url_for('admin.family', fid=l.family.id) }}">{{ l.family.name }}</a>{% endif %}</td>{{ m.tags_td(l.family) }}
+        <td>{{ l.recipients }}</td><td>{{ l.period_key or ('manuell' if l.manual else '') }}</td>
+        <td>{% if l.success %}<span class="pill green">gesendet</span>{% else %}<span class="pill red">Fehler</span> {{ l.error }}{% endif %}</td></tr>
+      {% else %}<tr><td colspan="{{ 6 if has_tags else 5 }}" class="muted">Noch keine Mails versendet.</td></tr>{% endfor %}
+    </table></div>
   </div>
+  </div>
+</section>
 
+<section class="settings-group" id="g-anzeige" aria-labelledby="g-anzeige-h">
+  <div class="group-head">
+    <h2 id="g-anzeige-h">Info-Dashboard &amp; Anzeigen</h2>
+    <p class="small muted">Bildschirm-Anzeigen in der Kita und Fotos für die Diashow. <span class="group-links"><a href="#dashboard">Info-Dashboard</a> · <a href="#fotos">Fotos</a></span></p>
+    <a class="small to-top" href="#einstellungen">↑ nach oben</a>
+  </div>
+  <div class="grid grid-2">
   <div class="card" id="dashboard">
-    <h2>Info-Dashboard</h2>
+    <h3>Info-Dashboard</h3>
     <p class="small muted">Eine Webseite mit denselben Inhalten wie der PDF-Aushang – z.B. für einen Bildschirm im Eingang oder zum
       Weitergeben an alle Eltern. Sie enthält keine Angaben zu einzelnen Familien und aktualisiert sich selbstständig (Standard: jede Minute).
       Zugang nur über den geheimen Link; wird er neu gesetzt, funktioniert der alte nicht mehr.</p>
@@ -221,7 +294,7 @@
   </div>
 
   <div class="card" id="fotos">
-    <h2>Fotos für die Diashow</h2>
+    <h3>Fotos für die Diashow</h3>
     <p class="small muted">Werden in der Tätigkeiten-Anzeige rechts nacheinander gezeigt. Beim Hochladen werden die Fotos verkleinert
       (max. 1920 px), richtig gedreht und <b>ohne Metadaten</b> (Aufnahmeort, Kamera, Datum) gespeichert. JPEG, PNG, WebP oder GIF,
       bis 15 MB je Foto, mehrere auf einmal möglich.</p>
@@ -251,53 +324,107 @@
     </div>
     {% else %}<p class="muted small" style="margin-bottom:0">Noch keine Fotos hochgeladen.</p>{% endif %}
   </div>
+  </div>
+</section>
 
+<section class="settings-group" id="g-betrieb" aria-labelledby="g-betrieb-h">
+  <div class="group-head">
+    <h2 id="g-betrieb-h">Zeitplan &amp; Datensicherung</h2>
+    <p class="small muted">Automatische Abläufe und Sicherungen. <span class="group-links"><a href="#schedule">Zeitplan</a> · <a href="#sicherung">Datensicherung</a></span></p>
+    <a class="small to-top" href="#einstellungen">↑ nach oben</a>
+  </div>
+  <div class="grid grid-2">
+  <form method="post" class="card" id="schedule">
+    {{ m.csrf() }}
+    <h3>Zeitplan</h3>
+    <p class="small muted">Cron-Ausdrücke mit fünf Feldern: <code>Minute Stunde Tag Monat Wochentag</code>
+      (Zeitzone {{ config.TIMEZONE }}). Beispiel <code>0 7 1 * *</code> = am 1. jedes Monats um 07:00.
+      Vor jedem Monatsversand werden die fälligen festen Tätigkeiten gebucht – die Mail enthält sie also immer.</p>
+    {% for key, label, name in [('mail', 'Monatsversand der Status-Mails', 'mail_cron'), ('fixed', 'Buchung der festen Tätigkeiten', 'fixed_cron'),
+                                ('backup', 'Automatische Sicherung ins Dateisystem („aus“ = abgeschaltet)', 'backup_cron')] %}
+    <label for="{{ name }}">{{ label }}</label>
+    <input id="{{ name }}" type="text" name="{{ name }}" value="{{ schedule[key] }}" {{ 'required' if key != 'backup' }} spellcheck="false" autocomplete="off"
+           style="font-family:ui-monospace,monospace">
+    {% set runs = next_runs(schedule[key]) %}
+    <div class="small muted">{% if runs %}nächste Termine: {% for r in runs %}{{ r.strftime('%d.%m.%Y %H:%M') }}{{ ', ' if not loop.last }}{% endfor %}{% elif schedule[key] == 'aus' %}abgeschaltet{% endif %}</div>
+    {% endfor %}
+    <p class="small muted">Feste Tätigkeiten werden pro Monat nur einmal gebucht; ein täglicher Lauf (Standard <code>5 0 * * *</code>)
+      holt Buchungen auch nach, wenn der Server zum Monatswechsel aus war.</p>
+    {{ m.runtime_fields('schedule') }}
+    <p style="margin-bottom:0"><button name="action" value="schedule">Speichern</button></p>
+  </form>
+
+  <div class="card" id="sicherung">
+    <h3>Datensicherung</h3>
+    <p class="small muted">Alle Daten als JSON-Datei: Familien, Einträge, Überträge, Tätigkeiten, feste Tätigkeiten, Gruppen,
+      Einstellungen, Logo, Mail-Protokoll und Benutzer. Die QR-Zugänge der Familien bleiben beim Wiederherstellen gültig.</p>
+    <p class="small" style="color:var(--red)">Die Datei enthält personenbezogene Daten und die Passwort-Hashes der Benutzer –
+      bitte sicher aufbewahren und nicht weitergeben.</p>
+    <form method="post" action="{{ url_for('admin.backup_export') }}" class="row" style="align-items:flex-end">
+      {{ m.csrf() }}
+      <div style="flex:1;min-width:12rem"><label for="backup-pw" style="margin-top:0">Ihr Passwort (zur Bestätigung)</label>
+        <input id="backup-pw" type="password" name="password" autocomplete="current-password" required></div>
+      <button class="sec">Sicherung herunterladen</button>
+    </form>
+
+    <h4>Automatische Sicherung</h4>
+    {% set avail, files, n_files = backups %}
+    <p class="small">
+      {% if schedule.backup == 'aus' %}<b>Abgeschaltet</b> – im <a href="#schedule">Zeitplan</a> einschalten.
+      {% else %}Zeitplan <code>{{ schedule.backup }}</code>{% set runs = next_runs(schedule.backup) %}{% if runs %}, nächste: {{ runs[0].strftime('%d.%m.%Y %H:%M') }}{% endif %}.
+        Aufbewahrung {{ backup_keep }} Tage.{% endif %}
+      Verzeichnis <code>{{ config.BACKUP_DIR }}</code>{% if avail %} – {{ n_files }} Datei{{ 'en' if n_files != 1 }}{% endif %}.</p>
+    {% if not avail %}<p class="small" style="color:var(--red)">Das Sicherungsverzeichnis ist nicht vorhanden oder nicht lesbar –
+      bitte das Docker-Volume <code>backups</code> einbinden (siehe README).</p>{% endif %}
+    {% if last_backup %}
+    <p class="small" style="color:var({{ '--green' if last_backup.ok else '--red' }})">Letzte Sicherung
+      {{ last_backup.at|todt|dt }}: {% if last_backup.ok %}{{ last_backup.file }} ({{ (last_backup.size / 1024)|round|int }} KB){% else %}<b>fehlgeschlagen</b> – {{ last_backup.error }}{% endif %}</p>
+    {% endif %}
+    {% if files %}
+    <details class="small"><summary>Neueste Dateien</summary>
+      <ul style="margin:.3rem 0 0">{% for name, size, ts in files %}<li><code>{{ name }}</code> – {{ (size / 1024)|round|int }} KB</li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+    <form method="post" action="{{ url_for('admin.backup_now') }}">{{ m.csrf() }}
+      <p><button class="sec">Jetzt sichern</button></p></form>
+    <p class="small muted">Gesichert wird im selben Format wie der Download (gzip-komprimiert). Die Dateien lassen sich unten direkt wieder einspielen.</p>
+
+    <form method="post" action="{{ url_for('admin.backup_import') }}" enctype="multipart/form-data"
+          onsubmit="return confirm('Alle vorhandenen Daten werden durch die Sicherung ersetzt. Fortfahren?')">
+      {{ m.csrf() }}
+      <label for="backup-file">Sicherung einspielen (ersetzt <b>alle</b> vorhandenen Daten)</label>
+      <input id="backup-file" type="file" name="file" accept=".json,.gz,application/json,application/gzip" required>
+      <label for="backup-confirm">Zur Bestätigung <b>WIEDERHERSTELLEN</b> eintippen</label>
+      <input id="backup-confirm" type="text" name="confirm" autocomplete="off" required pattern="WIEDERHERSTELLEN">
+      <label for="restore-pw">Ihr Passwort</label>
+      <input id="restore-pw" type="password" name="password" autocomplete="current-password" required>
+      <p class="small muted">Das Einspielen läuft in einem Schritt: Schlägt etwas fehl, bleibt alles unverändert.
+        Danach gelten die Benutzer und Passwörter aus der Sicherung.</p>
+      <p style="margin-bottom:0"><button class="danger">Sicherung einspielen</button></p>
+    </form>
+  </div>
+  </div>
+</section>
+
+<section class="settings-group" id="g-sicherheit" aria-labelledby="g-sicherheit-h">
+  <div class="group-head">
+    <h2 id="g-sicherheit-h">Sicherheit &amp; Datenschutz</h2>
+    <p class="small muted">Schutz vor Missbrauch und die Datenschutzhinweise für Eltern. <span class="group-links"><a href="#limits">Sicherheit &amp; Limits</a> · <a href="#privacy">Datenschutz</a></span></p>
+    <a class="small to-top" href="#einstellungen">↑ nach oben</a>
+  </div>
+  <div class="grid grid-2">
   <form method="post" class="card" id="limits">
     {{ m.csrf() }}
-    <h2>Sicherheit &amp; Limits</h2>
+    <h3>Sicherheit &amp; Limits</h3>
     <p class="small muted">Schutz vor Missbrauch und Überlastung. Die Vorgaben passen für die meisten Kitas; nutzen viele
       Familien dasselbe Netz (z.B. das WLAN der Kita), teilen sie sich eine IP-Adresse – dann ggf. die Werte pro IP erhöhen.</p>
     {{ m.runtime_fields('limits') }}
     <p style="margin-bottom:0"><button name="action" value="runtime_limits">Speichern</button></p>
   </form>
 
-  <form method="post" class="card" id="thresholds">
-    {{ m.csrf() }}
-    <h2>Farbliche Markierung (Ampel)</h2>
-    <p class="small muted">Maßgeblich ist der Rückstand gegenüber dem Soll bis heute (Soll bis heute − geleistete Stunden).
-      Die Grenzen gelten für die Familienliste, das Dashboard, die Eltern-App und die Monats-Mail.</p>
-    <div class="form-grid">
-      <div><label><span class="pill green">grün</span> wenn Rückstand kleiner oder gleich (h)</label>
-        <input type="text" inputmode="decimal" name="green" value="{{ t.green|hours }}" required></div>
-      <div><label><span class="pill yellow">gelb</span> wenn Rückstand größer als (h)</label>
-        <input type="text" inputmode="decimal" name="yellow" value="{{ t.yellow|hours }}" required></div>
-      <div><label><span class="pill red">rot</span> wenn Rückstand größer als (h)</label>
-        <input type="text" inputmode="decimal" name="red" value="{{ t.red|hours }}" required></div>
-    </div>
-    <p class="small muted">Liegt der Rückstand über der Grenze für grün, aber nicht über der für gelb, wird die Familie
-      <span class="pill neutral">grau</span> markiert. Soll es keinen grauen Bereich geben, beide Werte gleich setzen.
-      Vorgabe aus der Konfiguration: {{ defaults.green|hours }} / {{ defaults.yellow|hours }} / {{ defaults.red|hours }} h.</p>
-    <p><button name="action" value="thresholds">Speichern</button></p>
-    <p class="small muted" style="margin-bottom:0">Den Betrag pro fehlender Stunde legen Sie je Kita-Jahr unter
-      <a href="{{ url_for('admin.kitas') }}">Kita</a> fest.</p>
-  </form>
-
-  <form method="post" class="card" id="amount" style="align-self:start">
-    {{ m.csrf() }}
-    <h2>Betrag für Eltern</h2>
-    <p class="small muted">Ab wann Eltern den Betrag für fehlende Stunden sehen – in der <b>Status-Mail</b>, im <b>Ausdruck</b>
-      („Stand drucken“) und in der <b>Eltern-App</b>. Angezeigt wird er erst bei mehr als 1 h Rückstand; nach Ende des Kita-Jahres
-      immer (endgültiger Betrag), außer die Anzeige ist ausgeschaltet. Im Admin sind die Beträge immer sichtbar.</p>
-    <label for="amount_from">Betrag anzeigen</label>
-    <select id="amount_from" name="amount_from">
-      {% for v, label, sel in amount_choices %}<option value="{{ v }}" {{ 'selected' if sel }}>{{ label }}</option>{% endfor %}
-    </select>
-    <p style="margin-bottom:0"><button name="action" value="amount">Speichern</button></p>
-  </form>
-
   <form method="post" class="card" id="privacy">
     {{ m.csrf() }}
-    <h2>Datenschutzhinweise</h2>
+    <h3>Datenschutzhinweise</h3>
     <p class="small muted">Diese Angaben erscheinen auf der öffentlichen Seite
       <a href="{{ url_for('privacy_page', von='admin') }}" target="_blank">/datenschutz</a>. Die Seite ist in der Eltern-App,
       auf den QR-Karten und in jeder Monats-Mail verlinkt. Welche Daten zu welchem Zweck gespeichert werden, steht dort bereits
@@ -316,11 +443,24 @@
       <a class="btn sec" href="{{ url_for('privacy_page', von='admin') }}" target="_blank">Seite ansehen</a>
       {% if privacy.updated %}<span class="small muted">Stand: {{ (privacy.updated|todate)|d }}</span>{% endif %}</p>
   </form>
-</div>
+  </div>
+</section>
 {% endblock %}
 
 {% block scripts %}
 <script>
+// Sprungleiste: aktuelle Gruppe hervorheben
+(function () {
+  const links = Array.from(document.querySelectorAll('.settings-nav a'));
+  const groups = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  if (!('IntersectionObserver' in window) || !groups.length) return;
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) links.forEach(a => a.classList.toggle('current', a.getAttribute('href') === '#' + e.target.id));
+    });
+  }, {rootMargin: '-20% 0px -70% 0px'});
+  groups.forEach(g => obs.observe(g));
+})();
 // Live-Vorschau der Farben
 const root = document.documentElement;
 document.querySelectorAll('#color-form input[type=color]').forEach(inp => {

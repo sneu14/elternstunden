@@ -14,7 +14,7 @@ def test_falls_back_to_config_until_saved(app, admin):
     with app.app_context():
         assert runtime("SMTP_HOST") == "smtp.test" and runtime_source("SMTP_HOST") == "default"
         assert runtime("TASK_MAX_BOOKED") == app.config["TASK_MAX_BOOKED"]
-    h = admin.get("/admin/mail").data.decode()
+    h = admin.get("/admin/einstellungen").data.decode()
     assert 'id="smtp"' in h and 'value="smtp.test"' in h and 'name="SMTP_PASSWORD"' in h
 
 
@@ -22,7 +22,7 @@ def test_env_value_is_marked(app, admin, monkeypatch):
     monkeypatch.setenv("SMTP_HOST", "aus-env.test")
     with app.app_context():
         assert runtime_source("SMTP_HOST") == "env"
-    assert "aus .env" in admin.get("/admin/mail").data.decode()
+    assert "aus .env" in admin.get("/admin/einstellungen").data.decode()
 
 
 def test_save_smtp_and_use_it(app, admin):
@@ -33,7 +33,7 @@ def test_save_smtp_and_use_it(app, admin):
         assert runtime("SMTP_HOST") == "mail.kita.test" and runtime("SMTP_PORT") == 465
         assert runtime_source("SMTP_HOST") == "admin"
         assert db.session.get(Setting, "CFG_SMTP_PASSWORD").value == "geheim123"
-    h = admin.get("/admin/mail").data.decode()
+    h = admin.get("/admin/einstellungen").data.decode()
     assert "geheim123" not in h and "gespeichert – leer lassen zum Beibehalten" in h   # Passwort nie ausgeben
     # leeres Passwortfeld behält das gespeicherte, "entfernen" löscht es
     admin.post("/admin/mail", data={**SMTP, "SMTP_PASSWORD": ""})

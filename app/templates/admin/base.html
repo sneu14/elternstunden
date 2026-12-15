@@ -33,7 +33,6 @@
     {% if g.admin.is_full_admin %}
     <a href="{{ url_for('admin.kitas') }}" class="{{ 'active' if ep == 'admin.kitas' }}">Kita</a>
     <a href="{{ url_for('admin.settings') }}" class="{{ 'active' if ep == 'admin.settings' }}">Einstellungen</a>
-    <a href="{{ url_for('admin.mail') }}" class="{{ 'active' if ep == 'admin.mail' }}">E-Mail</a>
     <a href="{{ url_for('admin.users') }}" class="{{ 'active' if ep == 'admin.users' }}">Benutzer</a>
     {% else %}
     <a href="{{ url_for('admin.account') }}" class="{{ 'active' if ep == 'admin.account' }}">Mein Konto</a>

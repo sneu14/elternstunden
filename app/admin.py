@@ -1101,18 +1101,24 @@ def settings():
                            all_tags=Tag.query.order_by(Tag.name).all(), next_tag_color=_next_tag_color(),
                            board=dashboard_config(), schedule=schedule_config(), next_runs=next_runs,
                            slides=slide_list(), backups=list_backups(), last_backup=last_backup(),
-                           backup_keep=runtime("BACKUP_KEEP_DAYS"), amount_choices=_amount_choices())
+                           backup_keep=runtime("BACKUP_KEEP_DAYS"), amount_choices=_amount_choices(),
+                           **_mail_context())
 
 
 # ---------------------------------------------------------------- Mail
 
+def _settings(anchor):
+    return redirect(url_for("admin.settings") + "#" + anchor)
+
+
 @bp.route("/mail", methods=["GET", "POST"])
 @login_required
 def mail():
+    """E-Mail-Einstellungen und -Aktionen; die Formulare stehen in den Einstellungen (Gruppe "E-Mail")."""
     if request.method == "POST":
         action = request.form.get("action")
         if action in ("monthly", "test") and not _mail_allowed():
-            return redirect(url_for("admin.mail"))
+            return _settings("monatsversand" if action == "monthly" else "testmail")
         if action == "monthly":
             ok, fail, skipped = send_monthly(force=request.form.get("force") == "1")
             flash(f"Monatsversand: {ok} gesendet, {fail} fehlgeschlagen, {skipped} übersprungen.",
@@ -1122,7 +1128,7 @@ def mail():
             save_mail_app_link(on)
             flash("Status-Mails enthalten jetzt den persönlichen Link zur Eltern-App." if on else
                   "Status-Mails enthalten jetzt keinen Link zur Eltern-App (nur zur Information).", "ok")
-            return redirect(url_for("admin.mail") + "#inhalt")
+            return _settings("inhalt")
         elif action == "log_limit":
             n = request.form.get("limit", type=int)
             if n is None or not 0 <= n <= 100000:
@@ -1130,14 +1136,14 @@ def mail():
             else:
                 save_mail_log_limit(n)
                 flash(f"Protokoll zeigt jetzt {'alle' if n == 0 else f'die letzten {n}'} Einträge.", "ok")
-            return redirect(url_for("admin.mail") + "#protokoll")
+            return _settings("protokoll")
         elif action == "smtp":
             try:
                 save_runtime("mail", request.form)
                 flash("E-Mail-Einstellungen gespeichert.", "ok")
             except ValueError as e:
                 flash(str(e), "error")
-            return redirect(url_for("admin.mail") + "#smtp")
+            return _settings("smtp")
         elif action == "test":
             to = (request.form.get("to") or "").strip()
             try:
@@ -1145,13 +1151,17 @@ def mail():
                 flash(f"Testmail an {to} gesendet.", "ok")
             except Exception as e:  # noqa: BLE001
                 flash(f"Fehler: {error_text(e)}", "error")
-        return redirect(url_for("admin.mail"))
+            return _settings("testmail")
+        return _settings("monatsversand")
+    return _settings("g-email")
+
+
+def _mail_context():
+    """Inhalte der Gruppe "E-Mail" in den Einstellungen."""
     limit = mail_log_limit()
     q = MailLog.query.order_by(MailLog.sent_at.desc())
-    logs = (q.limit(limit) if limit else q).all()
-    total = MailLog.query.count()
-    return render_template("admin/mail.html", logs=logs, limit=limit, total=total, cron=schedule_config()["mail"],
-                           smtp=runtime("SMTP_HOST"), mail_from=runtime("MAIL_FROM"), app_link=mail_app_link())
+    return {"mail_logs": (q.limit(limit) if limit else q).all(), "mail_limit": limit, "mail_total": MailLog.query.count(),
+            "smtp_host": runtime("SMTP_HOST"), "mail_from": runtime("MAIL_FROM"), "app_link": mail_app_link()}
 
 
 # ---------------------------------------------------------------- Admins

@@ -19,7 +19,7 @@ def test_schedule_defaults_and_save(app, admin):
     with app.app_context():
         from app.settings import schedule_config
         assert schedule_config() == {"mail": "30 6 2 * *", "fixed": "0 1 1 * *", "backup": "30 2 * * *"}
-    assert "<code>30 6 2 * *</code>" in admin.get("/admin/mail").data.decode()
+    assert "<code>30 6 2 * *</code>" in admin.get("/admin/einstellungen").data.decode()
 
 
 @pytest.mark.parametrize("mail, fixed, msg", [("0 7 32 * *", "5 0 * * *", "Monatsversand: ungültiger"),

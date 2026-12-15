@@ -11,7 +11,7 @@ from conftest import flashes
 
 ADMIN_PAGES = ["/admin/", "/admin/?jahr=2024", "/admin/familien", "/admin/familien?inaktiv=1", "/admin/familien/1",
                "/admin/familien/1/bearbeiten", "/admin/familien/neu", "/admin/eintraege/neu", "/admin/freigaben",
-               "/admin/kitas", "/admin/mail", "/admin/benutzer", "/admin/einstellungen", "/admin/qr-druck",
+               "/admin/kitas", "/admin/benutzer", "/admin/einstellungen", "/admin/qr-druck",
                "/admin/familien/1/mail-vorschau", "/admin/familien/export.csv"]
 
 
@@ -90,7 +90,7 @@ def test_timestamps_shown_in_local_timezone(app, admin):
         db.session.add_all([MailLog(family_id=1, recipients="s@x.de", success=True, sent_at=datetime(2026, 7, 1, 12, 0, tzinfo=timezone.utc)),
                             MailLog(family_id=1, recipients="w@x.de", success=True, sent_at=datetime(2026, 1, 15, 12, 0))])
         db.session.commit()
-    h = admin.get("/admin/mail").data.decode()
+    h = admin.get("/admin/einstellungen").data.decode()
     assert "01.07.2026 14:00" in h and "15.01.2026 13:00" in h
 
 
@@ -98,8 +98,24 @@ def test_page_order_family_view_and_settings(admin):
     h = admin.get("/admin/familien/1").data.decode()
     assert h.index("<h2>Einträge") < h.index("Überträge je Kita-Jahr")  # Überträge ganz unten
     s = admin.get("/admin/einstellungen").data.decode()
-    ids = [s.index(f'id="{i}"') for i in ("colors", "gruppen", "logo", "dashboard", "thresholds", "privacy")]
-    assert ids == sorted(ids)                                             # Farben oben, dann Gruppen, dann Kacheln
+    order = ("g-darstellung", "colors", "logo", "thresholds", "g-familien", "gruppen", "amount", "g-email", "monatsversand",
+             "inhalt", "smtp", "testmail", "protokoll", "g-anzeige", "dashboard", "fotos", "g-betrieb", "schedule",
+             "sicherung", "g-sicherheit", "limits", "privacy")
+    ids = [s.index(f'id="{i}"') for i in order]
+    assert ids == sorted(ids)                                             # gruppiert, in dieser Reihenfolge
+
+
+def test_settings_grouped_with_jump_links_and_mail_inside(admin):
+    s = admin.get("/admin/einstellungen").data.decode()
+    nav = s.split('class="settings-nav"')[1].split("</nav>")[0]
+    for g in ("darstellung", "familien", "email", "anzeige", "betrieb", "sicherheit"):
+        assert f'href="#g-{g}"' in nav
+    assert 'href="#smtp"' in s and "Jetzt an alle senden" in s and "Versandprotokoll" in s
+    assert ">E-Mail</a>" not in s.split("</nav>")[0]                     # kein eigener Menüpunkt mehr
+    r = admin.get("/admin/mail")                                          # alte Adresse leitet weiter
+    assert r.status_code == 302 and r.headers["Location"].endswith("/admin/einstellungen#g-email")
+    r = admin.post("/admin/mail", data={"action": "test", "to": "x@example.org"})
+    assert r.headers["Location"].endswith("#testmail")
 
 
 def test_mail_app_link_can_be_disabled(app, admin):

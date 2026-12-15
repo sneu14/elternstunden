@@ -67,7 +67,7 @@ def test_tag_chip_in_approvals_and_mail_log(app, admin):
         db.session.commit()
     assert ">Garten</span>" in admin.get("/admin/freigaben").data.decode()
     admin.post("/admin/familien/1/mail")
-    assert ">Garten</span>" in admin.get("/admin/mail").data.decode()
+    assert ">Garten</span>" in admin.get("/admin/einstellungen").data.decode()
 
 
 def test_manage_tags_in_settings(app, admin):
@@ -151,7 +151,7 @@ def test_groups_in_own_column(app, admin):
         # Chip steht in eigener Zelle, nicht mehr neben dem Namen
         assert re.search(r'<td class="tags-col"><span class="tags"><span class="tag"[^>]*>Garten</span>', h), url
     admin.post("/admin/familien/1/mail")
-    assert '<td class="tags-col"><span class="tags">' in admin.get("/admin/mail").data.decode()
+    assert '<td class="tags-col"><span class="tags">' in admin.get("/admin/einstellungen").data.decode()
     # Familie ohne Gruppe: leere Zelle, damit die Spalten ausgerichtet bleiben
     with app.app_context():
         fam = db.session.get(Family, 2)
